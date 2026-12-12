@@ -1,0 +1,44 @@
+This test fails:
+
+      √ (html) : should skip text nodes
+      √ should allow functions as arguments (1 ms)
+      √ should allow functions as arguments for multiple elements
+      √ should decode special chars (1 ms)
+      √ should work with special chars added as strings
+      × should turn passed values to strings (1 ms)
+      √ ( undefined ) : should act as an accessor
+      √ ( "" ) : should convert to string
+      √ ( null ) : should convert to string (1 ms)
+      √ ( 0 ) : should convert to string
+      √ (str) should encode then decode unsafe characters
+    .clone
+      √ () : should return a copy (1 ms)
+      √ () : should return a copy of document
+      √ () : should preserve parsing options (1 ms)
+
+  ● $(...) › .text › should turn passed values to strings
+
+    expect(received).toHaveProperty(path, value)
+
+    Expected path: "data"
+
+    Expected value: "1"
+    Received value: 1
+
+      1904 |     it('should turn passed values to strings', () => {
+      1905 |       $('.apple').text(1 as any);
+    > 1906 |       expect($('.apple')[0].childNodes[0]).toHaveProperty('data', '1');
+           |                                            ^
+      1907 |     });
+      1908 |
+      1909 |     it('( undefined ) : should act as an accessor', () => {
+
+      at Object.<anonymous> (src/api/manipulation.spec.ts:1906:44)
+
+Test Suites: 1 failed, 1 total
+Tests:       1 failed, 195 passed, 196 total
+Snapshots:   0 total
+Time:        2.601 s
+Ran all test suites matching /src\\api\\manipulation.spec.ts/i.
+
+Please fix it.

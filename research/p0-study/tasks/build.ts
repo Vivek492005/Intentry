@@ -172,6 +172,26 @@ export function validate(repo: string, sha: string, setup: string, testTpl: stri
   }
 }
 
+/** Rule 5: the repo the agent gets. Parent commit + the fix's test changes, committed as one "task base" commit, no history of the fix. */
+export function prepare(repo: string, sha: string, dest: string): string {
+  const dir = clone(repo);
+  const parent = git(dir, "rev-parse", `${sha}^`).trim();
+  const tests = git(dir, "diff", "--name-only", parent, sha).split("\n").filter(Boolean).filter(isTest);
+  if (existsSync(dest)) throw new Error(`${dest} already exists`);
+  // A fresh repository with only the files, so no object of the fix (or later history) is reachable or even present.
+  mkdirSync(dest, { recursive: true });
+  git(dir, "archive", "--format=tar", "-o", join(dest, ".p0-base.tar"), parent);
+  execFileSync("tar", ["-xf", ".p0-base.tar"], { cwd: dest }); // relative name: Windows tar mangles drive paths
+  rmSync(join(dest, ".p0-base.tar"));
+  git(dest, "init", "-q", "-b", "task");
+  writeFileSync(join(dest, ".p0-test.patch"), git(dir, "diff", "--binary", parent, sha, "--", ...tests));
+  git(dest, "apply", "--whitespace=nowarn", ".p0-test.patch");
+  rmSync(join(dest, ".p0-test.patch"));
+  git(dest, "add", "-A");
+  git(dest, "-c", "user.name=p0-study", "-c", "user.email=p0-study@localhost", "commit", "-q", "-m", "task base");
+  return parent;
+}
+
 function arg(argv: string[], name: string): string | undefined { const i = argv.indexOf(name); return i >= 0 ? argv[i + 1] : undefined; }
 
 function main(argv: string[]): number {
@@ -187,6 +207,11 @@ function main(argv: string[]): number {
     const setup = arg(argv, "--setup"), test = arg(argv, "--test");
     if (!setup || !test) { console.error("validate needs --setup and --test"); return 64; }
     console.log(JSON.stringify(validate(repo, sha, setup, test), null, 2));
+    return 0;
+  }
+  if (cmd === "prepare" && repo && sha && argv[3]) {
+    const parent = prepare(repo, sha, resolve(argv[3]));
+    console.log(`task base ready in ${argv[3]} (parent ${parent.slice(0, 10)} + test changes, fresh repo, one commit)`);
     return 0;
   }
   if (cmd === "select") {
@@ -212,7 +237,7 @@ function main(argv: string[]): number {
     }
     return 0;
   }
-  console.error("usage: build.ts mine <owner/repo> [--limit N] | validate <owner/repo> <sha> --setup CMD --test CMD | select [--round N] [--repo R]");
+  console.error("usage: build.ts mine <owner/repo> [--limit N] | validate <owner/repo> <sha> --setup CMD --test CMD | select [--round N] [--repo R] | prepare <owner/repo> <fix-sha> <dest>");
   return 64;
 }
 

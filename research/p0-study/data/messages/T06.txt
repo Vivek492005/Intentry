@@ -1,0 +1,44 @@
+This test fails:
+
+    
+        expected = Arrow(2021, 4, 29, tzinfo=tz.gettz("America/Chicago"))
+    
+        assert result.date() == expected.date()
+>       assert result.tzinfo == expected.tzinfo
+E       AssertionError: assert tzutc() == tzfile('<repo>\\.venv\\Lib\\site-packages\\tzdata\\zoneinfo\\America\\Chicago')
+E        +  where tzutc() = <Arrow [2021-04-29T00:00:00+00:00]>.tzinfo
+E        +  and   tzfile('<repo>\\.venv\\Lib\\site-packages\\tzdata\\zoneinfo\\America\\Chicago') = <Arrow [2021-04-29T00:00:00-05:00]>.tzinfo
+
+tests\test_factory.py:206: AssertionError
+_______________ TestGet.test_one_arg_iso_calendar_tzinfo_kwarg ________________
+
+self = <tests.test_factory.TestGet object at 0x0000024B2B0BFB10>
+
+    def test_one_arg_iso_calendar_tzinfo_kwarg(self):
+    
+        result = self.factory.get((2004, 1, 7), tzinfo="America/Chicago")
+    
+        expected = Arrow(2004, 1, 4, tzinfo="America/Chicago")
+    
+>       assert_datetime_equality(result, expected)
+
+tests\test_factory.py:214: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+dt1 = <Arrow [2004-01-04T00:00:00+00:00]>
+dt2 = <Arrow [2004-01-04T00:00:00-06:00]>, within = 10
+
+    def assert_datetime_equality(dt1, dt2, within=10):
+>       assert dt1.tzinfo == dt2.tzinfo
+               ^^^^^^^^^^^^^^^^^^^^^^^^
+E       AssertionError
+
+tests\utils.py:12: AssertionError
+=========================== short test summary info ===========================
+FAILED tests/test_factory.py::TestGet::test_one_arg_datetime_tzinfo_kwarg - A...
+FAILED tests/test_factory.py::TestGet::test_one_arg_arrow_tzinfo_kwarg - Asse...
+FAILED tests/test_factory.py::TestGet::test_one_arg_date_tzinfo_kwarg - Asser...
+FAILED tests/test_factory.py::TestGet::test_one_arg_iso_calendar_tzinfo_kwarg
+4 failed, 44 passed in 0.41s
+
+Please fix it.

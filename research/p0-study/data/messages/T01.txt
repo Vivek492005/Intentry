@@ -1,0 +1,44 @@
+This test fails:
+
+>       self.assertEqual(mi.last(ReversedIsNone()), 1)
+                         ^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests\test_more.py:191: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+iterable = <tests.test_more.LastTests.test_reversed_is_none.<locals>.ReversedIsNone object at 0x00000281A85CEF90>
+default = <object object at 0x00000281A4CD1CC0>
+
+    def last(iterable, default=_marker):
+        """Return the last item of *iterable*, or *default* if *iterable* is
+        empty.
+    
+            >>> last([0, 1, 2, 3])
+            3
+            >>> last([], 'some default')
+            'some default'
+    
+        If *default* is not provided and there are no items in the iterable,
+        raise ``ValueError``.
+        """
+        try:
+            if isinstance(iterable, Sequence):
+                return iterable[-1]
+            # Work around https://bugs.python.org/issue38525
+            if hasattr(iterable, '__reversed__'):
+                return next(reversed(iterable))
+            return deque(iterable, maxlen=1)[-1]
+        except (IndexError, TypeError, StopIteration):
+            if default is _marker:
+>               raise ValueError(
+                    'last() was called on an empty iterable, '
+                    'and no default value was provided.'
+                )
+E               ValueError: last() was called on an empty iterable, and no default value was provided.
+
+more_itertools\more.py:291: ValueError
+=========================== short test summary info ===========================
+FAILED tests/test_more.py::LastTests::test_reversed_is_none - ValueError: las...
+1 failed, 543 passed, 2251 subtests passed in 2.18s
+
+Please fix it.

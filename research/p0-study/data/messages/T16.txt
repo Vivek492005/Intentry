@@ -1,0 +1,44 @@
+This test fails:
+
+  √ DateTime#weekdayLong returns null for invalid DateTimes
+  √ DateTime#monthShort returns the short human readable month
+  √ DateTime#monthLong returns the human readable month
+  √ DateTime#monthShort returns the short human readable month (1 ms)
+  √ DateTime#monthLong returns the human readable month (1 ms)
+  √ DateTime#monthShort returns the short human readable month for fr locale (1 ms)
+  √ DateTime#monthLong returns the human readable month for fr locale
+  √ DateTime#monthLong returns null for invalid DateTimes (1 ms)
+  √ DateTime#monthShort returns null for invalid DateTimes
+  √ DateTime#ordinal returns the ordinal
+  √ DateTime#ordinal returns NaN for invalid DateTimes
+  √ DateTime#get can retrieve any unit
+  √ DateTime#get returns undefined for invalid units (1 ms)
+  √ DateTime#locale returns the locale
+  √ DateTime#zone returns the time zone
+  √ DateTime#zoneName returns the name of the time zone
+  √ Invalid DateTimes have unhelpful getters (1 ms)
+
+  ● DateTime#weekday returns the weekday for older dates
+
+    expect(received).toBe(expected) // Object.is equality
+
+    Expected: 6
+    Received: 7
+
+      76 | test("DateTime#weekday returns the weekday for older dates", () => {
+      77 |   const dt = DateTime.fromObject({ year: 43, month: 4, day: 4 });
+    > 78 |   expect(dt.weekday).toBe(6);
+         |                      ^
+      79 | });
+      80 |
+      81 | //------
+
+      at Object.<anonymous> (test/datetime/getters.test.js:78:22)
+
+Test Suites: 1 failed, 1 total
+Tests:       1 failed, 32 passed, 33 total
+Snapshots:   0 total
+Time:        2.244 s
+Ran all test suites matching /test\\datetime\\getters.test.js/i.
+
+Please fix it.

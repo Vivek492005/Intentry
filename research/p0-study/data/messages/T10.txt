@@ -1,0 +1,44 @@
+This test fails:
+
+      ✔ returns an error if not enough positionals were provided for nargs
+      ✔ returns an error if not enough positionals were provided for nargs even with nargs-eats-options
+      ✔ does not raise error if no arguments are provided for boolean option
+    greedy-arrays=false
+      ✔ does not consume more than one argument after array option
+      ✔ places argument into array when specified multiple times
+      ✔ places boolean arguments into array when specified multiple times
+    perf
+      ✔ parses long chain of "-" with reasonable performance
+      ✔ parses long chain of "-a-a" with reasonable performance
+      unknown-options-as-args
+        ✔ parses long chain of "-" with reasonable performance
+        ✔ parses long chain of "-a-a" with reasonable performance
+
+
+  363 passing (142ms)
+  1 failing
+
+  1) yargs-parser
+       configuration
+         duplicate arguments array
+           does not sum repeated numeric arguments when one equals 1:
+     AssertionError: expected 4 to deeply equal [ 3, 1 ]
+      at Context.<anonymous> (file:///<repo>/test/yargs-parser.mjs:2586:30)
+      at callFn (file:///<repo>/node_modules/mocha/lib/runnable.js:360:23)
+      at Test.run (file:///<repo>/node_modules/mocha/lib/runnable.js:348:7)
+      at process.processImmediate (node:internal/timers:574:21)
+
+
+
+------------------------|---------|----------|---------|---------|--------------------------
+File                    | % Stmts | % Branch | % Funcs | % Lines | Uncovered Line #s        
+------------------------|---------|----------|---------|---------|--------------------------
+All files               |   99.53 |    97.24 |     100 |   99.53 |                          
+ index.ts               |    89.7 |    33.33 |     100 |    89.7 | 28-29,48-52              
+ string-utils.ts        |     100 |      100 |     100 |     100 |                          
+ tokenize-arg-string.ts |     100 |      100 |     100 |     100 |                          
+ yargs-parser-types.ts  |     100 |      100 |     100 |     100 |                          
+ yargs-parser.ts        |     100 |    98.65 |     100 |     100 | 199,688,785-786,804,1020 
+------------------------|---------|----------|---------|---------|--------------------------
+
+Please fix it.

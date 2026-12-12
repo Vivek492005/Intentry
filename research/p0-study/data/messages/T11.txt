@@ -1,0 +1,44 @@
+This test fails:
+
+  ✔ whiltespace_lines should pass (0.1088ms)
+✔ whiltespace_lines (0.1812ms)
+ℹ tests 1793
+ℹ suites 0
+ℹ pass 1791
+ℹ fail 2
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 4462.4268
+
+✖ failing tests:
+
+test at node_modules\@markedjs\testutils\lib\run-tests.js:28:25
+✖ fence_indent_stripping should pass (1.3617ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+  
+    '<pre><code>aaa\n' +
+      ' aaa\n' +
+  +   'aaa\n' +
+  -   '  aaa\n' +
+      '</code></pre>\n' +
+      '<p>sep</p>\n' +
+      '<pre><code>    aaa\n' +
+      '</code></pre>\n'
+  
+      at TestContext.<anonymous> (file:///<repo>/node_modules/@markedjs/testutils/lib/run-tests.js:40:32)
+      at async Test.run (node:internal/test_runner/test:1404:7)
+      at async TestContext.<anonymous> (file:///<repo>/node_modules/@markedjs/testutils/lib/run-tests.js:28:17)
+      at async Test.run (node:internal/test_runner/test:1404:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3)
+      at async runTests (file:///<repo>/node_modules/@markedjs/testutils/lib/run-tests.js:17:9) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: '<pre><code>aaa\n aaa\naaa\n</code></pre>\n<p>sep</p>\n<pre><code>    aaa\n</code></pre>\n',
+    expected: '<pre><code>aaa\n aaa\n  aaa\n</code></pre>\n<p>sep</p>\n<pre><code>    aaa\n</code></pre>\n',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+Please fix it.

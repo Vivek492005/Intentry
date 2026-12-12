@@ -1,0 +1,37 @@
+This test fails:
+
+
+ RUN  v4.1.4 <repo>
+
+ ❯ tests/doc/errors.ts (52 tests | 1 failed) 33ms
+     × invalid unicode escapes 4ms
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 51 passed (52)
+   Start at  20:52:08
+   Duration  969ms (transform 602ms, setup 24ms, import 661ms, tests 33ms, environment 0ms)
+
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/doc/errors.ts > flow scalars > invalid unicode escapes
+RangeError: Invalid code point 1114112
+ ❯ parseCharCode src/compose/resolve-flow-scalar.ts:243:17
+    241|     return raw
+    242|   }
+    243|   return String.fromCodePoint(code)
+       |                 ^
+    244| }
+    245|
+ ❯ doubleQuotedValue src/compose/resolve-flow-scalar.ts:168:16
+ ❯ resolveFlowScalar src/compose/resolve-flow-scalar.ts:42:15
+ ❯ composeScalar src/compose/compose-scalar.ts:19:9
+ ❯ composeNode src/compose/compose-node.ts:61:14
+ ❯ composeDoc src/compose/compose-doc.ts:58:8
+ ❯ Composer.next src/compose/composer.ts:186:21
+ ❯ Composer.compose src/compose/composer.ts:168:38
+ ❯ Module.parseDocument src/public-api.ts:81:31
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+Please fix it.

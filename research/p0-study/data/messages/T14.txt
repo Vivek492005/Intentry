@@ -1,0 +1,19 @@
+This test fails:
+
+FAIL src/__tests__/events.ts
+  ● Test suite failed to run
+
+    src/__tests__/events.ts:4:42 - error TS2339: Property 'input' does not exist on type 'TestFile'.
+
+    4 helper.createSuite("Events", ({ options, input }, cb) =>
+                                               ~~~~~
+
+PASS src/WritableStream.spec.ts
+
+Test Suites: 1 failed, 1 passed, 2 total
+Tests:       7 passed, 7 total
+Snapshots:   0 total
+Time:        2.978 s
+Ran all test suites matching /src\\WritableStream.spec.ts|src\\__tests__\\events.ts/i.
+
+Please fix it.

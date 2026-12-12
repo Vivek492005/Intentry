@@ -1,0 +1,44 @@
+This test fails:
+
+        if these is not None:
+            ca_list = [(name, ca) for name, ca in iteritems(these)]
+    
+            if not isinstance(these, ordered_dict):
+                ca_list.sort(key=_counter_getter)
+        elif auto_attribs is True:
+            ca_names = {
+                name
+                for name, attr in cd.items()
+                if isinstance(attr, _CountingAttr)
+            }
+            ca_list = []
+            annot_names = set()
+            for attr_name, type in anns.items():
+                if _is_class_var(type):
+                    continue
+                annot_names.add(attr_name)
+                a = cd.get(attr_name, NOTHING)
+                if not isinstance(a, _CountingAttr):
+                    if a is NOTHING:
+                        a = attrib()
+                    else:
+                        a = attrib(default=a)
+                ca_list.append((attr_name, a))
+    
+            unannotated = ca_names - annot_names
+            if len(unannotated) > 0:
+>               raise UnannotatedAttributeError(
+                    "The following `attr.ib`s lack a type annotation: "
+                    + ", ".join(
+                        sorted(unannotated, key=lambda n: cd.get(n).counter)
+                    )
+                    + "."
+                )
+E               attr.exceptions.UnannotatedAttributeError: The following `attr.ib`s lack a type annotation: x.
+
+src\attr\_make.py:463: UnannotatedAttributeError
+=========================== short test summary info ===========================
+FAILED tests/test_next_gen.py::TestNextGen::test_auto_attribs_detect - attr.e...
+1 failed, 10 passed in 0.19s
+
+Please fix it.

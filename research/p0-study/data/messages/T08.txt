@@ -1,0 +1,44 @@
+This test fails:
+
+E        +  where "Usage: cli [OPTIONS]\nTry 'cli --help' for help.\n\nError: Missing option '--units' (env var: '[]').\n" = <Result SystemExit(2)>.output
+
+tests\test_options.py:1054: AssertionError
+__________________ test_missing_envvar_sequence[-'--units'] ___________________
+
+runner = <click.testing.CliRunner object at 0x00000253C05408A0>, envvar = ''
+expected = "'--units'"
+
+    @pytest.mark.parametrize(
+        ("envvar", "expected"),
+        [
+            ("UNITS", "'--units' (env var: 'UNITS')"),
+            (["UNITS"], "'--units' (env var: 'UNITS')"),
+            (["WEATHER_UNITS", "UNITS"], "'--units' (env var: 'WEATHER_UNITS', 'UNITS')"),
+            (("WEATHER_UNITS", "UNITS"), "'--units' (env var: 'WEATHER_UNITS', 'UNITS')"),
+            ([], "'--units'"),
+            ("", "'--units'"),
+        ],
+    )
+    def test_missing_envvar_sequence(runner, envvar, expected):
+        """The error hint names each variable of a sequence ``envvar``."""
+        option = click.Option(["--units"], envvar=envvar, show_envvar=True, required=True)
+        result = runner.invoke(click.Command("cli", params=[option]))
+        assert result.exit_code == 2
+>       assert f"Error: Missing option {expected}." in result.output
+E       assert "Error: Missing option '--units'." in "Usage: cli [OPTIONS]\nTry 'cli --help' for help.\n\nError: Missing option '--units' (env var: '').\n"
+E        +  where "Usage: cli [OPTIONS]\nTry 'cli --help' for help.\n\nError: Missing option '--units' (env var: '').\n" = <Result SystemExit(2)>.output
+
+tests\test_options.py:1054: AssertionError
+=========================== short test summary info ===========================
+FAILED tests/test_options.py::test_show_envvar_empty[None-  --units TEXT\n-envvar1]
+FAILED tests/test_options.py::test_show_envvar_empty[None-  --units TEXT\n-]
+FAILED tests/test_options.py::test_show_envvar_empty[WEATHER-  --units TEXT  [env var: WEATHER_UNITS]\n-envvar1]
+FAILED tests/test_options.py::test_show_envvar_empty[WEATHER-  --units TEXT  [env var: WEATHER_UNITS]\n-]
+FAILED tests/test_options.py::test_missing_envvar_sequence[envvar1-'--units' (env var: 'UNITS')]
+FAILED tests/test_options.py::test_missing_envvar_sequence[envvar2-'--units' (env var: 'WEATHER_UNITS', 'UNITS')]
+FAILED tests/test_options.py::test_missing_envvar_sequence[envvar3-'--units' (env var: 'WEATHER_UNITS', 'UNITS')]
+FAILED tests/test_options.py::test_missing_envvar_sequence[envvar4-'--units']
+FAILED tests/test_options.py::test_missing_envvar_sequence[-'--units'] - asse...
+9 failed, 667 passed in 1.48s
+
+Please fix it.

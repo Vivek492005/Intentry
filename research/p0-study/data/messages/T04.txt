@@ -1,0 +1,44 @@
+This test fails:
+
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+jwt\api_jwt.py:119: in decode
+    decoded = self.decode_complete(jwt, key, algorithms, options, **kwargs)
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+jwt\api_jwt.py:106: in decode_complete
+    self._validate_claims(payload, merged_options, **kwargs)
+jwt\api_jwt.py:148: in _validate_claims
+    self._validate_aud(payload, audience)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = <jwt.api_jwt.PyJWT object at 0x000002A37B8DF5C0>
+payload = {'some': 'payload', 'aud': None}, audience = 'urn:me'
+
+    def _validate_aud(self, payload, audience):
+        if audience is None and "aud" not in payload:
+            return
+    
+        if audience is not None and "aud" not in payload:
+            # Application specified an audience, but it could not be
+            # verified since the token does not contain a claim.
+            raise MissingRequiredClaimError("aud")
+    
+        if audience is None and "aud" in payload:
+            # Application did not specify an audience, but
+            # the token has the 'aud' claim
+            raise InvalidAudienceError("Invalid audience")
+    
+        audience_claims = payload["aud"]
+    
+        if isinstance(audience_claims, str):
+            audience_claims = [audience_claims]
+        if not isinstance(audience_claims, list):
+>           raise InvalidAudienceError("Invalid claim format in token")
+E           jwt.exceptions.InvalidAudienceError: Invalid claim format in token
+
+jwt\api_jwt.py:198: InvalidAudienceError
+=========================== short test summary info ===========================
+FAILED tests/test_api_jwt.py::TestJWT::test_decode_raises_exception_if_aud_is_none
+FAILED tests/test_api_jwt.py::TestJWT::test_raise_exception_token_with_aud_none_and_without_audience
+2 failed, 45 passed in 0.31s
+
+Please fix it.

@@ -1,0 +1,44 @@
+This test fails:
+
+▶ underscore_link
+  ✔ underscore_link should pass (0.1951ms)
+✔ underscore_link (0.2915ms)
+▶ unicode_punctuation
+  ✔ unicode_punctuation should pass (1.1255ms)
+✔ unicode_punctuation (1.2255ms)
+▶ whiltespace_lines
+  ✔ whiltespace_lines should pass (0.1304ms)
+✔ whiltespace_lines (0.2349ms)
+▶ zero_padded_ordered_list_interrupt
+  ✔ zero_padded_ordered_list_interrupt should pass (1.3379ms)
+✔ zero_padded_ordered_list_interrupt (1.4735ms)
+ℹ tests 2095
+ℹ suites 0
+ℹ pass 2093
+ℹ fail 2
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 6278.2671
+
+✖ failing tests:
+
+test at node_modules\@markedjs\testutils\lib\run-tests.js:28:25
+✖ list_item_html_type7_continuation should pass (2.6017ms)
+  AssertionError [ERR_ASSERTION]: Expected: <ul><li>foo<span><em>bar</em></li></ul><ol><li>
+    Actual: <ul><li>foo<span>*bar*</li></ul><ol><li>Step on
+      at TestContext.<anonymous> (file:///<repo>/node_modules/@markedjs/testutils/lib/run-tests.js:46:32)
+      at async Test.run (node:internal/test_runner/test:1404:7)
+      at async TestContext.<anonymous> (file:///<repo>/node_modules/@markedjs/testutils/lib/run-tests.js:28:17)
+      at async Test.run (node:internal/test_runner/test:1404:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3)
+      at async runTests (file:///<repo>/node_modules/@markedjs/testutils/lib/run-tests.js:17:9) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+Please fix it.
