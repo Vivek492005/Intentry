@@ -58,7 +58,8 @@ export function selectContext(allItems: ContextItem[], opts: SelectOptions): Sel
   const now = opts.now ?? new Date();
   const w = { ...DEFAULT_WEIGHTS, ...(opts.weights ?? {}) };
   const pinTypes = new Set(opts.pinTypes ?? ["constraint"]);
-  const items = markSuperseded(allItems).filter((i) => i.text.trim().length > 0);
+  // pending (unconfirmed) and expired items are never context; stale ones are kept but penalised
+  const items = markSuperseded(allItems).filter((i) => i.text.trim().length > 0 && i.status !== "pending" && !(i.expiresAt && new Date(i.expiresAt).getTime() <= now.getTime()));
   const minSim = opts.minSimilarity ?? 0.08;
   const dedupe = opts.dedupeThreshold ?? 0.9;
   const qv = tfVector(opts.query);

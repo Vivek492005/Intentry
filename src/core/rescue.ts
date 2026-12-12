@@ -2,6 +2,7 @@ import type { ChatMessage } from "./types.js";
 import { parseError } from "./errors.js";
 import { redact } from "./redact.js";
 import { truncateToTokens } from "./tokens.js";
+import { isConstraint, isDecision, isFailure, sentences } from "./patterns.js";
 
 export interface RescueSummary {
   goal: string;
@@ -13,13 +14,6 @@ export interface RescueSummary {
   artifacts: string[];
 }
 
-const DECISION = /\b(let'?s (use|go with|switch to)|we(?:'ll| will)? (use|go with)|decided|i('ll| will) use|use [\w.@/-]+ (instead|for))\b/i;
-const CONSTRAINT = /\b(must|never|don'?t|do not|only|without|can'?t|cannot|has to|have to|required?|no (?:new )?dependenc)/i;
-const FAILED = /\b(still|same error|didn'?t work|did not work|doesn'?t work|not working|failed|fails|again|no change|nothing changed|worse)\b/i;
-
-function sentences(text: string): string[] {
-  return text.split(/(?<=[.!?])\s+|\n+/).map((s) => s.trim()).filter((s) => s.length > 8 && s.length < 300);
-}
 
 function uniq(xs: string[], max: number): string[] {
   const seen = new Set<string>();
@@ -41,9 +35,9 @@ export function summarizeChat(messages: ChatMessage[]): RescueSummary {
   for (const m of messages) {
     for (const s of sentences(m.text)) {
       if (m.role === "user") {
-        if (DECISION.test(s)) decisions.push(s);
-        if (CONSTRAINT.test(s)) constraints.push(s);
-        if (FAILED.test(s)) failed.push(s);
+        if (isDecision(s)) decisions.push(s);
+        if (isConstraint(s)) constraints.push(s);
+        if (isFailure(s)) failed.push(s);
       }
     }
     if (m.role === "user") {

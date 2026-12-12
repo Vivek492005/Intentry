@@ -11,3 +11,6 @@ export * from "./provider.js";
 export * from "./compiler.js";
 export * from "./store.js";
 export * from "./export.js";
+export * from "./patterns.js";
+export * from "./conflicts.js";
+export * from "./ledger.js";

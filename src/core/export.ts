@@ -1,11 +1,13 @@
 import type { ContextItem } from "./types.js";
+import { isUsable } from "./types.js";
 import { markSuperseded } from "./select.js";
 
 export const BLOCK_START = "<!-- intentry:start -->";
 export const BLOCK_END = "<!-- intentry:end -->";
 
 export function renderManagedBlock(items: ContextItem[]): string {
-  const active = markSuperseded(items).filter((i) => i.status !== "stale");
+  // task-scoped constraints are ephemeral, so they never go into a committed rules file
+  const active = markSuperseded(items).filter((i) => isUsable(i) && i.scope !== "task");
   const pick = (t: ContextItem["type"]) => active.filter((i) => i.type === t).map((i) => `- ${i.text.replace(/\n+/g, " ")}`);
   const constraints = pick("constraint"), decisions = pick("decision");
   return [

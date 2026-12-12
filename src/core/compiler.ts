@@ -6,6 +6,7 @@ import { redact, mergeReports } from "./redact.js";
 import { selectContext } from "./select.js";
 import { estimateTokens, truncateToTokens } from "./tokens.js";
 import { containment } from "./lexical.js";
+import { isFailure } from "./patterns.js";
 import { shouldSuggest, specificityScore, type GateInput } from "./gate.js";
 import { renderErrorOption, renderNextOption, renderSpecOption, type TemplateCtx } from "./templates.js";
 import { renderRescueBrief, summarizeChat } from "./rescue.js";
@@ -31,7 +32,7 @@ function escapeTags(s: string): string {
 
 export function routeMode(i: { draft: string; hasError: boolean; messages: ChatMessage[] }): Mode {
   const tokens = i.messages.reduce((a, m) => a + estimateTokens(m.text), 0);
-  const failures = i.messages.filter((m) => m.role === "user" && /\b(still|same error|didn'?t work|not working|again)\b/i.test(m.text)).length;
+  const failures = i.messages.filter((m) => m.role === "user" && isFailure(m.text)).length;
   if (tokens > RESCUE_TOKEN_THRESHOLD || failures >= 3) return "rescue";
   if (i.hasError) return "error";
   if (/^\s*(build|add|implement|create|make|develop|design)\b/i.test(i.draft)) return "spec";
