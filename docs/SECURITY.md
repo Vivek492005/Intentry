@@ -2,12 +2,19 @@
 
 | Threat | Control | Test |
 |---|---|---|
-| Secrets leaking to LLM/output | `redact()` on all inputs and outputs (known formats + entropy) | `redact.test.ts`, `compiler.test.ts` |
+| Secrets leaking to LLM/output | `redact()` on all inputs and outputs (known formats + entropy); remembered and imported text is redacted before it is stored | `redact.test.ts`, `compiler.test.ts` |
 | Prompt injection via captured text | tag escaping + "untrusted DATA" system rule + never auto-send + no tool use | `compiler.test.ts` (injection test) |
+| **Memory poisoning** (a file, commit or chat plants a rule that agents then obey) | `capture` only creates `pending` items, which no agent sees until a human runs `accept`; LLM import keeps only rules grounded in the source text (≥60% word containment) | `foundation.test.ts`, `extensions.test.ts` |
+| **Arbitrary code via command checks** | only a human can approve one (`check add --kind command` refuses when `INTENTRY_AGENT` is set; no MCP tool adds checks); VS Code panel and the GitHub Action run with `--no-commands` by default; benchmark tasks reject them | `extensions.test.ts` (agent refusal), `bench/run.ts` |
+| **A PR weakening its own checks** | the GitHub Action reads `intentry.checks.json` from the base branch, not from the PR | `action.yml` |
+| **Agent passing a benchmark by editing the test** | acceptance files are copied in from the task at scoring time | `bench:selftest` (`edits-test-to-pass`) |
+| Rule silently replaced by its opposite | supersede only when polarity matches; conflicts are reported, never auto-resolved | `foundation.test.ts` |
 | Intent drift from LLM | containment check; failing options replaced by templates | `compiler.test.ts` |
 | Hook breaking the agent | never throws, exit 0, size caps | `e2e.test.ts` |
-| Config corruption | atomic writes, backup, refuse invalid JSON | `store-export-init-hook.test.ts` |
-| Data exfiltration | no telemetry; only user-configured LLM endpoint | code review invariant #7 |
-| Local file exposure | store mode 0600; `.intentry/` gitignored by `init` | tests + init |
+| Config corruption | atomic writes, backup, refuse invalid JSON; never overwrite a git hook we did not write | `store-export-init-hook.test.ts`, `checks-verify.test.ts` |
+| Data exfiltration | no telemetry; network only to the LLM / embeddings endpoint you configure | code review invariant #7 |
+| Prompts kept on disk | session log stores a hash and length only; `INTENTRY_LOG=0` disables it | `extensions.test.ts` |
+| Local file exposure | store, ledger and log mode 0600; `.intentry/` gitignored by `init` | tests + init |
+| Shell injection from the VS Code panel | CLI is run with `execFile` and an argument array, never a shell; `--` before free text | `vscode/src/extension.ts` (review) |
 
-Redaction is defense-in-depth, not a guarantee. Use scoped, revocable keys. Report vulnerabilities privately to the maintainers.
+Redaction is defense-in-depth, not a guarantee. Checks are partial: a pass means "no violation found". Use scoped, revocable keys. Report vulnerabilities privately to the maintainers.

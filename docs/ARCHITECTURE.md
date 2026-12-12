@@ -1,14 +1,50 @@
 # Architecture
 
 ```
-CLI / MCP / Hook  ->  core.compile()
-                         redact -> parseError -> routeMode -> gate
-                         rescue? -> deterministic summarizer (no LLM)
-                         else   -> selectContext (relevance gate, dedupe, MMR-ish, decay, pins)
-                                 -> candidates (templates) [+ LLM if configured]
-                                 -> verify (intent containment, grounded ids, redact) -> rank
-store.json (atomic, 0600)  <-  remember / feedback
-```
-Key files: `src/core/{redact,errors,gate,select,rescue,templates,provider,compiler,store,export}.ts`.
+            Claude Code hook ─┐      Cursor / VS Code / Codex (MCP) ─┐      VS Code panel ─┐
+                              ▼                                      ▼                     ▼
+                           hook.ts                                mcp.ts           cli.ts (--json)
+                              │                                      │                     │
+                              └──────────────┬───────────────────────┴─────────────────────┘
+                                             ▼
+   core.compile()   redact -> parseError -> routeMode -> gate
+                    rescue? -> deterministic summarizer (no LLM)
+                    else   -> selectContext (relevance gate, dedupe, decay, pins, [semantic sims])
+                            -> candidates (templates, ordered by strategy priors) [+ LLM if configured]
+                            -> verify output (intent containment, grounded ids, redact) -> rank
 
-Selection score: `alpha*sim + beta*recency + gamma*importance + delta*outcome - mu*stale`, minus `lambda*redundancy`; non-pinned items need `sim >= 0.08` unless importance >= 0.85; items with cosine >= 0.9 to a chosen item are skipped. Greedy by `net/sqrt(tokens)` under a token budget.
+   memory           store.ts: addItem (redact, supersede same-polarity near-duplicates, findConflicts)
+                    ledger.ts: store.ledger.jsonl  (append-only events: add/update/evict/feedback, actor, time)
+                               store.json          (snapshot, rebuilt from the ledger)
+
+   checks           core/checks.ts: runChecks(items, RepoView)   pure; RepoView is an interface
+                    verify.ts: gitRepoView (working tree | --staged | --base REF), pre-commit hook,
+                               intentry.checks.json (for CI and the GitHub Action)
+```
+
+Key files: `src/core/{redact,errors,gate,select,rescue,templates,provider,compiler,store,ledger,export,patterns,conflicts,checks,extract,learn,embed}.ts`, plus side-effect modules in `src/`.
+
+## Selection
+
+Score: `alpha*sim + beta*recency + gamma*importance + delta*outcome - mu*stale`, minus `lambda*redundancy`; non-pinned items need `sim >= 0.08` unless importance >= 0.85; items with cosine >= 0.9 to a chosen item are skipped. Greedy by `net/sqrt(tokens)` under a token budget. Pending, retired and expired items are never selected (`isUsable`).
+
+With embeddings configured, `sim = 0.5 * lexical + 0.5 * semantic`, where semantic cosine is rescaled `(cos - 0.2) / 0.8` (unrelated texts sit around 0.1-0.3). Vectors are cached in `.intentry/embeddings.json` keyed by model and text hash.
+
+## Ledger and concurrency
+
+The hook, the MCP server and the CLI can write at the same time. `saveStore` diffs the in-memory data against the state it was loaded from and appends only the difference as events, so two writers adding different items do not drop each other's work. Replaying the ledger gives the current state; `store.json` is just a fast snapshot. Stores from v0.1 (`store.json` only) are migrated on the first save.
+
+## Checks
+
+| kind | how it is checked |
+|---|---|
+| `no-new-deps` | parses package.json, composer.json, requirements*.txt, pyproject.toml, Cargo.toml, go.mod at base vs now |
+| `protected-paths` | glob match over changed files, including untracked new files |
+| `public-api` | exported symbols at base vs now (pattern-based; new files and tests ignored) |
+| `command` | runs a human-approved command; skipped with `--no-commands` |
+
+A pass means "this check found nothing", not "the constraint was respected": checks are partial.
+
+## Learning
+
+`strategyPriors(feedback)`: Beta(1,1)-smoothed success rate per brief strategy, applied only after 3 ratings, shifting the default prior by at most ±0.2. `verifyPatch` records verify results on each constraint; `emphasis()` adds a warning next to rules that were violated before.

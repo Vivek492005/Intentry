@@ -27,6 +27,9 @@ Everything marked **experimental** ships before the P0 study's GO gate (see `res
 ### Changed
 - MCP server version now comes from `package.json`.
 
+### Fixed
+- `check add` on a rule that already has a check now says it replaced it, instead of doing so silently.
+
 ## 0.1.1
 - Renamed from CONTEXA to Intentry. Windows test fixes; brief keeps the traceback; `error --file` reports the wrong flag.
 

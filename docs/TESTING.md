@@ -1,5 +1,8 @@
 # Testing strategy
-- **Unit** (`test/unit`): pure logic: redaction corpus, error parsers, gate, selection properties (budget, determinism, dedupe, relevance gate), compiler (template + mocked LLM + failure modes), store/export/init/hook.
-- **E2E** (`test/e2e`): spawns the *built* binaries: hook via symlink (like npm bin), MCP server over real stdio using the official MCP client, CLI commands and exit codes.
-- **Pack smoke** (CI): `npm pack` -> install tarball in a clean dir -> `intentry doctor`.
+- **Unit** (`test/unit`): pure logic: redaction corpus, error parsers, gate, selection properties (budget, determinism, dedupe, relevance gate), compiler (template + mocked LLM + failure modes), store/ledger/conflicts/patterns, checks against an in-memory `RepoView` and real git repos, extraction (incl. grounded LLM extraction with a fake provider), learning, embeddings (fake embedder, stubbed `fetch`; no network), repo map, session log, init for every agent, `doctor --live`, the VS Code panel's pure model, and the P0 study analysis.
+- **E2E** (`test/e2e`): spawns the *built* binaries: hook via symlink (like npm bin), MCP server over real stdio using the official MCP client (exact tool list), CLI commands and exit codes.
+- **Pack smoke** (CI): `npm pack` -> install tarball in a clean dir -> `intentry doctor`, `intentry --version`.
+- **Benchmark scorer** (CI): `npm run bench:selftest` scores six hand-made patches and checks each lands in the right outcome.
+- **VS Code extension** (CI): typecheck against `@types/vscode`. Not run inside VS Code in CI.
+- CI runs on Linux, Windows and macOS, Node 22 and 24.
 - Add a regression test for every bug. Never weaken a test to make it pass.

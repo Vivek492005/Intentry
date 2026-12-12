@@ -344,9 +344,10 @@ export async function run(argv: string[], io: IO = { out: (s) => console.log(s),
           }
           default: throw new Error("--kind must be no-new-deps|public-api|protected-paths|command");
         }
+        const previous = item!.check; // one check per rule: say so when replacing one
         updateItem(store, item!.id, { check: spec });
         saveStore(storePath, store);
-        io.out(`attached ${spec.kind} check to ${short(item!.id)}${spec.kind === "command" ? `\nverify will run: ${spec.run}` : ""}`);
+        io.out(`attached ${spec.kind} check to ${short(item!.id)}${previous ? ` (replaced its ${previous.kind} check)` : ""}${spec.kind === "command" ? `\nverify will run: ${spec.run}` : ""}`);
         return 0;
       }
       case "checks": {

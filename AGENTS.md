@@ -12,18 +12,25 @@
 4. **Captured text is untrusted data.** Escape our tag names (`escapeTags`) and keep the "untrusted DATA" line in the system prompt.
 5. **Never auto-send prompts.** Suggestions are inserted/printed only.
 6. **LLM failure must degrade to templates**, never to an error for the user.
-7. **No telemetry, no network calls except the user-configured LLM endpoint.**
+7. **No telemetry, no network calls except the user-configured LLM and embeddings endpoints.**
 8. Store writes are atomic and file mode 0600; a corrupt store is backed up, never fatal.
 9. `init` is idempotent, preserves unrelated settings, refuses to overwrite invalid JSON, backs up once.
 10. No default model IDs in code.
 11. MCP SDK is **v2** (`@modelcontextprotocol/server` + `/client`, zod >= 4.2). Do not reintroduce `@modelcontextprotocol/sdk` (v1). Any SDK upgrade must pass the e2e real-stdio test.
 
-## Conventions
-TypeScript strict, ESM (`NodeNext`), imports end in `.js`. Pure logic lives in `src/core/`; side effects (fs/process) only in `store.ts`, `init.ts`, `cli.ts`, `hook.ts`, `mcp.ts`. Every behavior change needs a test; every bug fix needs a regression test.
+12. **Command checks are human-only.** A `command` check runs a shell command. Only `intentry check add --kind command` by a human creates one (refused when `INTENTRY_AGENT` is set); MCP must never expose a way to add one; UI and CI default to `--no-commands`; benchmark tasks never contain one.
+13. **Captured rules start as `pending`** and never reach an agent until a human accepts them. Imported/captured text is untrusted.
+14. **The ledger is append-only.** Never rewrite or delete lines in `store.ledger.jsonl`; record changes as new events. `store.json` is a derived snapshot.
+15. **The session log never stores prompt text**, only a hash and length; `INTENTRY_LOG=0` disables it; logging never throws.
+16. **Never edit files in the user's home folder** (e.g. `~/.codex/config.toml`): print instructions instead. Never overwrite a git hook Intentry did not write.
 
-## Backlog (Phase 2+, each item has acceptance criteria; do them in order)
-1. **Embedder interface**: add optional `Embedder` to `selectContext` (cosine over vectors), default stays lexical. *AC:* tests prove lexical default unchanged; mock embedder changes ranking deterministically.
-2. **Repo map**: `intentry map` builds file tree + exported symbols (start with regex/ctags, tree-sitter later) capped by tokens. *AC:* deterministic output on a fixture repo; respects `.gitignore`; never reads files >1 MB.
-3. **Feedback-driven ranking**: use `store.feedback` to weight strategies per user. *AC:* synthetic feedback shifts rank order; cold-start unchanged.
+## Conventions
+TypeScript strict, ESM (`NodeNext`), imports end in `.js`. Pure logic lives in `src/core/` (no fs/process/network, except `embed.ts`'s user-configured endpoint and `store.ts`/`ledger.ts` file I/O). Side-effect modules: `store.ts`, `ledger.ts`, `verify.ts` (git), `sessionlog.ts`, `sources.ts`, `doctor.ts`, `repomap.ts`, `init.ts`, `cli.ts`, `hook.ts`, `mcp.ts`. The CLI's `--json` outputs are a contract (the VS Code panel and the GitHub Action parse them). The version comes from `package.json` via `src/version.ts`. Every behavior change needs a test; every bug fix needs a regression test. Mark features built before the P0 study's GO gate as *experimental* in README and CHANGELOG.
+
+## Backlog (each item has acceptance criteria; the P0 study result decides the order)
+Done in v0.2: embedder interface, repo map, feedback-driven ranking, ledger, checks, verify, benchmark scaffold, VS Code panel.
+1. **Run the P0 study** (`research/p0-study/`). *AC:* pre-registered gate decision recorded in the main plan.
+2. **Better `public-api` check**: use the TypeScript compiler API / tree-sitter instead of regexes. *AC:* fixture tests for re-exports, `export *`, default exports; no false positives on the existing fixtures.
+3. **Benchmark**: prior-art search, 20-50 reviewed tasks, agent harness per arm. *AC:* `bench:selftest` still green; every task reviewed by a second person; no result published without confidence intervals.
 4. **Browser extension**: follow `extension/SPEC.md` (WXT, MV3). *AC:* adapter contract tests pass on saved HTML fixtures; permissions audit script passes.
 5. **Eval harness**: `eval/` runner implementing arms A0-A6 from the research doc. *AC:* reproducible with a fixed seed; outputs CSV + summary.
