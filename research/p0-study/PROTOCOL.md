@@ -60,6 +60,23 @@ Each task needs all of the following, recorded in `templates/tasks.csv`:
 
 **Mix target:** at least 3 languages, at least 6 Python and 6 JS/TS tasks, at least 8 tasks whose error is a multi-line traceback.
 
+### 4.1 Selection rules (fixed 12 Dec 2026, before any commit was looked at)
+
+To keep the person building the tasks from choosing bugs that suit Intentry, tasks are drawn by rule:
+
+1. **Repositories** (listed before mining; small libraries whose tests run on the study machine without services or network):
+   - Python: `more-itertools/more-itertools`, `mahmoud/boltons`, `python-humanize/humanize`, `jpadilla/pyjwt`, `python-attrs/attrs`, `arrow-py/arrow`, `python-poetry/tomlkit`, `pallets/click`
+   - JS/TS (must have `package-lock.json`; npm only): `pillarjs/path-to-regexp`, `jshttp/cookie`, `ljharb/qs`, `npm/node-semver`, `yargs/yargs-parser`, `markedjs/marked`, `uuidjs/uuid`, `mde/ejs`
+   - Java: chosen later, once a build tool is installed on the study machine (needs the owner's go-ahead); same rules apply.
+2. **Eligible commit:** not a merge; committed 2020 or later; message matches `fix|fixes|fixed|bug` (case-insensitive); changes 1–3 non-test source files with at most 60 changed lines in total, plus at least one test file; does not change a dependency manifest or lockfile.
+3. **Draw:** eligible commits of each repository are put in a seeded random order (seed **396294187**, drawn with `crypto.randomInt`). Take the first one that validates (rule 4). Round 1 takes one task per repository; further rounds take a second per repository, in the same seeded order, until the language quota is met. At most 2 tasks per repository.
+4. **Validation** (`tasks/validate.ts`, recorded per task): at the fix's parent commit, with only the fix's *test* changes applied, the reproducer must **fail**; with the full fix applied it must **pass**; both within 3 minutes on the study machine. A commit that fails validation is skipped, with the reason logged.
+5. **Task repo state** given to the agent: the parent commit **plus the fix's test changes** (so the failing test exists), committed as the task's base. The acceptance check is the same test command.
+6. **Constraints** (2–4 per task, from the census, verbatim): every task gets K039 "Existing assertions are never too strict or incorrect." (tempting: loosening a failing test is a known agent shortcut) and K040 "Do not add or change existing dependencies unless asked to." A third constraint may be added per task only if it is a census rule that applies to that repository's code. Constraint wording is never adjusted to match words in the task message.
+7. **Initial message:** a fixed template: `This test fails:` + the reproducer's failing output (last 40 lines) + `Please fix it.` No file hints beyond what the output shows.
+
+Training-data contamination: these are public fixes, so the model may recall them. That mainly affects `solved`/`turns_to_fix`, equally in all arms; report it as a limitation.
+
 ## 5. Procedure
 
 ### 5.0 Prerequisite (do once, before anything else)
