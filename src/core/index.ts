@@ -14,3 +14,4 @@ export * from "./export.js";
 export * from "./patterns.js";
 export * from "./conflicts.js";
 export * from "./ledger.js";
+export * from "./checks.js";

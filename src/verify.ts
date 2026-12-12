@@ -1,0 +1,125 @@
+import { execFileSync, spawnSync } from "node:child_process";
+import { existsSync, readFileSync, writeFileSync, mkdirSync, chmodSync } from "node:fs";
+import { dirname, join, resolve, isAbsolute } from "node:path";
+import { redact, runChecks, isUsable, type CheckResult, type CheckSpec, type ContextItem, type RepoView } from "./core/index.js";
+
+/** Git-backed RepoView. `staged` compares the index with HEAD (pre-commit); otherwise working tree vs `base`. */
+export function gitRepoView(cwd: string, opts: { base?: string; staged?: boolean; allowCommands?: boolean } = {}): RepoView {
+  const git = (args: string[]) => execFileSync("git", args, { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], maxBuffer: 64 * 1024 * 1024 });
+  const base = opts.base ?? "HEAD";
+  let hasBase = true;
+  try { git(["rev-parse", "--verify", "--quiet", `${base}^{commit}`]); } catch { hasBase = false; } // e.g. first commit
+  const lines = (s: string) => s.split("\n").map((l) => l.trim()).filter(Boolean);
+  let changed: string[] | undefined;
+  return {
+    changedFiles() {
+      if (changed) return changed;
+      const set = new Set<string>();
+      if (opts.staged) lines(git(["diff", "--cached", "--name-only"])).forEach((f) => set.add(f)); // index vs HEAD (or empty tree)
+      else {
+        if (hasBase) lines(git(["diff", "--name-only", base])).forEach((f) => set.add(f));
+        lines(git(["ls-files", "--others", "--exclude-standard"])).forEach((f) => set.add(f));
+        if (!hasBase) lines(git(["ls-files"])).forEach((f) => set.add(f));
+      }
+      return (changed = [...set]);
+    },
+    readBase(path) {
+      if (!hasBase) return undefined;
+      try { return git(["show", `${base}:${path}`]); } catch { return undefined; }
+    },
+    readCurrent(path) {
+      if (opts.staged) { try { return git(["show", `:${path}`]); } catch { return undefined; } }
+      const p = join(cwd, path);
+      return existsSync(p) ? readFileSync(p, "utf8") : undefined;
+    },
+    run: opts.allowCommands === false ? undefined : (cmd, timeoutSec) => {
+      const r = spawnSync(cmd, { cwd, shell: true, encoding: "utf8", timeout: timeoutSec * 1000, maxBuffer: 16 * 1024 * 1024 });
+      return { code: r.status ?? (r.error ? 124 : 1), output: `${r.stdout ?? ""}${r.stderr ?? ""}${r.error ? `\n${r.error.message}` : ""}` };
+    },
+  };
+}
+
+export function gitRoot(cwd: string): string | undefined {
+  try { return execFileSync("git", ["rev-parse", "--show-toplevel"], { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim(); } catch { return undefined; }
+}
+
+/** Best guess at the project's test command, for suggesting (never auto-approving) a command check. */
+export function detectTestCommand(root: string): string | undefined {
+  const pj = join(root, "package.json");
+  if (existsSync(pj)) {
+    try {
+      const j = JSON.parse(readFileSync(pj, "utf8"));
+      const t = j?.scripts?.test;
+      if (typeof t === "string" && !/no test specified/.test(t)) {
+        const pm = existsSync(join(root, "pnpm-lock.yaml")) ? "pnpm" : existsSync(join(root, "yarn.lock")) ? "yarn" : existsSync(join(root, "bun.lockb")) || existsSync(join(root, "bun.lock")) ? "bun" : "npm";
+        return pm === "npm" ? "npm test" : `${pm} test`;
+      }
+    } catch { /* ignore */ }
+  }
+  if (existsSync(join(root, "pyproject.toml")) || existsSync(join(root, "pytest.ini")) || existsSync(join(root, "tests"))) return "python -m pytest -q";
+  if (existsSync(join(root, "Cargo.toml"))) return "cargo test";
+  if (existsSync(join(root, "go.mod"))) return "go test ./...";
+  return undefined;
+}
+
+// ---------- committed checks file (for CI, where the private ledger is not available) ----------
+
+export const CHECKS_FILE = "intentry.checks.json";
+export interface ChecksFile { version: 1; checks: { id: string; text: string; check: CheckSpec }[] }
+
+export function exportChecks(items: ContextItem[]): ChecksFile {
+  return {
+    version: 1,
+    checks: items
+      .filter((i) => i.type === "constraint" && i.check && isUsable(i) && i.scope !== "task")
+      .map((i) => ({ id: i.id, text: redact(i.text).text, check: i.check! })),
+  };
+}
+
+export function readChecksFile(path: string): ChecksFile["checks"] {
+  const j = JSON.parse(readFileSync(path, "utf8")) as ChecksFile;
+  if (j?.version !== 1 || !Array.isArray(j.checks)) throw new Error(`${path}: not an Intentry checks file`);
+  return j.checks.filter((c) => c && typeof c.id === "string" && c.check && typeof c.check.kind === "string");
+}
+
+// ---------- report ----------
+
+export function renderReport(results: CheckResult[]): string {
+  if (!results.length) return "No checks to run. Attach one with `intentry check add <id> ...` (see `intentry check suggest`).";
+  const icon = { pass: "PASS", violation: "FAIL", error: "ERR ", skipped: "SKIP" } as const;
+  const lines = results.flatMap((r) => [`${icon[r.status]}  [${r.kind}] ${r.text}  (${r.id})`, ...r.details.map((d) => `        ${d}`)]);
+  const n = (s: CheckResult["status"]) => results.filter((r) => r.status === s).length;
+  lines.push("", `${n("pass")} passed, ${n("violation")} violated, ${n("error")} errors, ${n("skipped")} skipped`);
+  return lines.join("\n");
+}
+
+export function exitCodeFor(results: CheckResult[]): number {
+  if (results.some((r) => r.status === "violation")) return 1;
+  if (results.some((r) => r.status === "error")) return 2;
+  return 0;
+}
+
+// ---------- pre-commit hook ----------
+
+const HOOK_MARK = "# intentry pre-commit";
+
+export function installPreCommit(cwd: string, command: string): { path: string; status: "installed" | "unchanged" | "refused" } {
+  const root = gitRoot(cwd);
+  if (!root) throw new Error("not inside a git repository");
+  let hooksDir = execFileSync("git", ["rev-parse", "--git-path", "hooks"], { cwd: root, encoding: "utf8" }).trim();
+  if (!isAbsolute(hooksDir)) hooksDir = resolve(root, hooksDir);
+  const path = join(hooksDir, "pre-commit");
+  const script = `#!/bin/sh\n${HOOK_MARK}\n# Blocks the commit if a recorded constraint check is violated. Skip once with: git commit --no-verify\n${command} verify --staged || exit 1\n`;
+  if (existsSync(path)) {
+    const cur = readFileSync(path, "utf8");
+    if (cur === script) return { path, status: "unchanged" };
+    if (!cur.includes(HOOK_MARK)) return { path, status: "refused" }; // someone else's hook: never overwrite
+  }
+  mkdirSync(dirname(path), { recursive: true });
+  writeFileSync(path, script);
+  try { chmodSync(path, 0o755); } catch { /* Windows */ }
+  return { path, status: "installed" };
+}
+
+export function checksFileFor(root: string): string { return join(root, CHECKS_FILE); }
+export function writeChecksFile(path: string, f: ChecksFile): void { writeFileSync(path, JSON.stringify(f, null, 2) + "\n"); }

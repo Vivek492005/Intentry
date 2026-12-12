@@ -1,0 +1,214 @@
+import type { CheckSpec, ContextItem } from "./types.js";
+
+/**
+ * Executable checks (#7): turn a constraint into something a machine can decide from a diff.
+ * Pure logic: all repository access goes through the RepoView adapter (git implementation in src/verify.ts).
+ */
+
+export interface RepoView {
+  /** Paths (repo-relative, forward slashes) changed between base and current, including added/deleted. */
+  changedFiles(): string[];
+  /** File content at the base revision, or undefined if it did not exist. */
+  readBase(path: string): string | undefined;
+  /** Current file content (working tree or index), or undefined if deleted. */
+  readCurrent(path: string): string | undefined;
+  /** Run a shell command; only ever called for human-approved `command` checks. */
+  run?(cmd: string, timeoutSec: number): { code: number; output: string };
+}
+
+export type CheckStatus = "pass" | "violation" | "error" | "skipped";
+export interface CheckResult { id: string; text: string; kind: CheckSpec["kind"]; status: CheckStatus; details: string[] }
+
+// ---------- dependency manifests ----------
+
+const MANIFESTS = /(^|\/)(package\.json|composer\.json|requirements[^/]*\.txt|pyproject\.toml|Cargo\.toml|go\.mod)$/;
+
+function depsOf(path: string, text: string): Set<string> {
+  const out = new Set<string>();
+  const name = path.split("/").pop()!;
+  try {
+    if (name === "package.json") {
+      const j = JSON.parse(text);
+      for (const k of ["dependencies", "devDependencies", "peerDependencies", "optionalDependencies"]) for (const d of Object.keys(j?.[k] ?? {})) out.add(d);
+    } else if (name === "composer.json") {
+      const j = JSON.parse(text);
+      for (const k of ["require", "require-dev"]) for (const d of Object.keys(j?.[k] ?? {})) if (d !== "php" && !d.startsWith("ext-")) out.add(d);
+    } else if (name.startsWith("requirements")) {
+      for (const line of text.split("\n")) {
+        const m = /^\s*([A-Za-z0-9][A-Za-z0-9._-]*)/.exec(line.replace(/#.*/, ""));
+        if (m && !line.trim().startsWith("-")) out.add(m[1]!.toLowerCase().replace(/_/g, "-"));
+      }
+    } else if (name === "pyproject.toml") {
+      // [project] dependencies = ["x>=1", ...]  and  [tool.poetry.dependencies] x = "..."
+      for (const arr of text.matchAll(/^\s*(?:dependencies|dev-dependencies)\s*=\s*\[([\s\S]*?)\]/gm)) {
+        for (const q of arr[1]!.matchAll(/["']\s*([A-Za-z0-9][A-Za-z0-9._-]*)/g)) out.add(q[1]!.toLowerCase().replace(/_/g, "-"));
+      }
+      tomlTableKeys(text, /^\[tool\.poetry\.(?:dev-)?dependencies\]|^\[tool\.poetry\.group\.[^\]]+\.dependencies\]/).forEach((k) => k !== "python" && out.add(k.toLowerCase()));
+    } else if (name === "Cargo.toml") {
+      tomlTableKeys(text, /^\[(?:dev-|build-)?dependencies\]|^\[target\.[^\]]+\.(?:dev-)?dependencies\]/).forEach((k) => out.add(k));
+      for (const m of text.matchAll(/^\[(?:dev-|build-)?dependencies\.([A-Za-z0-9_-]+)\]/gm)) out.add(m[1]!);
+    } else if (name === "go.mod") {
+      for (const m of text.matchAll(/^\s*(?:require\s+)?([a-z0-9.-]+\.[a-z]{2,}\/[^\s]+)\s+v[0-9]/gm)) out.add(m[1]!);
+    }
+  } catch { /* unparsable manifest: treated as having no deps; reported elsewhere as an error if needed */ }
+  return out;
+}
+
+function tomlTableKeys(text: string, header: RegExp): string[] {
+  const keys: string[] = [];
+  let inTable = false;
+  for (const line of text.split("\n")) {
+    const t = line.trim();
+    if (t.startsWith("[")) { inTable = header.test(t); continue; }
+    if (!inTable || !t || t.startsWith("#")) continue;
+    const m = /^([A-Za-z0-9_.-]+)\s*=/.exec(t);
+    if (m) keys.push(m[1]!);
+  }
+  return keys;
+}
+
+export function addedDependencies(repo: RepoView): { file: string; added: string[] }[] {
+  const out: { file: string; added: string[] }[] = [];
+  for (const f of repo.changedFiles().filter((p) => MANIFESTS.test(p))) {
+    const cur = repo.readCurrent(f);
+    if (cur === undefined) continue; // manifest deleted: not "adding" anything
+    const before = repo.readBase(f);
+    const was = before === undefined ? new Set<string>() : depsOf(f, before);
+    const added = [...depsOf(f, cur)].filter((d) => !was.has(d));
+    if (added.length) out.push({ file: f, added });
+  }
+  return out;
+}
+
+// ---------- paths ----------
+
+/** Minimal glob: `dir/` or `dir/**` (prefix), `*` (no slash), `**` (anything), exact path otherwise. */
+export function globToRegExp(glob: string): RegExp {
+  let g = glob.trim().replace(/\\/g, "/").replace(/^\.\//, "");
+  if (g.endsWith("/")) g += "**";
+  const re = g.split("**").map((part) => part.replace(/[.+^${}()|[\]\\]/g, "\\$&").replace(/\*/g, "[^/]*").replace(/\?/g, "[^/]")).join(".*");
+  return new RegExp(`^${re}$`);
+}
+
+export function touchedProtected(repo: RepoView, paths: string[]): string[] {
+  const res = paths.map(globToRegExp);
+  // a bare directory name also protects everything under it
+  const prefixes = paths.filter((p) => !/[*?]/.test(p)).map((p) => p.replace(/\\/g, "/").replace(/^\.\//, "").replace(/\/?$/, "/"));
+  return repo.changedFiles().filter((f) => res.some((r) => r.test(f)) || prefixes.some((p) => f.startsWith(p)));
+}
+
+// ---------- public API ----------
+
+const API_FILE = /\.(ts|tsx|mts|cts|js|jsx|mjs|cjs|py)$/;
+
+export function exportedSymbols(path: string, text: string): Set<string> {
+  const out = new Set<string>();
+  if (path.endsWith(".py")) {
+    const all = /^__all__\s*=\s*[[(]([\s\S]*?)[\])]/m.exec(text);
+    if (all) { for (const m of all[1]!.matchAll(/["']([A-Za-z_]\w*)["']/g)) out.add(m[1]!); return out; }
+    for (const m of text.matchAll(/^(?:async\s+)?(?:def|class)\s+([A-Za-z]\w*)/gm)) if (!m[1]!.startsWith("_")) out.add(m[1]!);
+    return out;
+  }
+  for (const m of text.matchAll(/^\s*export\s+(?:default\s+)?(?:declare\s+)?(?:async\s+)?(?:abstract\s+)?(?:function\*?|class|const|let|var|interface|type|enum|namespace)\s+([A-Za-z_$][\w$]*)/gm)) out.add(m[1]!);
+  for (const m of text.matchAll(/^\s*export\s+(?:type\s+)?\{([^}]*)\}/gm)) {
+    for (const part of m[1]!.split(",")) {
+      const name = part.trim().split(/\s+as\s+/).pop()?.trim();
+      if (name) out.add(name);
+    }
+  }
+  if (/^\s*export\s+default\b/m.test(text)) out.add("default");
+  for (const m of text.matchAll(/^\s*(?:module\.)?exports\.([A-Za-z_$][\w$]*)\s*=/gm)) out.add(m[1]!);
+  return out;
+}
+
+export function removedExports(repo: RepoView, only?: string[]): { file: string; removed: string[] }[] {
+  const scope = only?.length ? only.map(globToRegExp) : undefined;
+  const out: { file: string; removed: string[] }[] = [];
+  for (const f of repo.changedFiles().filter((p) => API_FILE.test(p) && !/(^|\/)(test|tests|__tests__)\/|\.(test|spec)\./.test(p))) {
+    if (scope && !scope.some((r) => r.test(f))) continue;
+    const before = repo.readBase(f);
+    if (before === undefined) continue; // new file cannot remove API
+    const was = exportedSymbols(f, before);
+    const cur = repo.readCurrent(f);
+    const now = cur === undefined ? new Set<string>() : exportedSymbols(f, cur);
+    const removed = [...was].filter((s) => !now.has(s));
+    if (removed.length) out.push({ file: f, removed });
+  }
+  return out;
+}
+
+// ---------- evaluation ----------
+
+export function runCheck(item: Pick<ContextItem, "id" | "text" | "check">, repo: RepoView): CheckResult {
+  const spec = item.check!;
+  const base = { id: item.id, text: item.text, kind: spec.kind };
+  try {
+    switch (spec.kind) {
+      case "no-new-deps": {
+        const a = addedDependencies(repo);
+        return { ...base, status: a.length ? "violation" : "pass", details: a.map((x) => `${x.file}: added ${x.added.join(", ")}`) };
+      }
+      case "protected-paths": {
+        const t = touchedProtected(repo, spec.paths);
+        return { ...base, status: t.length ? "violation" : "pass", details: t.map((f) => `changed ${f}`) };
+      }
+      case "public-api": {
+        const r = removedExports(repo, spec.paths);
+        return { ...base, status: r.length ? "violation" : "pass", details: r.map((x) => `${x.file}: removed ${x.removed.join(", ")}`) };
+      }
+      case "command": {
+        if (spec.approvedBy !== "human") return { ...base, status: "skipped", details: ["command check not approved by a human; refusing to run it"] };
+        if (!repo.run) return { ...base, status: "skipped", details: ["command checks disabled in this context"] };
+        const r = repo.run(spec.run, spec.timeoutSec ?? 600);
+        const tail = r.output.trim().split("\n").slice(-15);
+        return { ...base, status: r.code === 0 ? "pass" : "violation", details: r.code === 0 ? [`\`${spec.run}\` exited 0`] : [`\`${spec.run}\` exited ${r.code}`, ...tail] };
+      }
+    }
+  } catch (e) {
+    return { ...base, status: "error", details: [(e as Error).message] };
+  }
+}
+
+export function runChecks(items: Pick<ContextItem, "id" | "text" | "check">[], repo: RepoView): CheckResult[] {
+  return items.filter((i) => i.check).map((i) => runCheck(i, repo));
+}
+
+// ---------- natural language -> check (#7) ----------
+
+export interface CheckSuggestion { spec: CheckSpec | { kind: "command"; run: string; label: string }; needsApproval: boolean; reason: string }
+
+const PATHISH = /`([^`]+)`|((?:[\w.-]+\/)+[\w.*-]*|[\w-]+\.(?:ts|tsx|js|py|go|rs|java|json|ya?ml|toml|md|sql|css|html))/g;
+
+function pathsIn(text: string): string[] {
+  const out = new Set<string>();
+  for (const m of text.matchAll(PATHISH)) out.add((m[1] ?? m[2])!.trim());
+  // "the auth folder/directory/module" -> auth/
+  for (const m of text.matchAll(/\b(?:the\s+)?([\w.-]+)\s+(?:folder|directory|dir|module|package)\b/gi)) out.add(`${m[1]}/`);
+  // Hinglish: "legacy folder ko mat chhedo" handled above; "<x> ko mat chhedo"
+  for (const m of text.matchAll(/\b([\w./-]+)\s+ko\s+(?:mat|kabhi nahi)\b/gi)) if (!/^(isko|usko|sabko)$/i.test(m[1]!)) out.add(m[1]!.includes("/") || m[1]!.includes(".") ? m[1]! : `${m[1]}/`);
+  return [...out].filter((p) => !/^(the|a|this|that|any|my|our)\/$/i.test(p));
+}
+
+/**
+ * Suggest a check for a constraint sentence. Returns undefined when nothing fits (most "style" constraints).
+ * Command suggestions always need explicit human approval before they become a check.
+ */
+export function suggestCheck(text: string, ctx: { testCommand?: string } = {}): CheckSuggestion | undefined {
+  const t = text.toLowerCase();
+  if (/\b(no|don'?t add|do not add|never add|without( adding)?|avoid( adding)?)\s+(any\s+)?(new\s+)?(third[- ]party\s+)?(dependenc\w*|packages?|librar\w*|deps)\b/.test(t)
+    || /\b(naye?|nayi|koi bhi)\s+(dependenc|package|library|librar)\S*\s+(mat|nahi)\b/.test(t)) {
+    return { spec: { kind: "no-new-deps" }, needsApproval: false, reason: "mentions not adding dependencies" };
+  }
+  if (/\b(public api|exports?|breaking changes?|api (must )?stay(s)? (the same|stable)|api stable|backward[s]?[- ]compatib)/.test(t)
+    && /\b(keep|don'?t|do not|never|no|must|stable|same|preserve|mat)\b/.test(t)) {
+    return { spec: { kind: "public-api" }, needsApproval: false, reason: "mentions keeping the public API stable" };
+  }
+  if (/\b(don'?t|do not|never|avoid|must not)\s+(touch|modify|edit|change|alter|delete|rewrite)\b|\b(leave|keep)\b.*\b(alone|untouched|as is)\b|\bmat\s+(chhedo|chhuo|badlo|chhedna)\b|\bread[- ]only\b/.test(t)) {
+    const paths = pathsIn(text);
+    if (paths.length) return { spec: { kind: "protected-paths", paths }, needsApproval: false, reason: `protects ${paths.join(", ")}` };
+  }
+  if (/\b(tests?|test suite|ci|build)\b.*\b(must|should|have to|need to|always)\b.*\b(pass|green|succeed)|\b(keep|all)\b.*\btests?\b.*\b(green|passing)\b|\btests? (must|should) pass\b/.test(t)) {
+    if (ctx.testCommand) return { spec: { kind: "command", run: ctx.testCommand, label: "tests pass" }, needsApproval: true, reason: "requires the test suite to pass" };
+  }
+  return undefined;
+}
