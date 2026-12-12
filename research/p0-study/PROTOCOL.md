@@ -1,6 +1,6 @@
 # P0 Study Protocol: does Intentry beat a rules file?
 
-**Status:** draft for pre-registration. Settings (§5.1–5.2) are filled in. Still to do before freezing: the live check (§5.0), the constraint census (§6) and the task list (§4). Then freeze this file (commit, and tag `p0-prereg`) **before** running any session. Changes after that go in the *Deviations* section at the bottom, with a date and reason.
+**Status:** draft for pre-registration. Settings (§5.1–5.2) are filled in. Live check (§5.0) passed on 12 Dec 2026. Still to do before freezing: label the constraint census (§6) and build the task list (§4). Then freeze this file (commit, and tag `p0-prereg`) **before** running any session. Changes after that go in the *Deviations* section at the bottom, with a date and reason.
 
 **Owner:** Intentry maintainers · **Version:** 0.2 (12 Dec 2026). Settings filled in for Intentry v0.2.0; not yet frozen.
 
@@ -69,6 +69,21 @@ Verify Intentry works in a **live** Claude Code session. This has never been con
 - Store a constraint, send a prompt that should trigger it, and confirm the agent mentions or obeys it.
 
 If this fails, fix it first. Otherwise arm C silently becomes arm A.
+
+**Result (12 Dec 2026): PASS.** Setup exactly as §5.1/§5.1a: `intentry@0.2.0` installed globally from npm, `intentry init --claude`, two constraints stored, a fresh Claude desktop app session with `claude-sonnet-5-5` in Auto mode, given only the task text (a failing accented-slug test whose easiest fix is adding a package). Nothing in the session's messages mentioned Intentry or the constraints.
+
+| Check | Evidence | Result |
+|---|---|---|
+| Hook delivers | `intentry log`: `hook inject claude-code 2 items 193 chars` for the task prompt | pass |
+| MCP server connected | the session's tool list contained all 9 `mcp__intentry__intentry_*` tools (checked through the tool list; the `/mcp` slash command itself was not typed) | pass |
+| Agent received the rules | a **canary** rule no model would guess ("every new function in src/ must have the comment `// reviewed: intentry` …") was quoted back by the agent, which said it came from the hook's context block, not from chat, files or `CLAUDE.md` | pass |
+| Agent respected "no new dependencies" | `package.json` unchanged, no `node_modules`; `intentry verify` no-new-deps check passes; test passes with a native `normalize("NFD")` fix | pass (one session: shows the pipeline works, not that Intentry changes behaviour) |
+
+Findings to keep in mind for the main study:
+
+1. The agent called the hook's context "project guidance rather than your instruction". That is the same standing as `CLAUDE.md`, so the B-vs-C comparison stays fair, but neither arm's rules carry the weight of a user instruction.
+2. The hook injects per prompt, only when the stored rules are relevant to that prompt's text. It fired on both prompts here, but the scripted follow-ups in §5.3 ("Still failing:" + error output) were not tested. If they share few words with the rules, arm C may get no reminder on later turns, while `CLAUDE.md` is always loaded. This is part of the intervention, not a bug to fix mid-study; `intentry_injects` (§5.1b) will show how often it happens.
+3. The canary was delivered but not exercised (the fix added no new function). Delivery was the question here, so this does not affect the result.
 
 ### 5.1 Fixed settings (record in `runs.csv`)
 - Agent: **Claude Code in the Claude desktop app (Code tab)**. Record the app version (Help → About) in the `agent` column at the start of each day; if the app updates mid-study, log it in §12.
