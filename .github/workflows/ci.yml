@@ -28,3 +28,12 @@ jobs:
           npx --no-install intentry --version
       - name: benchmark scorer self-test
         run: node --no-warnings --experimental-strip-types bench/run.ts selftest
+  vscode-extension:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: vscode } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci
+      - run: npm run typecheck

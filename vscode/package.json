@@ -1,0 +1,58 @@
+{
+  "name": "intentry-vscode",
+  "displayName": "Intentry",
+  "description": "See and manage the constraints and decisions Intentry gives your AI coding agents, and verify changes against them. Experimental.",
+  "version": "0.2.0",
+  "private": true,
+  "publisher": "intentry",
+  "license": "MIT",
+  "engines": { "vscode": "^1.95.0" },
+  "categories": ["Other"],
+  "main": "./out/extension.js",
+  "activationEvents": ["workspaceContains:.intentry"],
+  "contributes": {
+    "viewsContainers": { "activitybar": [{ "id": "intentry", "title": "Intentry", "icon": "$(checklist)" }] },
+    "views": { "intentry": [{ "id": "intentry.rules", "name": "Rules" }] },
+    "commands": [
+      { "command": "intentry.refresh", "title": "Refresh", "category": "Intentry", "icon": "$(refresh)" },
+      { "command": "intentry.remember", "title": "Remember…", "category": "Intentry", "icon": "$(add)" },
+      { "command": "intentry.verify", "title": "Verify changes", "category": "Intentry", "icon": "$(pass)" },
+      { "command": "intentry.retire", "title": "Retire", "category": "Intentry" },
+      { "command": "intentry.accept", "title": "Accept", "category": "Intentry" },
+      { "command": "intentry.reject", "title": "Reject", "category": "Intentry" }
+    ],
+    "menus": {
+      "view/title": [
+        { "command": "intentry.remember", "when": "view == intentry.rules", "group": "navigation@1" },
+        { "command": "intentry.verify", "when": "view == intentry.rules", "group": "navigation@2" },
+        { "command": "intentry.refresh", "when": "view == intentry.rules", "group": "navigation@3" }
+      ],
+      "view/item/context": [
+        { "command": "intentry.retire", "when": "view == intentry.rules && viewItem == item.active" },
+        { "command": "intentry.accept", "when": "view == intentry.rules && viewItem == item.pending" },
+        { "command": "intentry.reject", "when": "view == intentry.rules && viewItem == item.pending" }
+      ],
+      "commandPalette": [
+        { "command": "intentry.retire", "when": "false" },
+        { "command": "intentry.accept", "when": "false" },
+        { "command": "intentry.reject", "when": "false" }
+      ]
+    },
+    "configuration": {
+      "title": "Intentry",
+      "properties": {
+        "intentry.cliScript": { "type": "string", "default": "", "description": "Path to Intentry's dist/cli.js. Empty: use node_modules/intentry in the workspace." },
+        "intentry.nodePath": { "type": "string", "default": "node", "description": "Node.js 22 or newer, used to run the CLI." }
+      }
+    }
+  },
+  "scripts": {
+    "build": "tsc -p .",
+    "typecheck": "tsc -p . --noEmit"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "@types/vscode": "~1.95.0",
+    "typescript": "^5.9.3"
+  }
+}
