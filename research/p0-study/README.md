@@ -9,6 +9,9 @@ Everything needed to run the gate study described in [PROTOCOL.md](PROTOCOL.md).
 | `templates/constraints.csv` | The constraint census, with two independent labels per constraint. |
 | `templates/runs.csv` | One row per session (task × arm). |
 | `analyze.ts` | Run order generator and pre-registered analysis. |
+| `tasks/build.ts` | Task selection by the §4.1 rules (`mine`, `validate`, `select`) and `prepare`, which builds a task's starting repo. |
+| `tasks/make-tasks.ts` | Turns the selection logs into `data/tasks.csv` and `data/messages/`. |
+| `tasks/selection-log-*.jsonl` | Append-only record of every candidate tried and why it was kept or skipped. |
 
 ## Workflow
 
@@ -21,7 +24,13 @@ Everything needed to run the gate study described in [PROTOCOL.md](PROTOCOL.md).
    npm run study:order -- research/p0-study/data 1757164561
    ```
 
-5. Run the sessions, filling `runs.csv` as you go.
+5. Run the sessions, filling `runs.csv` as you go. For each session, build a fresh copy of the task's repo. It holds only the fix's parent plus the fix's test changes, in a new repo with one commit:
+
+   ```bash
+   node --experimental-strip-types research/p0-study/tasks/build.ts prepare <owner/repo> <commit from tasks.csv> <empty folder>
+   ```
+
+   Then run the repo's setup command from `tasks/repos.json` (for example `npm ci` or the Python venv line), apply the arm's setup (§5.1a), and paste `data/messages/<task_id>.txt` as the first message. Use a new folder per session: never reuse one an agent has already edited.
 6. Analyse:
 
    ```bash
