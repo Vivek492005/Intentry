@@ -2,6 +2,8 @@
 
 **What you asked your AI to do, and a check that it did.**
 
+**Website:** https://vivek492005.github.io/Intentry/
+
 [![ci](https://github.com/Vivek492005/Intentry/actions/workflows/ci.yml/badge.svg)](https://github.com/Vivek492005/Intentry/actions/workflows/ci.yml)
 ![status](https://img.shields.io/badge/status-early%20research%20prototype-orange)
 [![npm](https://img.shields.io/npm/v/intentry)](https://www.npmjs.com/package/intentry)
