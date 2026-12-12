@@ -147,6 +147,8 @@ Label each constraint independently by **two people**:
 
 Report agreement with **Cohen's kappa**; resolve disagreements by discussion and record the final label.
 
+**Status (12 Dec 2026):** 57 constraints from public rules files in 27 repositories are in `data/constraints.csv`, unlabelled. Sampling, screening rules, seed and known biases: [`data/census/README.md`](data/census/README.md). Own-chat constraints are still to be added. Report the checkable share **per source type** as well as overall, because rules files written for agents may be more checkable than constraints typed in chat.
+
 ## 7. Metrics
 
 | Metric | Definition | Role |
