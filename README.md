@@ -4,6 +4,7 @@
 
 [![ci](https://github.com/Vivek492005/Intentry/actions/workflows/ci.yml/badge.svg)](https://github.com/Vivek492005/Intentry/actions/workflows/ci.yml)
 ![status](https://img.shields.io/badge/status-early%20research%20prototype-orange)
+[![npm](https://img.shields.io/npm/v/intentry)](https://www.npmjs.com/package/intentry)
 ![license](https://img.shields.io/badge/license-MIT-blue)
 
 Intentry keeps a local record of your project's **constraints, decisions and errors**, hands the right slice of it to whichever AI coding agent you use (Claude Code, Cursor, VS Code, Codex, or any MCP client), and can **check a diff against those constraints** before you commit. It runs fully offline, redacts secrets before anything leaves your machine, and never sends a prompt on your behalf.
@@ -58,8 +59,8 @@ Intentry's bet: as agents become more autonomous, the durable problem is not pro
 Node 22 or newer.
 
 ```bash
-npm install -g intentry          # once published; until then, install from source:
-git clone https://github.com/Vivek492005/Intentry.git && cd Intentry && npm ci && npm run build
+npm install -g intentry
+# or from source: git clone https://github.com/Vivek492005/Intentry.git && cd Intentry && npm ci && npm run build
 ```
 
 Connect it to a project:

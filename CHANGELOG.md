@@ -2,7 +2,7 @@
 
 All notable changes. Versions follow [semver](https://semver.org/); before 1.0, minor versions may break things.
 
-## 0.2.0 (unreleased)
+## 0.2.0 (2026-12-12)
 
 Everything marked **experimental** ships before the P0 study's GO gate (see `research/p0-study/`). Expect changes.
 
