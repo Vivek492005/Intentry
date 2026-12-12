@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { eligible, isTest, seededOrder, sanitize, REPOS } from "../../research/p0-study/tasks/build.js";
+import { eligible, isTest, seededOrder, sanitize, REPOS, jsRunner } from "../../research/p0-study/tasks/build.js";
 
 const f = (path: string, added = 5, deleted = 2) => ({ path, added, deleted });
 
@@ -33,5 +33,21 @@ describe("P0 task selection rules (PROTOCOL §4.1)", () => {
     const s = sanitize(out, work);
     expect(s).not.toMatch(/Someone/);
     expect(s).toContain("<repo>\\src\\a.py");
+  });
+});
+
+describe("amendment A1", () => {
+  it("keeps the original 16 repositories, and their seeds, first", () => {
+    expect(REPOS.slice(0, 16)).toContain("mde/ejs");
+    expect(REPOS.indexOf("mde/ejs")).toBe(15);
+    expect(REPOS.length).toBe(24);
+  });
+
+  it("finds the runner named in scripts.test before falling back to dependencies", () => {
+    expect(jsRunner({ scripts: { test: "npm run lint && mocha" }, devDependencies: { jest: "1" } })).toBe("npx --no-install mocha {tests}");
+    expect(jsRunner({ scripts: { test: "vitest --run" } })).toBe("npx --no-install vitest run {tests}");
+    expect(jsRunner({ scripts: { test: "node --test test/" } })).toBe("node --test {tests}");
+    expect(jsRunner({ scripts: { test: "make test" }, devDependencies: { jest: "29" } })).toBe("npx --no-install jest {tests}");
+    expect(jsRunner({ scripts: { test: "tape test/*.js" } })).toBeUndefined();
   });
 });

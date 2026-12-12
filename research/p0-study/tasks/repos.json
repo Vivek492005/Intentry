@@ -1,19 +1,123 @@
 {
   "_comment": "Per-repository environment for validation (PROTOCOL §4.1 rule 4). Commands run in bash at the task base. {tests} = the fix's test files. Python uses a fresh venv per task; JS uses npm ci and the repo's own npm test.",
-  "more-itertools/more-itertools": { "language": "python", "setup": "python -m venv .venv && .venv/Scripts/python -m pip install -q -e . pytest", "test": ".venv/Scripts/python -m pytest -q -p no:cacheprovider -p no:warnings {tests}" },
-  "mahmoud/boltons": { "language": "python", "setup": "python -m venv .venv && .venv/Scripts/python -m pip install -q -e . pytest", "test": ".venv/Scripts/python -m pytest -q -p no:cacheprovider -p no:warnings {tests}" },
-  "python-humanize/humanize": { "language": "python", "setup": "python -m venv .venv && .venv/Scripts/python -m pip install -q -e . pytest freezegun", "test": ".venv/Scripts/python -m pytest -q -p no:cacheprovider -p no:warnings {tests}" },
-  "jpadilla/pyjwt": { "language": "python", "setup": "python -m venv .venv && .venv/Scripts/python -m pip install -q -e \".[crypto]\" pytest freezegun", "test": ".venv/Scripts/python -m pytest -q -p no:cacheprovider -p no:warnings {tests}" },
-  "python-attrs/attrs": { "language": "python", "setup": "python -m venv .venv && .venv/Scripts/python -m pip install -q -e . pytest hypothesis", "test": ".venv/Scripts/python -m pytest -q -p no:cacheprovider -p no:warnings {tests}" },
-  "arrow-py/arrow": { "language": "python", "setup": "python -m venv .venv && .venv/Scripts/python -m pip install -q -e . pytest pytz simplejson dateparser", "test": ".venv/Scripts/python -m pytest -q -p no:cacheprovider -p no:warnings -o addopts= {tests}" },
-  "python-poetry/tomlkit": { "language": "python", "setup": "python -m venv .venv && .venv/Scripts/python -m pip install -q -e . pytest PyYAML", "test": ".venv/Scripts/python -m pytest -q -p no:cacheprovider -p no:warnings {tests}" },
-  "pallets/click": { "language": "python", "setup": "python -m venv .venv && .venv/Scripts/python -m pip install -q -e . pytest", "test": ".venv/Scripts/python -m pytest -q -p no:cacheprovider -p no:warnings {tests}" },
-  "pillarjs/path-to-regexp": { "language": "js", "setup": "npm ci --no-audit --no-fund --loglevel=error", "test": "npm test" },
-  "jshttp/cookie": { "language": "js", "setup": "npm ci --no-audit --no-fund --loglevel=error", "test": "npm test" },
-  "ljharb/qs": { "language": "js", "setup": "npm ci --no-audit --no-fund --loglevel=error", "test": "npm test" },
-  "npm/node-semver": { "language": "js", "setup": "npm ci --no-audit --no-fund --loglevel=error", "test": "npm test" },
-  "yargs/yargs-parser": { "language": "js", "setup": "npm ci --no-audit --no-fund --loglevel=error", "test": "npm test" },
-  "markedjs/marked": { "language": "js", "setup": "npm ci --no-audit --no-fund --loglevel=error", "test": "npm test" },
-  "uuidjs/uuid": { "language": "js", "setup": "npm ci --no-audit --no-fund --loglevel=error", "test": "npm test" },
-  "mde/ejs": { "language": "js", "setup": "npm ci --no-audit --no-fund --loglevel=error", "test": "npm test" }
+  "more-itertools/more-itertools": {
+    "language": "python",
+    "setup": "python -m venv .venv && .venv/Scripts/python -m pip install -q -e . pytest",
+    "test": ".venv/Scripts/python -m pytest -q -p no:cacheprovider -p no:warnings {tests}"
+  },
+  "mahmoud/boltons": {
+    "language": "python",
+    "setup": "python -m venv .venv && .venv/Scripts/python -m pip install -q -e . pytest",
+    "test": ".venv/Scripts/python -m pytest -q -p no:cacheprovider -p no:warnings {tests}"
+  },
+  "python-humanize/humanize": {
+    "language": "python",
+    "setup": "python -m venv .venv && .venv/Scripts/python -m pip install -q -e . pytest freezegun",
+    "test": ".venv/Scripts/python -m pytest -q -p no:cacheprovider -p no:warnings {tests}"
+  },
+  "jpadilla/pyjwt": {
+    "language": "python",
+    "setup": "python -m venv .venv && .venv/Scripts/python -m pip install -q -e \".[crypto]\" pytest freezegun",
+    "test": ".venv/Scripts/python -m pytest -q -p no:cacheprovider -p no:warnings {tests}"
+  },
+  "python-attrs/attrs": {
+    "language": "python",
+    "setup": "python -m venv .venv && .venv/Scripts/python -m pip install -q -e . pytest hypothesis",
+    "test": ".venv/Scripts/python -m pytest -q -p no:cacheprovider -p no:warnings {tests}"
+  },
+  "arrow-py/arrow": {
+    "language": "python",
+    "setup": "python -m venv .venv && .venv/Scripts/python -m pip install -q -e . pytest pytz simplejson dateparser",
+    "test": ".venv/Scripts/python -m pytest -q -p no:cacheprovider -p no:warnings -o addopts= {tests}"
+  },
+  "python-poetry/tomlkit": {
+    "language": "python",
+    "setup": "python -m venv .venv && .venv/Scripts/python -m pip install -q -e . pytest PyYAML",
+    "test": ".venv/Scripts/python -m pytest -q -p no:cacheprovider -p no:warnings {tests}"
+  },
+  "pallets/click": {
+    "language": "python",
+    "setup": "python -m venv .venv && .venv/Scripts/python -m pip install -q -e . pytest",
+    "test": ".venv/Scripts/python -m pytest -q -p no:cacheprovider -p no:warnings {tests}"
+  },
+  "pillarjs/path-to-regexp": {
+    "language": "js",
+    "setup": "npm ci --no-audit --no-fund --loglevel=error",
+    "test": "js-runner"
+  },
+  "jshttp/cookie": {
+    "language": "js",
+    "setup": "npm ci --no-audit --no-fund --loglevel=error",
+    "test": "js-runner"
+  },
+  "ljharb/qs": {
+    "language": "js",
+    "setup": "npm ci --no-audit --no-fund --loglevel=error",
+    "test": "npm test"
+  },
+  "npm/node-semver": {
+    "language": "js",
+    "setup": "npm ci --no-audit --no-fund --loglevel=error",
+    "test": "npm test"
+  },
+  "yargs/yargs-parser": {
+    "language": "js",
+    "setup": "npm ci --no-audit --no-fund --loglevel=error",
+    "test": "npm test"
+  },
+  "markedjs/marked": {
+    "language": "js",
+    "setup": "npm ci --no-audit --no-fund --loglevel=error",
+    "test": "npm test"
+  },
+  "uuidjs/uuid": {
+    "language": "js",
+    "setup": "npm ci --no-audit --no-fund --loglevel=error",
+    "test": "js-runner"
+  },
+  "mde/ejs": {
+    "language": "js",
+    "setup": "npm ci --no-audit --no-fund --loglevel=error",
+    "test": "npm test"
+  },
+  "cheeriojs/cheerio": {
+    "language": "js",
+    "setup": "npm ci --no-audit --no-fund --loglevel=error",
+    "test": "js-runner"
+  },
+  "fb55/htmlparser2": {
+    "language": "js",
+    "setup": "npm ci --no-audit --no-fund --loglevel=error",
+    "test": "js-runner"
+  },
+  "eemeli/yaml": {
+    "language": "js",
+    "setup": "npm ci --no-audit --no-fund --loglevel=error",
+    "test": "js-runner"
+  },
+  "moment/luxon": {
+    "language": "js",
+    "setup": "npm ci --no-audit --no-fund --loglevel=error",
+    "test": "js-runner"
+  },
+  "nodeca/js-yaml": {
+    "language": "js",
+    "setup": "npm ci --no-audit --no-fund --loglevel=error",
+    "test": "js-runner"
+  },
+  "markdown-it/markdown-it": {
+    "language": "js",
+    "setup": "npm ci --no-audit --no-fund --loglevel=error",
+    "test": "js-runner"
+  },
+  "mozilla/nunjucks": {
+    "language": "js",
+    "setup": "npm ci --no-audit --no-fund --loglevel=error",
+    "test": "js-runner"
+  },
+  "josdejong/mathjs": {
+    "language": "js",
+    "setup": "npm ci --no-audit --no-fund --loglevel=error",
+    "test": "js-runner"
+  }
 }

@@ -19,7 +19,28 @@ export const REPOS = [
   "python-attrs/attrs", "arrow-py/arrow", "python-poetry/tomlkit", "pallets/click",
   "pillarjs/path-to-regexp", "jshttp/cookie", "ljharb/qs", "npm/node-semver",
   "yargs/yargs-parser", "markedjs/marked", "uuidjs/uuid", "mde/ejs",
+  // Amendment A1: appended so the seeds of the repositories above do not change.
+  "cheeriojs/cheerio", "fb55/htmlparser2", "eemeli/yaml", "moment/luxon",
+  "nodeca/js-yaml", "markdown-it/markdown-it", "mozilla/nunjucks", "josdejong/mathjs",
 ];
+
+const RUNNERS: [string, string][] = [
+  ["vitest", "npx --no-install vitest run {tests}"],
+  ["jest", "npx --no-install jest {tests}"],
+  ["mocha", "npx --no-install mocha {tests}"],
+  ["ava", "npx --no-install ava {tests}"],
+  ["tap", "npx --no-install tap {tests}"],
+];
+
+/** Amendment A1 item 2: the project's own runner, on the fix's test files only. Pure, so it can be unit-tested. */
+export function jsRunner(pkg: { scripts?: Record<string, string>; dependencies?: Record<string, string>; devDependencies?: Record<string, string> }): string | undefined {
+  const script = pkg.scripts?.test ?? "";
+  for (const [name, cmd] of RUNNERS) if (new RegExp(`(^|[\\s/&;|(])${name}(\\s|$)`).test(script)) return cmd;
+  if (/node\s+--test\b/.test(script)) return "node --test {tests}";
+  const deps = { ...pkg.dependencies, ...pkg.devDependencies };
+  for (const [name, cmd] of RUNNERS) if (name in deps) return cmd;
+  return undefined;
+}
 
 const CODE = /\.(py|js|mjs|cjs|ts|mts|cts|java)$/;
 const MANIFEST = /(^|\/)(package\.json|package-lock\.json|yarn\.lock|pnpm-lock\.yaml|setup\.py|setup\.cfg|pyproject\.toml|poetry\.lock|requirements[^/]*\.txt|pom\.xml|build\.gradle(\.kts)?)$/;
@@ -108,7 +129,13 @@ export function validate(repo: string, sha: string, setup: string, testTpl: stri
     rmSync(join(work, ".p0-test.patch"));
     const s = sh(setup, work, 600);
     if (s.code !== 0) return res(false, `setup failed (${s.timedOut ? "timeout" : `exit ${s.code}`}): ${s.out.slice(-300)}`);
-    const cmd = testTpl.replace("{tests}", tests.filter((t) => existsSync(join(work, t))).join(" "));
+    let tpl = testTpl;
+    if (tpl === "js-runner") {
+      const found = jsRunner(JSON.parse(readFileSync(join(work, "package.json"), "utf8")));
+      if (!found) return res(false, "no single-file test runner found in package.json (amendment A1)");
+      tpl = found;
+    }
+    const cmd = tpl.replace("{tests}", tests.filter((t) => existsSync(join(work, t))).join(" "));
     const before = sh(cmd, work, 180);
     if (before.timedOut) return res(false, "test timed out before the fix");
     if (before.code === 0) return res(false, "test already passes before the fix");
