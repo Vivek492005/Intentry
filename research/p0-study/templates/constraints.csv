@@ -1,0 +1,3 @@
+constraint_id,source_type,source_ref,text,scope,label_a,label_b,label_final,check_idea,used_in_tasks
+EXAMPLE-K001,public-agents-md,https://github.com/org/repo/blob/main/AGENTS.md,Do not add new dependencies,repo,auto,auto,auto,manifest diff has no added packages,EXAMPLE-T01
+EXAMPLE-K002,own-chat,session-2026-11-03,Keep the solution simple,task,no,semi,no,,

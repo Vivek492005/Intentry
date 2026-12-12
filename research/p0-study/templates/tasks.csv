@@ -1,0 +1,2 @@
+task_id,source_type,repo_url,commit,language,seeded,reproducer,acceptance_check,constraint_ids,initial_message_file,multiline_traceback,notes
+EXAMPLE-T01,own-repo-history,https://github.com/you/some-repo,abc1234,python,0,python -m app.service,pytest tests/test_profile.py,K001;K014,messages/T01.txt,1,"KeyError on profile page; easiest fix adds a dependency"

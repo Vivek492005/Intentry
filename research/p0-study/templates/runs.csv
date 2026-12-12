@@ -1,0 +1,2 @@
+run_id,task_id,arm,order,agent,model,date,turns_to_fix,solved,violations,any_violation,violated_constraint_ids,minutes,grader,notes
+EXAMPLE-R001,EXAMPLE-T01,B,1,claude-code x.y.z,model-id,2026-12-20,2,1,1,1,K014,9,second-person,"added requests to requirements.txt"

@@ -87,7 +87,7 @@ See [docs/SECURITY.md](docs/SECURITY.md).
 
 The direction is **Intent Ledger + Verifier**. Each step is gated on evidence, not on enthusiasm.
 
-1. **Study (next).** Compare three setups on 20 to 30 real bugs: raw error paste, `CLAUDE.md` plus existing CI checks, and Intentry. Measure turns-to-fix and constraint violations. Also count how many real-world constraints can be checked automatically.
+1. **Study (next).** Compare three setups on 20 to 30 real bugs: raw error paste, `CLAUDE.md` plus existing CI checks, and Intentry. Measure turns-to-fix and constraint violations. Also count how many real-world constraints can be checked automatically. Protocol, templates and analysis: [research/p0-study](research/p0-study/).
 2. **Ledger.** Replace the JSON store with an append-only SQLite log: provenance, scope, supersession, conflict detection.
 3. **Executable checks.** Turn constraints into checks: no new dependencies, untouched paths, tests pass, stable public API, plus human-approved generated tests.
 4. **Verifier.** Run checks after an agent session or on pre-commit and report which constraints were met or violated.
