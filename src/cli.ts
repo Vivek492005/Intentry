@@ -1,3 +1,4 @@
+import { VERSION } from "./version.js";
 import { isMain } from "./ismain.js";
 import { parseArgs } from "node:util";
 import { existsSync, readFileSync, writeFileSync, accessSync, constants, mkdirSync } from "node:fs";
@@ -141,10 +142,11 @@ export async function run(argv: string[], io: IO = { out: (s) => console.log(s),
       git: { type: "boolean" }, since: { type: "string" }, "text-file": { type: "string" },
       kind: { type: "string" }, paths: { type: "string" }, run: { type: "string" }, label: { type: "string" },
       base: { type: "string" }, staged: { type: "boolean" }, "checks-file": { type: "string" }, "no-record": { type: "boolean" }, "no-commands": { type: "boolean" },
-      query: { type: "string" }, tail: { type: "string" }, map: { type: "boolean" },
+      query: { type: "string" }, tail: { type: "string" }, map: { type: "boolean" }, version: { type: "boolean", short: "v" },
     },
   });
   const [cmd, ...rest] = positionals;
+  if (v.version || cmd === "version") { io.out(VERSION); return 0; }
   if (!cmd || v.help || cmd === "help") { io.out(HELP); return 0; }
   const storePath = defaultStorePath();
   const cwd = process.cwd();

@@ -1,0 +1,33 @@
+name: release
+
+# Push a tag like v0.2.0 to publish. The tag must match package.json's version.
+# Auth: either set up npm "trusted publishing" for this repo and workflow (no secret needed),
+# or add an automation token as the NPM_TOKEN repository secret.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+  id-token: write # npm provenance / trusted publishing
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          registry-url: https://registry.npmjs.org
+          cache: npm
+      - name: Tag must match package.json
+        run: |
+          v="$(node -p 'require("./package.json").version')"
+          [ "v$v" = "$GITHUB_REF_NAME" ] || { echo "tag $GITHUB_REF_NAME != package.json v$v"; exit 1; }
+      - run: npm ci
+      - run: npm run verify
+      - run: npm install -g npm@latest # trusted publishing needs a recent npm
+      - run: npm publish --provenance --access public
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}

@@ -1,0 +1,34 @@
+# Changelog
+
+All notable changes. Versions follow [semver](https://semver.org/); before 1.0, minor versions may break things.
+
+## 0.2.0 (unreleased)
+
+Everything marked **experimental** ships before the P0 study's GO gate (see `research/p0-study/`). Expect changes.
+
+### Added
+- **Append-only ledger** (`store.ledger.jsonl`): every add/update/evict/feedback is an event with an actor and a time. `store.json` is now a snapshot. Concurrent writers (hook + MCP + CLI) no longer drop each other's items. `intentry history <id>`.
+- **Conflict detection** on `remember`: flags contradicting choices (Redux vs Zustand) and opposite polarity ("use X" vs "do not use X"). A negated rule no longer silently replaces its positive twin.
+- **Hinglish patterns** for constraints, decisions and failures; shared by rescue, import and capture.
+- **Pending and task-scoped items**: `remember --task --ttl 4h`; captured items wait in `intentry pending` until `accept`/`reject`.
+- **Import** rules from AGENTS.md, CLAUDE.md, .cursorrules and others (`intentry import`, `--llm` for grounded LLM extraction).
+- **Capture** (experimental) from git commits, chat exports or text files into the pending queue. Nothing becomes active without confirmation.
+- **Executable checks** (experimental): `no-new-deps`, `protected-paths`, `public-api`, and human-approved `command` checks. `intentry check suggest|add|rm`.
+- **`intentry verify`** (experimental) against the working tree, `--staged` or `--base <ref>`; `--json`; `init --pre-commit`; `checks export` writes `intentry.checks.json` for CI.
+- **Learning from outcomes** (experimental): strategy priors from `feedback --strategy`; rules that keep failing verify get flagged louder.
+- **Embeddings** (optional, experimental) via any OpenAI-compatible `/embeddings` endpoint (`INTENTRY_EMBED_MODEL`), blended with lexical scoring; cached locally.
+- **Repo map**: `intentry map` and `brief --map` list files and exported symbols within a token budget.
+- **Session log**: what the hook/MCP injected and when (prompt hash and length only, never prompt text). `intentry log`; `INTENTRY_LOG=0` disables it.
+- **`intentry doctor --live`**: runs the configured hook and MCP server for real and reports what is broken.
+- **More agents**: `init --vscode` (`.vscode/mcp.json`), `init --codex` (prints config to paste); each agent's entry sets `INTENTRY_AGENT` so the ledger records who wrote what.
+- MCP tools `intentry_list`, `intentry_verify`, `intentry_repo_map`.
+- `intentry --version`.
+
+### Changed
+- MCP server version now comes from `package.json`.
+
+## 0.1.1
+- Renamed from CONTEXA to Intentry. Windows test fixes; brief keeps the traceback; `error --file` reports the wrong flag.
+
+## 0.1.0
+- First version: brief/rescue/error/search/export, MCP server, Claude Code hook, CLI.

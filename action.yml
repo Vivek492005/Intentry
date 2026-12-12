@@ -1,0 +1,40 @@
+name: Intentry verify
+description: Check a pull request against the project's recorded constraints (intentry.checks.json). Experimental.
+branding: { icon: check-square, color: blue }
+inputs:
+  base:
+    description: Git ref to diff against. Defaults to the PR base branch.
+    required: false
+    default: ""
+  allow-commands:
+    description: Also run human-approved `command` checks. Off by default; only enable on trusted (non-fork) events.
+    required: false
+    default: "false"
+runs:
+  using: composite
+  steps:
+    - name: Build Intentry
+      shell: bash
+      run: |
+        cd "$GITHUB_ACTION_PATH"
+        npm ci --ignore-scripts --no-audit --no-fund
+        npm run build
+    - name: Verify
+      shell: bash
+      env:
+        INPUT_BASE: ${{ inputs.base }}
+        INPUT_ALLOW_COMMANDS: ${{ inputs.allow-commands }}
+        BASE_REF: ${{ github.base_ref }}
+      run: |
+        base="${INPUT_BASE:-${BASE_REF:+origin/$BASE_REF}}"
+        [ -n "$base" ] || { echo "No base ref: set the 'base' input outside pull_request events"; exit 2; }
+        b="${base#origin/}"
+        git fetch --no-tags origin "+refs/heads/$b:refs/remotes/origin/$b" 2>/dev/null || true # needs actions/checkout fetch-depth: 0
+        # Read the checks from the BASE branch so a PR cannot weaken the checks that judge it.
+        checks="$RUNNER_TEMP/intentry.checks.json"
+        if ! git show "$base:intentry.checks.json" > "$checks" 2>/dev/null; then
+          echo "::notice::No intentry.checks.json on $base; nothing to verify."; exit 0
+        fi
+        flags=(--base "$base" --checks-file "$checks" --no-record)
+        [ "$INPUT_ALLOW_COMMANDS" = "true" ] || flags+=(--no-commands)
+        node "$GITHUB_ACTION_PATH/dist/cli.js" verify "${flags[@]}"

@@ -1,3 +1,4 @@
+import { VERSION } from "./version.js";
 import { isMain } from "./ismain.js";
 import { StdioServerTransport } from "@modelcontextprotocol/server/stdio";
 import { McpServer } from "@modelcontextprotocol/server";
@@ -27,7 +28,7 @@ function formatOutput(o: CompileOutput): string {
 
 export function buildServer(opts: { storePath?: string } = {}): McpServer {
   const storePath = opts.storePath ?? defaultStorePath();
-  const server = new McpServer({ name: "intentry", version: "0.2.0" });
+  const server = new McpServer({ name: "intentry", version: VERSION });
   const actor = process.env.INTENTRY_AGENT || "mcp-client";
 
   server.registerTool(
