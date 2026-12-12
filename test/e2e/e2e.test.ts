@@ -1,0 +1,152 @@
+import { describe, it, expect, beforeAll } from "vitest";
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, writeFileSync, readFileSync, existsSync, symlinkSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
+import { Client } from "@modelcontextprotocol/client";
+
+const DIST = resolve(__dirname, "../../dist");
+const PYERR = `Traceback (most recent call last):\n  File "app/service.py", line 10, in run\n    return data["user"]["name"]\nKeyError: 'name'`;
+
+beforeAll(() => {
+  for (const f of ["cli.js", "mcp.js", "hook.js"]) if (!existsSync(join(DIST, f))) throw new Error(`run 'npm run build' first (missing dist/${f})`);
+});
+
+/**
+ * Launch path that mimics how npm exposes a bin. On POSIX npm uses a symlink, so we test through one
+ * (this caught a real isMain() bug). On Windows npm uses .cmd shims instead, and creating symlinks needs
+ * Developer Mode or admin rights, so fall back to the real file there.
+ */
+function binPath(target: string, link: string): string {
+  try {
+    symlinkSync(target, link);
+    return link;
+  } catch (e) {
+    const code = (e as NodeJS.ErrnoException).code;
+    if (process.platform === "win32" && (code === "EPERM" || code === "EACCES")) return target;
+    throw e;
+  }
+}
+
+function node(script: string, args: string[], o: { input?: string; env?: Record<string, string>; cwd?: string } = {}) {
+  return spawnSync(process.execPath, [script, ...args], { input: o.input, cwd: o.cwd, encoding: "utf8", env: { ...process.env, INTENTRY_PROVIDER: "none", ...o.env } });
+}
+
+describe("hook binary (through a symlink, like npm bin)", () => {
+  it("prints valid additionalContext JSON, exit 0", () => {
+    const dir = mkdtempSync(join(tmpdir(), "cx-hook-"));
+    const store = join(dir, "store.json");
+    expect(node(join(DIST, "cli.js"), ["remember", "--type", "constraint", "Never touch the legacy/ folder"], { env: { INTENTRY_STORE: store } }).status).toBe(0);
+    const link = binPath(join(DIST, "hook.js"), join(dir, "intentry-hook"));
+    const r = node(link, ["--intentry"], { input: JSON.stringify({ prompt: "refactor the legacy modules", cwd: dir }), env: { INTENTRY_STORE: store } });
+    expect(r.status).toBe(0);
+    const j = JSON.parse(r.stdout);
+    expect(j.hookSpecificOutput.hookEventName).toBe("UserPromptSubmit");
+    expect(j.hookSpecificOutput.additionalContext).toContain("legacy");
+  });
+  it("is silent + exit 0 on garbage, empty, and huge stdin", () => {
+    const dir = mkdtempSync(join(tmpdir(), "cx-hook2-"));
+    for (const input of ["{not json", "", "x".repeat(200_000)]) {
+      const r = node(join(DIST, "hook.js"), [], { input, env: { INTENTRY_STORE: join(dir, "s.json") } });
+      expect(r.status).toBe(0);
+      expect(r.stdout.trim()).toBe("");
+    }
+  });
+});
+
+describe("MCP server over real stdio", () => {
+  it("lists tools, remembers, searches, briefs, rescues, analyzes, and survives bad input", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "cx-mcp-"));
+    const link = binPath(join(DIST, "mcp.js"), join(dir, "intentry-mcp")); // prove symlink-launch works (POSIX)
+    const transport = new StdioClientTransport({ command: process.execPath, args: [link], env: { ...process.env as Record<string, string>, INTENTRY_STORE: join(dir, "store.json"), INTENTRY_PROVIDER: "none" } });
+    const client = new Client({ name: "e2e", version: "0.0.0" });
+    await client.connect(transport);
+    try {
+      const tools = (await client.listTools()).tools.map((t) => t.name).sort();
+      expect(tools).toEqual(["intentry_brief", "intentry_context_search", "intentry_error_analyze", "intentry_export_agents_md", "intentry_remember", "intentry_rescue"]);
+
+      const text = (r: any) => (r.content as { type: string; text: string }[])[0]!.text;
+      const rem = await client.callTool({ name: "intentry_remember", arguments: { type: "constraint", text: "Use TypeScript strict mode everywhere" } });
+      expect(text(rem)).toMatch(/^saved constraint ci_/);
+
+      const search = await client.callTool({ name: "intentry_context_search", arguments: { query: "typescript strict" } });
+      expect(text(search)).toContain("strict mode");
+
+      const brief = await client.callTool({ name: "intentry_brief", arguments: { draft: "my script crashes", error_text: PYERR } });
+      const bt = text(brief);
+      expect(bt).toContain("mode: error");
+      expect(bt).toContain("option 1");
+      expect(bt).toContain("KeyError");
+      expect(bt).toContain("strict mode");
+
+      const analyze = await client.callTool({ name: "intentry_error_analyze", arguments: { error_text: PYERR } });
+      expect(JSON.parse(text(analyze))).toMatchObject({ language: "python", errorType: "KeyError" });
+
+      const rescue = await client.callTool({ name: "intentry_rescue", arguments: { messages: [{ role: "user", text: "Build a parser. Never use regex for HTML." }, { role: "user", text: "It still fails." }] } });
+      expect(text(rescue)).toContain("Hard constraints:");
+
+      const exp = await client.callTool({ name: "intentry_export_agents_md", arguments: {} });
+      expect(text(exp)).toContain("strict mode");
+
+      // bad input: must be reported as an error, and the server must keep working afterwards
+      let bad: any;
+      try { bad = await client.callTool({ name: "intentry_remember", arguments: { type: "nonsense", text: "x" } }); } catch (e) { bad = { isError: true, thrown: String(e) }; }
+      expect(bad.isError).toBe(true);
+      const again = await client.callTool({ name: "intentry_context_search", arguments: { query: "strict" } });
+      expect(text(again)).toContain("strict mode");
+    } finally {
+      await client.close();
+    }
+  }, 30_000);
+});
+
+describe("CLI binary", () => {
+  it("brief/rescue/search/export/doctor/init/unknown-command behave", () => {
+    const dir = mkdtempSync(join(tmpdir(), "cx-cli-"));
+    const env = { INTENTRY_STORE: join(dir, ".intentry", "store.json") };
+    const cli = (args: string[], o: any = {}) => node(join(DIST, "cli.js"), args, { cwd: dir, env, ...o });
+
+    writeFileSync(join(dir, "err.txt"), PYERR);
+    writeFileSync(join(dir, "chat.json"), JSON.stringify([{ role: "user", text: "Make a CSV importer. It must never drop rows." }, { role: "user", text: "Still failing, same error again." }]));
+
+    expect(cli(["remember", "--type", "decision", "We use Postgres"]).status).toBe(0);
+    expect(cli(["search", "postgres"]).stdout).toContain("Postgres");
+
+    const b = cli(["brief", "--draft", "it crashes", "--error-file", "err.txt"]);
+    expect(b.status).toBe(0);
+    expect(b.stdout).toContain("===== option 1");
+    expect(b.stdout).toContain("We use Postgres");
+
+    const bj = JSON.parse(cli(["brief", "--draft", "it crashes", "--error-file", "err.txt", "--json"]).stdout);
+    expect(bj.options).toHaveLength(3);
+
+    expect(cli(["rescue", "--chat-file", "chat.json"]).stdout).toContain("never drop rows");
+
+    expect(cli(["export", "--file", join(dir, "AGENTS.md")]).status).toBe(0);
+    expect(readFileSync(join(dir, "AGENTS.md"), "utf8")).toContain("We use Postgres");
+
+    const init = cli(["init", "--claude", "--cursor"]);
+    expect(init.status).toBe(0);
+    expect(existsSync(join(dir, ".mcp.json"))).toBe(true);
+    expect(existsSync(join(dir, ".claude", "settings.json"))).toBe(true);
+    expect(existsSync(join(dir, ".cursor", "mcp.json"))).toBe(true);
+    expect(cli(["init", "--claude", "--cursor"]).stdout).toContain("already up to date");
+
+    expect(cli(["doctor"]).status).toBe(0);
+    expect(cli(["frobnicate"]).status).toBe(64);
+    expect(cli(["remember", "--type", "wrong", "x"]).status).toBe(1);
+    expect(cli(["brief", "--chat-file", "missing.json"]).status).toBe(1);
+    expect(cli(["--help"]).stdout).toContain("Usage:");
+    // regression: wrong flag must say so, not "No recognizable error format"
+    const wrong = cli(["error", "--file", "err.txt"]);
+    expect(wrong.status).toBe(1);
+    expect(wrong.stderr).toContain("--error-file");
+    expect(cli(["error", "--error-file", "err.txt"]).stdout).toContain("KeyError");
+  });
+  it("doctor fails loudly on bad provider config", () => {
+    const r = node(join(DIST, "cli.js"), ["doctor"], { env: { INTENTRY_PROVIDER: "openai", INTENTRY_STORE: join(mkdtempSync(join(tmpdir(), "cx-d-")), "s.json") } });
+    expect(r.status).toBe(1);
+    expect(r.stdout).toContain("FAIL  LLM provider config");
+  });
+});
