@@ -119,5 +119,45 @@
     "language": "js",
     "setup": "npm ci --no-audit --no-fund --loglevel=error",
     "test": "js-runner"
+  },
+  "apache/commons-lang": {
+    "language": "java",
+    "setup": "JAVA_HOME=\"C:/Program Files/Java/jdk-11\" \"C:/Users/Admin/tools/apache-maven-3.9.16/bin/mvn\" -B -q -ntp -Drat.skip -Dcheckstyle.skip -Dspotbugs.skip -Dpmd.skip -Djacoco.skip -Djapicmp.skip -Danimal.sniffer.skip -Denforcer.skip -Dmaven.javadoc.skip -Dmoditect.skip -Dbnd.baseline.skip -Dbaseline.skip -Dmaven.test.skip=true compile",
+    "test": "JAVA_HOME=\"C:/Program Files/Java/jdk-11\" \"C:/Users/Admin/tools/apache-maven-3.9.16/bin/mvn\" -B -q -ntp -Drat.skip -Dcheckstyle.skip -Dspotbugs.skip -Dpmd.skip -Djacoco.skip -Djapicmp.skip -Danimal.sniffer.skip -Denforcer.skip -Dmaven.javadoc.skip -Dmoditect.skip -Dbnd.baseline.skip -Dbaseline.skip -Dtest={java-tests} -Dsurefire.failIfNoSpecifiedTests=false -DfailIfNoTests=false test"
+  },
+  "apache/commons-text": {
+    "language": "java",
+    "setup": "JAVA_HOME=\"C:/Program Files/Java/jdk-11\" \"C:/Users/Admin/tools/apache-maven-3.9.16/bin/mvn\" -B -q -ntp -Drat.skip -Dcheckstyle.skip -Dspotbugs.skip -Dpmd.skip -Djacoco.skip -Djapicmp.skip -Danimal.sniffer.skip -Denforcer.skip -Dmaven.javadoc.skip -Dmoditect.skip -Dbnd.baseline.skip -Dbaseline.skip -Dmaven.test.skip=true compile",
+    "test": "JAVA_HOME=\"C:/Program Files/Java/jdk-11\" \"C:/Users/Admin/tools/apache-maven-3.9.16/bin/mvn\" -B -q -ntp -Drat.skip -Dcheckstyle.skip -Dspotbugs.skip -Dpmd.skip -Djacoco.skip -Djapicmp.skip -Danimal.sniffer.skip -Denforcer.skip -Dmaven.javadoc.skip -Dmoditect.skip -Dbnd.baseline.skip -Dbaseline.skip -Dtest={java-tests} -Dsurefire.failIfNoSpecifiedTests=false -DfailIfNoTests=false test"
+  },
+  "apache/commons-csv": {
+    "language": "java",
+    "setup": "JAVA_HOME=\"C:/Program Files/Java/jdk-11\" \"C:/Users/Admin/tools/apache-maven-3.9.16/bin/mvn\" -B -q -ntp -Drat.skip -Dcheckstyle.skip -Dspotbugs.skip -Dpmd.skip -Djacoco.skip -Djapicmp.skip -Danimal.sniffer.skip -Denforcer.skip -Dmaven.javadoc.skip -Dmoditect.skip -Dbnd.baseline.skip -Dbaseline.skip -Dmaven.test.skip=true compile",
+    "test": "JAVA_HOME=\"C:/Program Files/Java/jdk-11\" \"C:/Users/Admin/tools/apache-maven-3.9.16/bin/mvn\" -B -q -ntp -Drat.skip -Dcheckstyle.skip -Dspotbugs.skip -Dpmd.skip -Djacoco.skip -Djapicmp.skip -Danimal.sniffer.skip -Denforcer.skip -Dmaven.javadoc.skip -Dmoditect.skip -Dbnd.baseline.skip -Dbaseline.skip -Dtest={java-tests} -Dsurefire.failIfNoSpecifiedTests=false -DfailIfNoTests=false test"
+  },
+  "apache/commons-cli": {
+    "language": "java",
+    "setup": "JAVA_HOME=\"C:/Program Files/Java/jdk-11\" \"C:/Users/Admin/tools/apache-maven-3.9.16/bin/mvn\" -B -q -ntp -Drat.skip -Dcheckstyle.skip -Dspotbugs.skip -Dpmd.skip -Djacoco.skip -Djapicmp.skip -Danimal.sniffer.skip -Denforcer.skip -Dmaven.javadoc.skip -Dmoditect.skip -Dbnd.baseline.skip -Dbaseline.skip -Dmaven.test.skip=true compile",
+    "test": "JAVA_HOME=\"C:/Program Files/Java/jdk-11\" \"C:/Users/Admin/tools/apache-maven-3.9.16/bin/mvn\" -B -q -ntp -Drat.skip -Dcheckstyle.skip -Dspotbugs.skip -Dpmd.skip -Djacoco.skip -Djapicmp.skip -Danimal.sniffer.skip -Denforcer.skip -Dmaven.javadoc.skip -Dmoditect.skip -Dbnd.baseline.skip -Dbaseline.skip -Dtest={java-tests} -Dsurefire.failIfNoSpecifiedTests=false -DfailIfNoTests=false test"
+  },
+  "apache/commons-codec": {
+    "language": "java",
+    "setup": "JAVA_HOME=\"C:/Program Files/Java/jdk-11\" \"C:/Users/Admin/tools/apache-maven-3.9.16/bin/mvn\" -B -q -ntp -Drat.skip -Dcheckstyle.skip -Dspotbugs.skip -Dpmd.skip -Djacoco.skip -Djapicmp.skip -Danimal.sniffer.skip -Denforcer.skip -Dmaven.javadoc.skip -Dmoditect.skip -Dbnd.baseline.skip -Dbaseline.skip -Dmaven.test.skip=true compile",
+    "test": "JAVA_HOME=\"C:/Program Files/Java/jdk-11\" \"C:/Users/Admin/tools/apache-maven-3.9.16/bin/mvn\" -B -q -ntp -Drat.skip -Dcheckstyle.skip -Dspotbugs.skip -Dpmd.skip -Djacoco.skip -Djapicmp.skip -Danimal.sniffer.skip -Denforcer.skip -Dmaven.javadoc.skip -Dmoditect.skip -Dbnd.baseline.skip -Dbaseline.skip -Dtest={java-tests} -Dsurefire.failIfNoSpecifiedTests=false -DfailIfNoTests=false test"
+  },
+  "jhy/jsoup": {
+    "language": "java",
+    "setup": "JAVA_HOME=\"C:/Program Files/Java/jdk-11\" \"C:/Users/Admin/tools/apache-maven-3.9.16/bin/mvn\" -B -q -ntp -Drat.skip -Dcheckstyle.skip -Dspotbugs.skip -Dpmd.skip -Djacoco.skip -Djapicmp.skip -Danimal.sniffer.skip -Denforcer.skip -Dmaven.javadoc.skip -Dmoditect.skip -Dbnd.baseline.skip -Dbaseline.skip -Dmaven.test.skip=true compile",
+    "test": "JAVA_HOME=\"C:/Program Files/Java/jdk-11\" \"C:/Users/Admin/tools/apache-maven-3.9.16/bin/mvn\" -B -q -ntp -Drat.skip -Dcheckstyle.skip -Dspotbugs.skip -Dpmd.skip -Djacoco.skip -Djapicmp.skip -Danimal.sniffer.skip -Denforcer.skip -Dmaven.javadoc.skip -Dmoditect.skip -Dbnd.baseline.skip -Dbaseline.skip -Dtest={java-tests} -Dsurefire.failIfNoSpecifiedTests=false -DfailIfNoTests=false test"
+  },
+  "google/gson": {
+    "language": "java",
+    "setup": "JAVA_HOME=\"C:/Program Files/Java/jdk-11\" \"C:/Users/Admin/tools/apache-maven-3.9.16/bin/mvn\" -B -q -ntp -Drat.skip -Dcheckstyle.skip -Dspotbugs.skip -Dpmd.skip -Djacoco.skip -Djapicmp.skip -Danimal.sniffer.skip -Denforcer.skip -Dmaven.javadoc.skip -Dmoditect.skip -Dbnd.baseline.skip -Dbaseline.skip -Dmaven.test.skip=true compile",
+    "test": "JAVA_HOME=\"C:/Program Files/Java/jdk-11\" \"C:/Users/Admin/tools/apache-maven-3.9.16/bin/mvn\" -B -q -ntp -Drat.skip -Dcheckstyle.skip -Dspotbugs.skip -Dpmd.skip -Djacoco.skip -Djapicmp.skip -Danimal.sniffer.skip -Denforcer.skip -Dmaven.javadoc.skip -Dmoditect.skip -Dbnd.baseline.skip -Dbaseline.skip -Dtest={java-tests} -Dsurefire.failIfNoSpecifiedTests=false -DfailIfNoTests=false test"
+  },
+  "FasterXML/jackson-core": {
+    "language": "java",
+    "setup": "JAVA_HOME=\"C:/Program Files/Java/jdk-11\" \"C:/Users/Admin/tools/apache-maven-3.9.16/bin/mvn\" -B -q -ntp -Drat.skip -Dcheckstyle.skip -Dspotbugs.skip -Dpmd.skip -Djacoco.skip -Djapicmp.skip -Danimal.sniffer.skip -Denforcer.skip -Dmaven.javadoc.skip -Dmoditect.skip -Dbnd.baseline.skip -Dbaseline.skip -Dmaven.test.skip=true compile",
+    "test": "JAVA_HOME=\"C:/Program Files/Java/jdk-11\" \"C:/Users/Admin/tools/apache-maven-3.9.16/bin/mvn\" -B -q -ntp -Drat.skip -Dcheckstyle.skip -Dspotbugs.skip -Dpmd.skip -Djacoco.skip -Djapicmp.skip -Danimal.sniffer.skip -Denforcer.skip -Dmaven.javadoc.skip -Dmoditect.skip -Dbnd.baseline.skip -Dbaseline.skip -Dtest={java-tests} -Dsurefire.failIfNoSpecifiedTests=false -DfailIfNoTests=false test"
   }
 }

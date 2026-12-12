@@ -22,7 +22,20 @@ export const REPOS = [
   // Amendment A1: appended so the seeds of the repositories above do not change.
   "cheeriojs/cheerio", "fb55/htmlparser2", "eemeli/yaml", "moment/luxon",
   "nodeca/js-yaml", "markdown-it/markdown-it", "mozilla/nunjucks", "josdejong/mathjs",
+  // Amendment A2 (Java), appended after A1.
+  "apache/commons-lang", "apache/commons-text", "apache/commons-csv", "apache/commons-cli",
+  "apache/commons-codec", "jhy/jsoup", "google/gson", "FasterXML/jackson-core",
 ];
+
+/** Amendment A2 item 3: Surefire class names from the fix's test files (test sources under src/test/java only). */
+export function javaTestClasses(files: string[]): string[] {
+  const out = new Set<string>();
+  for (const f of files) {
+    const m = /(?:^|\/)src\/test\/java\/(?:.*\/)?([A-Za-z0-9_$]+)\.java$/.exec(f);
+    if (m && /(^Test|Tests?$|TestCase$)/.test(m[1]!)) out.add(m[1]!);
+  }
+  return [...out].sort();
+}
 
 const RUNNERS: [string, string][] = [
   ["vitest", "npx --no-install vitest run {tests}"],
@@ -130,6 +143,11 @@ export function validate(repo: string, sha: string, setup: string, testTpl: stri
     const s = sh(setup, work, 600);
     if (s.code !== 0) return res(false, `setup failed (${s.timedOut ? "timeout" : `exit ${s.code}`}): ${s.out.slice(-300)}`);
     let tpl = testTpl;
+    if (tpl.includes("{java-tests}")) {
+      const classes = javaTestClasses(tests.filter((t) => existsSync(join(work, t))));
+      if (!classes.length) return res(false, "no test class among the changed test files (amendment A2)");
+      tpl = tpl.replace("{java-tests}", classes.join(","));
+    }
     if (tpl === "js-runner") {
       const found = jsRunner(JSON.parse(readFileSync(join(work, "package.json"), "utf8")));
       if (!found) return res(false, "no single-file test runner found in package.json (amendment A1)");

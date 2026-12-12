@@ -84,6 +84,15 @@ To keep the person building the tasks from choosing bugs that suit Intentry, tas
 3. **Re-run, logged separately.** `cookie`, `path-to-regexp` and `uuid` are run again under item 2 as round "1b", in the same seeded order, in a new log. Their round-1 entries stay in the round-1 log. `yargs-parser` and `marked` keep their round-1 tasks and settings.
 4. **Reporting.** The write-up reports this amendment, the per-repository yield, and that the selected JS repositories lean towards well-maintained projects (they commit lockfiles).
 
+#### Amendment A2 (12 Dec 2026, Java, before any Java repository was mined)
+
+Rule 1 left the Java repositories open until a build tool was installed. The owner approved installing one: Apache Maven 3.9.16, downloaded from apache.org with its SHA-512 checked.
+
+1. **Repositories.** These eight were listed before checking anything about them: `apache/commons-lang`, `apache/commons-text`, `apache/commons-csv`, `apache/commons-cli`, `apache/commons-codec`, `jhy/jsoup`, `google/gson`, `FasterXML/jackson-core`. The only filter was "builds with Maven" (a `pom.xml` on the default branch), and all eight passed. They are appended to the repository list after the A1 repositories, so earlier seeds do not change.
+2. **Environment.** Every Java build uses JDK 11 (`JAVA_HOME` set per command). It is the oldest JDK installed, so it is the one most likely to build 2020-era commits and their build plugins. Setup compiles the main code only (`-Dmaven.test.skip=true`), since the fix's new tests may not compile before the fix.
+3. **Reproducer.** Maven Surefire on the fix's test classes only (`-Dtest=<classes from the changed files under src/test/java>`), with static-analysis and reporting plugins skipped: rat, checkstyle, spotbugs, pmd, jacoco, japicmp, animal-sniffer, enforcer, javadoc, moditect, bnd baseline. A test that does not compile before the fix counts as failing, like the TypeScript case in A1.
+4. Rules 2–7, the seed, the 2-per-repository limit and the 3-minute limit per test run are unchanged. The Java tasks bring the total towards 24 (8 Python and at least 8 JS when this was written; see the logs). All eight repositories get round 1, as the Python and JS ones did.
+
 Training-data contamination: these are public fixes, so the model may recall them. That mainly affects `solved`/`turns_to_fix`, equally in all arms; report it as a limitation.
 
 ## 5. Procedure

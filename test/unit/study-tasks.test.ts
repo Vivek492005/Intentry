@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { eligible, isTest, seededOrder, sanitize, REPOS, jsRunner } from "../../research/p0-study/tasks/build.js";
+import { eligible, isTest, seededOrder, sanitize, REPOS, jsRunner, javaTestClasses } from "../../research/p0-study/tasks/build.js";
 
 const f = (path: string, added = 5, deleted = 2) => ({ path, added, deleted });
 
@@ -40,7 +40,8 @@ describe("amendment A1", () => {
   it("keeps the original 16 repositories, and their seeds, first", () => {
     expect(REPOS.slice(0, 16)).toContain("mde/ejs");
     expect(REPOS.indexOf("mde/ejs")).toBe(15);
-    expect(REPOS.length).toBe(24);
+    expect(REPOS.length).toBe(32);
+    expect(REPOS.indexOf("josdejong/mathjs")).toBe(23);
   });
 
   it("finds the runner named in scripts.test before falling back to dependencies", () => {
@@ -49,5 +50,18 @@ describe("amendment A1", () => {
     expect(jsRunner({ scripts: { test: "node --test test/" } })).toBe("node --test {tests}");
     expect(jsRunner({ scripts: { test: "make test" }, devDependencies: { jest: "29" } })).toBe("npx --no-install jest {tests}");
     expect(jsRunner({ scripts: { test: "tape test/*.js" } })).toBeUndefined();
+  });
+});
+
+describe("amendment A2", () => {
+  it("maps changed test sources to Surefire class names, using Surefire's default name patterns", () => {
+    expect(javaTestClasses([
+      "src/test/java/org/apache/commons/lang3/StringUtilsTest.java",
+      "gson/src/test/java/com/google/gson/functional/MapTest.java",
+      "src/test/java/org/jsoup/integration/TestServer.java",
+      "src/test/java/org/example/TestHelpers.java",
+      "src/test/java/org/example/Fixtures.java",
+      "src/test/resources/data.json",
+    ])).toEqual(["MapTest", "StringUtilsTest", "TestHelpers", "TestServer"]);
   });
 });
