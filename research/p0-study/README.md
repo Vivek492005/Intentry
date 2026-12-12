@@ -15,10 +15,10 @@ Everything needed to run the gate study described in [PROTOCOL.md](PROTOCOL.md).
 1. Copy the templates to `data/` and delete the `EXAMPLE` rows (rows whose ID starts with `EXAMPLE` are ignored anyway).
 2. Fill `constraints.csv` (census) and `tasks.csv`.
 3. Freeze the protocol: `git tag p0-prereg`.
-4. Generate the run order once (pick and record a seed):
+4. Generate the run order once, with the seed recorded in PROTOCOL.md §5.2:
 
    ```bash
-   npm run study:order -- research/p0-study/data 2026
+   npm run study:order -- research/p0-study/data 1757164561
    ```
 
 5. Run the sessions, filling `runs.csv` as you go.

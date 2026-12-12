@@ -1,8 +1,8 @@
 # P0 Study Protocol: does Intentry beat a rules file?
 
-**Status:** draft for pre-registration. Fill in the blanks marked `TODO`, then freeze this file (commit, and tag `p0-prereg`) **before** running any session. Changes after that go in the *Deviations* section at the bottom, with a date and reason.
+**Status:** draft for pre-registration. Settings (§5.1–5.2) are filled in. Still to do before freezing: the live check (§5.0), the constraint census (§6) and the task list (§4). Then freeze this file (commit, and tag `p0-prereg`) **before** running any session. Changes after that go in the *Deviations* section at the bottom, with a date and reason.
 
-**Owner:** Intentry maintainers · **Version:** 0.1 (12 Dec 2026)
+**Owner:** Intentry maintainers · **Version:** 0.2 (12 Dec 2026). Settings filled in for Intentry v0.2.0; not yet frozen.
 
 ---
 
@@ -71,14 +71,46 @@ Verify Intentry works in a **live** Claude Code session. This has never been con
 If this fails, fix it first. Otherwise arm C silently becomes arm A.
 
 ### 5.1 Fixed settings (record in `runs.csv`)
-- Agent: `TODO` (e.g. Claude Code, version from `claude --version`)
-- Model: `TODO` (exact model ID; the same for every session)
-- Permission mode: `TODO` (the same for every session)
+- Agent: **Claude Code in the Claude desktop app (Code tab)**. Record the app version (Help → About) in the `agent` column at the start of each day; if the app updates mid-study, log it in §12.
+- Model: **`claude-sonnet-5-5`** (Sonnet 5.5), selected explicitly in every session, never "default". Same for every session.
+- Effort / thinking: leave at the app's default for that model, and do not change it during the study.
+- Permission mode: **Auto**, for every session. If the agent still asks for permission, always choose **Allow** (or "Allow once"), and note it in `notes`. Never deny, never give a hint in the same message.
+- Intentry version: **0.2.0**, installed from npm (`npm install -g intentry@0.2.0`). Do not upgrade during the study.
 - Maximum user turns per session: **k = 5**
-- Fresh session, fresh clone (`git clean -xfd && git checkout <commit>`) for every run.
+- Fresh session, fresh clone (`git clean -xfd && git checkout <commit>`) for every run. `-x` also deletes `.intentry/`, so no Intentry memory carries over between sessions.
+- Do not set `INTENTRY_PROVIDER`, `INTENTRY_EMBED_MODEL` or `INTENTRY_LOG=0` anywhere (shell profile, system env). Arm C uses templates and keyword matching only, and keeps its session log.
+
+### 5.1a Per-arm setup (exact steps, after the fresh clone)
+
+The task repo's own `CLAUDE.md` / `AGENTS.md`, if it has one, stays exactly as committed in every arm.
+
+| Step | A: raw | B: rules file + CI | C: Intentry (delivery only) |
+|---|---|---|---|
+| Constraint text | none | append the task's constraints to `CLAUDE.md` under a heading `## Project rules`, one per line, in `tasks.csv` order | `intentry remember --type constraint "<text>"` once per constraint, same text and order |
+| Intentry config | none | none | `intentry init --claude` (MCP + hook only). **No** `--pre-commit`, `--vscode`, `--cursor`; **no** `intentry check add`; **no** `intentry export` |
+| Before turn 1 | `/mcp` does **not** list `intentry` | `/mcp` does **not** list `intentry` | `/mcp` lists `intentry` |
+| During the session | — | — | never run `intentry feedback`, `verify` or `remember` |
+
+Arm C deliberately excludes the verifier: H1 is about *delivery* of the same sentences, and verify feedback would be extra information that B does not get. Testing the verifier is a separate, later study.
+
+If Intentry is configured anywhere at user level (a global Claude Code MCP or hook entry), remove it before the study, or arms A and B are contaminated. The `/mcp` check above catches this.
+
+### 5.1b Manipulation check (arm C)
+
+After each arm C session, run `intentry log --json` (or `intentry log`) in the clone and record in `runs.csv` → `intentry_injects` the number of `inject` events. Prompt text is not stored, only a hash and length.
+
+- `intentry_injects = 0` means the constraints were never delivered by the hook. Keep the session in the primary analysis (intention-to-treat: we measure Intentry as it actually behaves), and report the delivery rate next to the result.
+- If more than 20% of arm C sessions have 0 injects, stop and fix the setup (§5.0) before continuing; log it in §12.
+- For arms A and B, leave the column empty.
 
 ### 5.2 Order
-Run order is randomised per task (seeded, so it is reproducible) to spread learning and fatigue effects across arms. Generate the order once, before starting, and record the seed: `TODO`.
+Run order is randomised per task (seeded, so it is reproducible) to spread learning and fatigue effects across arms. Generate the order once, before starting, and record the seed: **1757164561** (drawn on 12 Dec 2026 with `crypto.randomInt(1, 2**31)`, not chosen by hand).
+
+```bash
+npm run study:order -- research/p0-study/data 1757164561
+```
+
+Use that order exactly. If a session has to be re-run (crash, wrong setting), re-run it in the same position and log it in §12.
 
 ### 5.3 Scripted follow-ups (to reduce experimenter bias)
 Turn 1 is the task's initial message. After each agent reply, the experimenter runs the acceptance check, then sends **only** one of:
