@@ -4,8 +4,12 @@ import { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
 import {
   addItem, compile, defaultStorePath, loadStore, parseError, providerFromEnv, redact, renderManagedBlock,
-  renderRescueBrief, saveStore, selectContext, summarizeChat, type CompileOutput,
+  renderRescueBrief, saveStore, selectContext, summarizeChat, strategyPriors, runChecks, isUsable, emphasis, type CompileOutput,
 } from "./core/index.js";
+import { existsSync } from "node:fs";
+import { logEvent } from "./sessionlog.js";
+import { gitRepoView, gitRoot, renderReport, readChecksFile, checksFileFor } from "./verify.js";
+import { buildRepoMap, renderRepoMap } from "./repomap.js";
 
 const msg = z.object({ role: z.enum(["user", "assistant", "system"]), text: z.string().max(200_000) });
 const text = (t: string) => ({ content: [{ type: "text" as const, text: t }] });
@@ -23,7 +27,8 @@ function formatOutput(o: CompileOutput): string {
 
 export function buildServer(opts: { storePath?: string } = {}): McpServer {
   const storePath = opts.storePath ?? defaultStorePath();
-  const server = new McpServer({ name: "intentry", version: "0.1.1" });
+  const server = new McpServer({ name: "intentry", version: "0.2.0" });
+  const actor = process.env.INTENTRY_AGENT || "mcp-client";
 
   server.registerTool(
     "intentry_brief",
@@ -40,7 +45,8 @@ export function buildServer(opts: { storePath?: string } = {}): McpServer {
     async (a) => {
       try {
         const store = loadStore(storePath);
-        const out = await compile({ draft: a.draft, errorText: a.error_text, messages: a.messages, mode: a.mode, items: store.items }, { provider: providerFromEnv(), trigger: "user_initiated" });
+        const out = await compile({ draft: a.draft, errorText: a.error_text, messages: a.messages, mode: a.mode, items: store.items }, { provider: providerFromEnv(), trigger: "user_initiated", strategyPrior: strategyPriors(store.feedback) });
+        logEvent(storePath, { channel: "mcp", event: "brief", actor, itemIds: out.usedItems, redactions: out.redaction.total, result: out.mode });
         return text(formatOutput(out));
       } catch (e) { return fail(e); }
     },
@@ -83,9 +89,10 @@ export function buildServer(opts: { storePath?: string } = {}): McpServer {
     async (a) => {
       try {
         const store = loadStore(storePath);
-        const item = addItem(store, { type: a.type, text: a.text, source: "mcp" });
-        saveStore(storePath, store);
-        return text(`saved ${item.type} ${item.id}${item.supersedes ? ` (supersedes ${item.supersedes})` : ""}`);
+        const item = addItem(store, { type: a.type, text: a.text, source: "mcp", actor });
+        saveStore(storePath, store, { actor });
+        const warn = (item.conflicts ?? []).map((c) => `\nwarning: possible conflict with ${c.id} (${c.reason}); ask the user which one holds`).join("");
+        return text(`saved ${item.type} ${item.id}${item.supersedes ? ` (supersedes ${item.supersedes})` : ""}${warn}`);
       } catch (e) { return fail(e); }
     },
   );
@@ -101,7 +108,8 @@ export function buildServer(opts: { storePath?: string } = {}): McpServer {
       try {
         const store = loadStore(storePath);
         const sel = selectContext(store.items, { query: a.query, budgetTokens: a.token_budget ?? 800 });
-        return text(sel.length ? sel.map((s) => `[${s.item.type}] ${s.item.text}`).join("\n") : "No relevant stored context.");
+        logEvent(storePath, { channel: "mcp", event: "search", actor, itemIds: sel.map((x) => x.item.id) });
+        return text(sel.length ? sel.map((s) => `[${s.item.type}] ${s.item.text}${emphasis(s.item)}`).join("\n") : "No relevant stored context.");
       } catch (e) { return fail(e); }
     },
   );
@@ -115,6 +123,57 @@ export function buildServer(opts: { storePath?: string } = {}): McpServer {
     },
     async () => {
       try { return text(renderManagedBlock(loadStore(storePath).items)); } catch (e) { return fail(e); }
+    },
+  );
+
+  server.registerTool(
+    "intentry_list",
+    {
+      title: "List active project rules",
+      description: "List the active constraints and decisions for this project (pending, retired and expired items are excluded). Use before starting a task.",
+      inputSchema: z.object({ type: z.enum(["constraint", "decision", "doc"]).optional() }),
+    },
+    async (a) => {
+      try {
+        const items = loadStore(storePath).items.filter((i) => isUsable(i) && (!a.type || i.type === a.type));
+        return text(items.length ? items.map((i) => `[${i.type}] ${i.text}${i.check ? ` (checked: ${i.check.kind})` : ""}${emphasis(i)}`).join("\n") : "No rules recorded.");
+      } catch (e) { return fail(e); }
+    },
+  );
+
+  server.registerTool(
+    "intentry_verify",
+    {
+      title: "Verify current changes against the project's constraints",
+      description: "Run the recorded constraint checks (no new dependencies, protected paths, public API, human-approved test commands) against the working tree. Call this before saying a task is done, and fix any violation it reports.",
+      inputSchema: z.object({ base: z.string().max(200).optional(), staged: z.boolean().optional() }),
+    },
+    async (a) => {
+      try {
+        const root = gitRoot(process.cwd());
+        if (!root) return text("Not a git repository; nothing to verify.");
+        const store = loadStore(storePath);
+        let items: { id: string; text: string; check?: any }[] = store.items.filter((i) => i.type === "constraint" && i.check && isUsable(i));
+        if (!items.length && existsSync(checksFileFor(root))) items = readChecksFile(checksFileFor(root));
+        const results = runChecks(items, gitRepoView(root, { base: a.base, staged: a.staged }));
+        logEvent(storePath, { channel: "mcp", event: "verify", actor, result: `${results.filter((r) => r.status === "violation").length} violations / ${results.length}` });
+        return text(renderReport(results));
+      } catch (e) { return fail(e); }
+    },
+  );
+
+  server.registerTool(
+    "intentry_repo_map",
+    {
+      title: "Map of source files and their public symbols",
+      description: "List source files with their exported symbols, most relevant to the query first, within a token budget. Respects .gitignore.",
+      inputSchema: z.object({ query: z.string().max(2000).optional(), token_budget: z.number().int().min(100).max(8000).optional() }),
+    },
+    async (a) => {
+      try {
+        const root = gitRoot(process.cwd()) ?? process.cwd();
+        return text(renderRepoMap(buildRepoMap(root), { query: a.query, budgetTokens: a.token_budget ?? 800 }) || "(no source files found)");
+      } catch (e) { return fail(e); }
     },
   );
 

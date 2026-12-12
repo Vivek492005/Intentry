@@ -39,6 +39,8 @@ export interface SelectOptions {
   minSimilarity?: number;
   /** items at/above this cosine similarity to an already-selected item are skipped as duplicates (default 0.9) */
   dedupeThreshold?: number;
+  /** optional semantic similarity per item id (embed.ts); blended 50/50 with lexical similarity */
+  semantic?: Map<string, number>;
 }
 
 export interface Selected { item: ContextItem; score: number; tokens: number; pinned: boolean }
@@ -65,8 +67,13 @@ export function selectContext(allItems: ContextItem[], opts: SelectOptions): Sel
   const qv = tfVector(opts.query);
   const vecs = new Map(items.map((i) => [i.id, tfVector(i.text)] as const));
 
+  const simOf = (i: ContextItem): number => {
+    const lex = cosine(qv, vecs.get(i.id)!);
+    const sem = opts.semantic?.get(i.id);
+    return sem === undefined ? lex : 0.5 * lex + 0.5 * sem;
+  };
   const scoreBase = (i: ContextItem): number => {
-    const sim = cosine(qv, vecs.get(i.id)!);
+    const sim = simOf(i);
     const imp = i.importance ?? TYPE_IMPORTANCE[i.type];
     const outcome = i.outcome === "solved" ? 1 : i.outcome === "not_solved" ? -0.5 : 0;
     const stale = i.status === "stale" ? 1 : i.status === "resolved" ? 0.6 : 0;
@@ -95,7 +102,7 @@ export function selectContext(allItems: ContextItem[], opts: SelectOptions): Sel
       const i = pool[idx]!;
       const imp = i.importance ?? TYPE_IMPORTANCE[i.type];
       // relevance gate: a recent-but-unrelated chatter message must not sneak in on recency alone
-      if (imp < 0.85 && cosine(qv, vecs.get(i.id)!) < minSim) continue;
+      if (imp < 0.85 && simOf(i) < minSim) continue;
       const base = scoreBase(i);
       let red = 0;
       for (const c of chosen) red = Math.max(red, cosine(vecs.get(i.id)!, vecs.get(c.item.id)!));

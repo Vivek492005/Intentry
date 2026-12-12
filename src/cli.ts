@@ -6,25 +6,59 @@ import { fileURLToPath } from "node:url";
 import {
   addFeedback, addItem, compile, defaultStorePath, loadStore, parseError, providerFromEnv, redact,
   renderManagedBlock, renderRescueBrief, saveStore, selectContext, summarizeChat, upsertManagedBlock,
-  type ChatMessage, type CompileOutput,
+  updateItem, ledgerPathFor, readLedger, historyOf, isUsable, extractFacts, extractFactsLLM, dedupeFacts,
+  suggestCheck, runChecks, strategyPriors, verifyPatch, embedderFromEnv, semanticSims,
+  type ChatMessage, type CompileOutput, type CheckSpec, type ContextItem, type StoreData, type EmbedCache,
 } from "./core/index.js";
-import { initProject } from "./init.js";
+import { initProject, codexInstructions } from "./init.js";
+import { gitRepoView, gitRoot, detectTestCommand, exportChecks, readChecksFile, renderReport, exitCodeFor, installPreCommit, checksFileFor, writeChecksFile, CHECKS_FILE } from "./verify.js";
+import { liveDoctor, renderFindings } from "./doctor.js";
+import { findRulesFiles, readSource, rel, gitCommitText } from "./sources.js";
+import { logEvent, readLog, logPathFor } from "./sessionlog.js";
+import { buildRepoMap, renderRepoMap } from "./repomap.js";
 
-const HELP = `intentry: context-aware brief compiler
+const HELP = `intentry: records what you want from AI coding agents, and checks whether they did it
 
-Usage:
-  intentry brief   [--draft "..."] [--error-file F | --error "..."] [--chat-file F.json] [--mode next|error|spec|rescue] [--json]
-  intentry rescue  --chat-file F.json
-  intentry error   (--error-file F | --error "...")
-  intentry remember --type constraint|decision|doc "text"
-  intentry search  "query" [--budget 800]
-  intentry export  [--file AGENTS.md]      write/update the managed block
-  intentry feedback --action accepted|edited|rejected|ignored [--outcome solved|not_solved]
-  intentry init    [--claude] [--cursor] [--no-hook] [--npx]
-  intentry doctor
+Usage: intentry <command> [options]
 
-Env: INTENTRY_PROVIDER=none|openai|anthropic|ollama  INTENTRY_MODEL  INTENTRY_BASE_URL  INTENTRY_API_KEY  INTENTRY_STORE
+Context
+  intentry remember --type constraint|decision|doc "text" [--task] [--ttl 4h] [--with-check]
+  intentry list     [--type T] [--pending] [--all] [--json]
+  intentry history  <id>                    every change to one item, with who made it
+  intentry retire   <id>                    mark a decision/constraint as no longer true
+  intentry search   "query" [--budget 800]
+  intentry export   [--file AGENTS.md]      write/update the managed rules block
+
+Getting rules in
+  intentry import   [files...] [--dry-run] [--llm]     AGENTS.md, CLAUDE.md, .cursor/rules, ...
+  intentry capture  --git [--since "60 days ago"] | --chat-file F.json | --text-file F [--llm]
+  intentry pending                          captured candidates waiting for you
+  intentry accept   <id...> | --all         intentry reject <id...> | --all
+
+Checks and verification
+  intentry check suggest <id>
+  intentry check add <id> --kind no-new-deps|public-api|protected-paths|command [--paths a/,b/] [--run "npm test"]
+  intentry check rm <id>
+  intentry checks export [--file ${CHECKS_FILE}]       commit this file so CI can verify
+  intentry verify   [--base REF] [--staged] [--checks-file F] [--json] [--no-commands] [--no-record]
+
+Briefs
+  intentry brief    [--draft "..."] [--error-file F | --error "..."] [--chat-file F.json] [--mode next|error|spec|rescue] [--map] [--json]
+  intentry rescue   --chat-file F.json
+  intentry error    (--error-file F | --error "...")
+  intentry feedback --action accepted|edited|rejected|ignored [--strategy direct|diagnose|verify] [--outcome solved|not_solved]
+  intentry map      [--query "..."] [--budget 800]
+
+Setup and diagnostics
+  intentry init     [--claude] [--cursor] [--vscode] [--codex] [--pre-commit] [--no-hook] [--npx]
+  intentry doctor   [--live]
+  intentry log      [--tail 20]
+
+Env: INTENTRY_PROVIDER=none|openai|anthropic|ollama  INTENTRY_MODEL  INTENTRY_BASE_URL  INTENTRY_API_KEY
+     INTENTRY_EMBED_MODEL (optional semantic search)  INTENTRY_STORE  INTENTRY_AGENT  INTENTRY_LOG=0
 Chat file: JSON array of {"role":"user|assistant","text":"..."}.`;
+
+type IO = { out: (s: string) => void; err: (s: string) => void };
 
 function readText(path: string): string {
   if (!existsSync(path)) throw new Error(`file not found: ${path}`);
@@ -45,107 +79,364 @@ function show(o: CompileOutput): string {
   if (o.clarify.needed) out.push("# clarify first:", ...o.clarify.questions.map((q) => `#   ? ${q}`));
   for (const opt of o.options) out.push("", `===== option ${opt.rank}: ${opt.strategy} =====`, opt.text);
   for (const w of o.warnings) out.push(`# warning: ${w}`);
+  out.push("", "# Tell Intentry how it went: intentry feedback --strategy <direct|diagnose|verify> --action accepted --outcome solved");
   return out.join("\n");
 }
+function parseTtl(ttl: string, now = new Date()): string {
+  const m = /^(\d+)\s*([mhd])$/i.exec(ttl.trim());
+  if (!m) throw new Error("--ttl must look like 30m, 4h or 2d");
+  const ms = Number(m[1]) * ({ m: 60_000, h: 3_600_000, d: 86_400_000 } as const)[m[2]!.toLowerCase() as "m" | "h" | "d"];
+  return new Date(now.getTime() + ms).toISOString();
+}
+const short = (id: string) => id.slice(0, 11);
+const fmtItem = (i: ContextItem) => {
+  const flags = [i.status && i.status !== "active" ? i.status : "", i.scope === "task" ? "task" : "", i.check ? `check:${i.check.kind}` : "", i.conflictsWith?.length ? "conflict?" : ""].filter(Boolean);
+  return `${short(i.id)}  [${i.type}] ${i.text}${flags.length ? `  (${flags.join(", ")})` : ""}${i.actor ? `  by ${i.actor}` : ""}`;
+};
 
-export async function run(argv: string[], io: { out: (s: string) => void; err: (s: string) => void } = { out: (s) => console.log(s), err: (s) => console.error(s) }): Promise<number> {
-  const { values, positionals } = parseArgs({
+function embedCachePath(storePath: string) { return join(dirname(storePath), "embeddings.json"); }
+async function semantic(storePath: string, query: string, items: ContextItem[], io: IO): Promise<Map<string, number> | undefined> {
+  let embedder;
+  try { embedder = embedderFromEnv(); } catch (e) { io.err(`warning: ${(e as Error).message}; using keyword search`); return undefined; }
+  if (!embedder) return undefined;
+  const p = embedCachePath(storePath);
+  let cache: EmbedCache = {};
+  try { if (existsSync(p)) cache = JSON.parse(readFileSync(p, "utf8")); } catch { cache = {}; }
+  try {
+    const sims = await semanticSims(embedder, query, items.filter((i) => isUsable(i)), cache);
+    mkdirSync(dirname(p), { recursive: true });
+    writeFileSync(p, JSON.stringify(cache), { mode: 0o600 });
+    return sims;
+  } catch (e) {
+    io.err(`warning: embeddings failed (${(e as Error).message}); using keyword search`);
+    return undefined;
+  }
+}
+
+function saveFacts(store: StoreData, facts: { type: "constraint" | "decision"; text: string }[], source: string, status: "active" | "pending"): ContextItem[] {
+  return dedupeFacts(facts, store.items).map((f) => addItem(store, { type: f.type, text: f.text, source, status }));
+}
+
+function resolveIds(store: StoreData, ids: string[]): ContextItem[] {
+  return ids.map((id) => {
+    const m = store.items.filter((i) => i.id === id || i.id.startsWith(id));
+    if (!m.length) throw new Error(`no item with id ${id}`);
+    if (m.length > 1) throw new Error(`id prefix ${id} is ambiguous`);
+    return m[0]!;
+  });
+}
+
+export async function run(argv: string[], io: IO = { out: (s) => console.log(s), err: (s) => console.error(s) }): Promise<number> {
+  const { values: v, positionals } = parseArgs({
     args: argv,
     allowPositionals: true,
     options: {
       draft: { type: "string" }, error: { type: "string" }, "error-file": { type: "string" }, "chat-file": { type: "string" },
       mode: { type: "string" }, json: { type: "boolean" }, type: { type: "string" }, budget: { type: "string" }, file: { type: "string" },
-      action: { type: "string" }, outcome: { type: "string" }, claude: { type: "boolean" }, cursor: { type: "boolean" },
+      action: { type: "string" }, outcome: { type: "string" }, strategy: { type: "string" },
+      claude: { type: "boolean" }, cursor: { type: "boolean" }, vscode: { type: "boolean" }, codex: { type: "boolean" }, "pre-commit": { type: "boolean" },
       "no-hook": { type: "boolean" }, npx: { type: "boolean" }, help: { type: "boolean", short: "h" },
+      live: { type: "boolean" }, task: { type: "boolean" }, ttl: { type: "string" }, "with-check": { type: "boolean" },
+      pending: { type: "boolean" }, all: { type: "boolean" }, "dry-run": { type: "boolean" }, llm: { type: "boolean" },
+      git: { type: "boolean" }, since: { type: "string" }, "text-file": { type: "string" },
+      kind: { type: "string" }, paths: { type: "string" }, run: { type: "string" }, label: { type: "string" },
+      base: { type: "string" }, staged: { type: "boolean" }, "checks-file": { type: "string" }, "no-record": { type: "boolean" }, "no-commands": { type: "boolean" },
+      query: { type: "string" }, tail: { type: "string" }, map: { type: "boolean" },
     },
   });
   const [cmd, ...rest] = positionals;
-  if (!cmd || values.help || cmd === "help") { io.out(HELP); return 0; }
+  if (!cmd || v.help || cmd === "help") { io.out(HELP); return 0; }
   const storePath = defaultStorePath();
+  const cwd = process.cwd();
 
   try {
     switch (cmd) {
       case "brief": {
-        const errorText = values.error ?? (values["error-file"] ? readText(values["error-file"]) : undefined);
-        const messages = values["chat-file"] ? readChat(values["chat-file"]) : undefined;
-        const mode = values.mode as any;
+        const errorText = v.error ?? (v["error-file"] ? readText(v["error-file"]) : undefined);
+        const messages = v["chat-file"] ? readChat(v["chat-file"]) : undefined;
+        const mode = v.mode as any;
         if (mode && !["next", "error", "spec", "rescue"].includes(mode)) throw new Error("--mode must be next|error|spec|rescue");
-        const out = await compile({ draft: values.draft ?? rest.join(" "), errorText, messages, mode, items: loadStore(storePath).items }, { provider: providerFromEnv(), trigger: "user_initiated" });
-        io.out(values.json ? JSON.stringify(out, null, 2) : show(out));
+        const store = loadStore(storePath);
+        const draft = v.draft ?? rest.join(" ");
+        const items = [...store.items];
+        if (v.map) {
+          const pe = parseError(redact(errorText ?? draft).text);
+          const mapText = renderRepoMap(buildRepoMap(gitRoot(cwd) ?? cwd), { query: `${draft} ${pe?.message ?? ""}`, files: pe?.frames.map((f) => f.file!).filter(Boolean), budgetTokens: 300 });
+          if (mapText) items.push({ id: "repo_map", type: "code", text: `Relevant files and symbols:\n${mapText}`, createdAt: new Date().toISOString(), importance: 0.9 });
+        }
+        const out = await compile({ draft, errorText, messages, mode, items }, { provider: providerFromEnv(), trigger: "user_initiated", strategyPrior: strategyPriors(store.feedback) });
+        logEvent(storePath, { channel: "cli", event: "brief", itemIds: out.usedItems, redactions: out.redaction.total, result: out.mode });
+        io.out(v.json ? JSON.stringify(out, null, 2) : show(out));
         return 0;
       }
       case "rescue": {
-        if (!values["chat-file"]) throw new Error("--chat-file is required");
-        io.out(renderRescueBrief(summarizeChat(readChat(values["chat-file"]))));
+        if (!v["chat-file"]) throw new Error("--chat-file is required");
+        io.out(renderRescueBrief(summarizeChat(readChat(v["chat-file"]))));
         return 0;
       }
       case "error": {
-        if (values.error === undefined && !values["error-file"]) {
-          throw new Error(values.file ? "the error command takes --error-file, not --file" : "--error or --error-file is required");
-        }
-        const t = values.error ?? readText(values["error-file"]!);
-        const e = parseError(redact(t).text);
+        if (v.error === undefined && !v["error-file"]) throw new Error(v.file ? "the error command takes --error-file, not --file" : "--error or --error-file is required");
+        const e = parseError(redact(v.error ?? readText(v["error-file"]!)).text);
         io.out(e ? JSON.stringify({ language: e.language, errorType: e.errorType, message: e.message, frames: e.frames }, null, 2) : "No recognizable error format.");
         return e ? 0 : 2;
       }
       case "remember": {
-        const type = values.type as any;
+        const type = v.type as any;
         if (!["constraint", "decision", "doc"].includes(type)) throw new Error("--type must be constraint|decision|doc");
         const text = rest.join(" ").trim();
         if (!text) throw new Error("missing text");
         const store = loadStore(storePath);
-        const item = addItem(store, { type, text, source: "cli" });
+        const expiresAt = v.ttl ? parseTtl(v.ttl) : undefined;
+        const item = addItem(store, { type, text, source: "cli", actor: process.env.INTENTRY_AGENT || "human", scope: v.task || v.ttl ? "task" : undefined, expiresAt });
+        const lines = [`saved ${item.type} ${short(item.id)}${item.supersedes ? ` (supersedes ${short(item.supersedes)})` : ""}${expiresAt ? ` (expires ${expiresAt})` : ""}`];
+        for (const c of item.conflicts ?? []) {
+          const o = store.items.find((i) => i.id === c.id)!;
+          lines.push(`warning: possible conflict with ${short(c.id)} "${o.text}" (${c.reason}). If the old one no longer holds: intentry retire ${short(c.id)}`);
+        }
+        if (type === "constraint") {
+          const sug = suggestCheck(text, { testCommand: detectTestCommand(gitRoot(cwd) ?? cwd) });
+          if (sug && v["with-check"] && !sug.needsApproval) {
+            updateItem(store, item.id, { check: sug.spec as CheckSpec });
+            lines.push(`attached check: ${sug.spec.kind} (${sug.reason})`);
+          } else if (sug) {
+            lines.push(sug.needsApproval
+              ? `this looks checkable by running \`${(sug.spec as any).run}\`. To approve it: intentry check add ${short(item.id)} --kind command --run "${(sug.spec as any).run}"`
+              : `this looks checkable (${sug.reason}). Attach with: intentry check add ${short(item.id)} --kind ${sug.spec.kind}${sug.spec.kind === "protected-paths" ? ` --paths ${(sug.spec as any).paths.join(",")}` : ""}`);
+          }
+        }
         saveStore(storePath, store);
-        io.out(`saved ${item.type} ${item.id}${item.supersedes ? ` (supersedes ${item.supersedes})` : ""}`);
+        io.out(lines.join("\n"));
+        return 0;
+      }
+      case "list": {
+        const store = loadStore(storePath);
+        let items = store.items;
+        if (v.pending) items = items.filter((i) => i.status === "pending");
+        else if (!v.all) items = items.filter((i) => isUsable(i));
+        if (v.type) items = items.filter((i) => i.type === v.type);
+        io.out(v.json ? JSON.stringify(items, null, 2) : items.length ? items.map(fmtItem).join("\n") : "(nothing stored)");
+        return 0;
+      }
+      case "history": {
+        if (!rest[0]) throw new Error("usage: intentry history <id>");
+        const [item] = resolveIds(loadStore(storePath), [rest[0]]);
+        const evs = historyOf(readLedger(ledgerPathFor(storePath)).events, item!.id);
+        io.out(evs.map((e) => `${e.at}  ${e.op.padEnd(6)}  by ${e.actor}${e.op !== "evict" ? `  status=${e.item.status ?? "active"}${e.item.check ? ` check=${e.item.check.kind}` : ""}  "${e.item.text}"` : ""}`).join("\n") || "(no ledger history; item predates the ledger)");
+        return 0;
+      }
+      case "retire": case "accept": case "reject": {
+        const store = loadStore(storePath);
+        const targets = v.all ? store.items.filter((i) => i.status === "pending") : resolveIds(store, rest);
+        if (!targets.length) throw new Error(v.all ? "nothing pending" : `usage: intentry ${cmd} <id...>`);
+        for (const t of targets) {
+          if (cmd === "retire") updateItem(store, t.id, { status: "stale" });
+          else if (cmd === "accept") {
+            if (t.status !== "pending") throw new Error(`${short(t.id)} is not pending`);
+            updateItem(store, t.id, { status: "active", actor: process.env.INTENTRY_AGENT || "human" });
+          } else {
+            if (t.status !== "pending") throw new Error(`${short(t.id)} is not pending`);
+            updateItem(store, t.id, { status: "stale" });
+          }
+        }
+        saveStore(storePath, store);
+        io.out(`${cmd === "retire" ? "retired" : cmd === "accept" ? "accepted" : "rejected"} ${targets.length} item(s)`);
         return 0;
       }
       case "search": {
         const q = rest.join(" ").trim();
         if (!q) throw new Error("missing query");
-        const budget = values.budget ? Number(values.budget) : 800;
+        const budget = v.budget ? Number(v.budget) : 800;
         if (!Number.isFinite(budget) || budget < 50) throw new Error("--budget must be a number >= 50");
-        const sel = selectContext(loadStore(storePath).items, { query: q, budgetTokens: budget });
+        const items = loadStore(storePath).items;
+        const sel = selectContext(items, { query: q, budgetTokens: budget, semantic: await semantic(storePath, q, items, io) });
         io.out(sel.length ? sel.map((s) => `[${s.item.type}] ${s.item.text}`).join("\n") : "No relevant stored context.");
         return 0;
       }
       case "export": {
-        const file = resolve(values.file ?? "AGENTS.md");
+        const file = resolve(v.file ?? "AGENTS.md");
         const existing = existsSync(file) ? readFileSync(file, "utf8") : "";
         writeFileSync(file, upsertManagedBlock(existing, renderManagedBlock(loadStore(storePath).items)));
         io.out(`updated ${file}`);
         return 0;
       }
-      case "feedback": {
-        const a = values.action as any;
-        if (!["accepted", "edited", "rejected", "ignored"].includes(a)) throw new Error("--action must be accepted|edited|rejected|ignored");
+      case "import": {
+        const root = gitRoot(cwd) ?? cwd;
+        const files = rest.length ? rest.map((f) => resolve(f)) : findRulesFiles(root);
+        if (!files.length) { io.out("No rules files found (looked for AGENTS.md, CLAUDE.md, GEMINI.md, .cursorrules, .cursor/rules/*, .github/copilot-instructions.md)."); return 0; }
         const store = loadStore(storePath);
-        addFeedback(store, { action: a, outcome: values.outcome as any });
+        const provider = v.llm ? providerFromEnv() : undefined;
+        if (v.llm && !provider) throw new Error("--llm needs INTENTRY_PROVIDER and INTENTRY_MODEL");
+        let total = 0;
+        for (const f of files) {
+          const text = readSource(f);
+          let facts = extractFacts(text);
+          if (provider) facts = dedupeFacts([...facts, ...(await extractFactsLLM(provider, text)).facts]);
+          const fresh = dedupeFacts(facts, store.items);
+          io.out(`${rel(root, f)}: ${fresh.length} new (${facts.length - fresh.length} already known)`);
+          for (const x of fresh) io.out(`  + [${x.type}] ${x.text}`);
+          if (!v["dry-run"]) saveFacts(store, fresh, `import:${rel(root, f)}`, "active");
+          total += fresh.length;
+        }
+        if (!v["dry-run"]) saveStore(storePath, store);
+        io.out(v["dry-run"] ? `\n(dry run) would import ${total} item(s).` : `\nimported ${total} item(s). Review with: intentry list`);
+        return 0;
+      }
+      case "capture": {
+        const store = loadStore(storePath);
+        const provider = v.llm ? providerFromEnv() : undefined;
+        if (v.llm && !provider) throw new Error("--llm needs INTENTRY_PROVIDER and INTENTRY_MODEL");
+        const sources: { source: string; text: string }[] = [];
+        if (v.git) for (const c of gitCommitText(cwd, v.since ?? "60 days ago")) sources.push({ source: `capture:git:${c.hash}`, text: c.text });
+        if (v["chat-file"]) sources.push({ source: "capture:chat", text: readChat(v["chat-file"]).filter((m) => m.role === "user").map((m) => m.text).join("\n") });
+        if (v["text-file"]) sources.push({ source: `capture:file:${v["text-file"]}`, text: readSource(v["text-file"]) });
+        if (!sources.length) throw new Error("capture needs --git, --chat-file or --text-file");
+        let n = 0;
+        for (const s of sources) {
+          let facts = extractFacts(s.text);
+          if (provider) facts = dedupeFacts([...facts, ...(await extractFactsLLM(provider, s.text)).facts]);
+          n += saveFacts(store, facts, s.source, "pending").length; // captured text is untrusted: never active until a human accepts it
+        }
+        saveStore(storePath, store);
+        io.out(`captured ${n} candidate(s) as pending. Review: intentry pending, then intentry accept <id> | --all`);
+        return 0;
+      }
+      case "pending": {
+        const p = loadStore(storePath).items.filter((i) => i.status === "pending");
+        io.out(p.length ? p.map((i) => `${fmtItem(i)}  from ${i.source}`).join("\n") : "Nothing pending.");
+        return 0;
+      }
+      case "check": {
+        const [sub, id] = rest;
+        const store = loadStore(storePath);
+        if (sub === "suggest") {
+          const [item] = resolveIds(store, [id ?? ""]);
+          const s = suggestCheck(item!.text, { testCommand: detectTestCommand(gitRoot(cwd) ?? cwd) });
+          io.out(s ? `${s.spec.kind}: ${s.reason}${s.needsApproval ? ` (runs \`${(s.spec as any).run}\`; needs your approval via check add --kind command)` : ""}\n${JSON.stringify(s.spec)}` : "No automatic check fits this constraint; it needs human review.");
+          return 0;
+        }
+        if (sub === "rm") {
+          const [item] = resolveIds(store, [id ?? ""]);
+          updateItem(store, item!.id, { check: undefined });
+          saveStore(storePath, store);
+          io.out(`removed check from ${short(item!.id)}`);
+          return 0;
+        }
+        if (sub !== "add") throw new Error("usage: intentry check suggest|add|rm <id>");
+        const [item] = resolveIds(store, [id ?? ""]);
+        if (item!.type !== "constraint") throw new Error("checks can only be attached to constraints");
+        let spec: CheckSpec;
+        switch (v.kind) {
+          case "no-new-deps": spec = { kind: "no-new-deps" }; break;
+          case "public-api": spec = { kind: "public-api", ...(v.paths ? { paths: v.paths.split(",").map((p) => p.trim()).filter(Boolean) } : {}) }; break;
+          case "protected-paths": {
+            const paths = (v.paths ?? "").split(",").map((p) => p.trim()).filter(Boolean);
+            if (!paths.length) throw new Error("--paths is required for protected-paths (comma-separated globs)");
+            spec = { kind: "protected-paths", paths };
+            break;
+          }
+          case "command": {
+            if (!v.run?.trim()) throw new Error("--run is required for command checks");
+            if (process.env.INTENTRY_AGENT) throw new Error("command checks must be approved by a human; refusing because INTENTRY_AGENT is set (this looks like an agent session)");
+            spec = { kind: "command", run: v.run.trim(), label: v.label, approvedBy: "human", approvedAt: new Date().toISOString() };
+            break;
+          }
+          default: throw new Error("--kind must be no-new-deps|public-api|protected-paths|command");
+        }
+        updateItem(store, item!.id, { check: spec });
+        saveStore(storePath, store);
+        io.out(`attached ${spec.kind} check to ${short(item!.id)}${spec.kind === "command" ? `\nverify will run: ${spec.run}` : ""}`);
+        return 0;
+      }
+      case "checks": {
+        if (rest[0] !== "export") throw new Error("usage: intentry checks export [--file F]");
+        const file = resolve(v.file ?? checksFileFor(gitRoot(cwd) ?? cwd));
+        const f = exportChecks(loadStore(storePath).items);
+        writeChecksFile(file, f);
+        io.out(`wrote ${f.checks.length} check(s) to ${file}. Commit it so CI (intentry verify) can use it.`);
+        return 0;
+      }
+      case "verify": {
+        const root = gitRoot(cwd);
+        if (!root) throw new Error("verify must run inside a git repository");
+        const repo = gitRepoView(root, { base: v.base, staged: v.staged, allowCommands: !v["no-commands"] });
+        const store = loadStore(storePath);
+        const fromStore = store.items.filter((i) => i.type === "constraint" && i.check && isUsable(i));
+        const checksFile = v["checks-file"] ? resolve(v["checks-file"]) : checksFileFor(root);
+        const items = fromStore.length && !v["checks-file"] ? fromStore : existsSync(checksFile) ? readChecksFile(checksFile) : fromStore;
+        const results = runChecks(items, repo);
+        if (!v["no-record"] && fromStore.length) {
+          for (const r of results) {
+            const it = store.items.find((i) => i.id === r.id);
+            if (it && r.status !== "skipped") updateItem(store, it.id, verifyPatch(it, r.status as "pass" | "violation" | "error"));
+          }
+          saveStore(storePath, store);
+        }
+        logEvent(storePath, { channel: "cli", event: "verify", result: `${results.filter((r) => r.status === "violation").length} violations / ${results.length}` });
+        io.out(v.json ? JSON.stringify(results, null, 2) : renderReport(results));
+        return exitCodeFor(results);
+      }
+      case "feedback": {
+        const a = v.action as any;
+        if (!["accepted", "edited", "rejected", "ignored"].includes(a)) throw new Error("--action must be accepted|edited|rejected|ignored");
+        if (v.strategy && !["direct", "diagnose", "verify", "plan"].includes(v.strategy)) throw new Error("--strategy must be direct|diagnose|verify|plan");
+        if (v.outcome && !["solved", "not_solved", "unknown"].includes(v.outcome)) throw new Error("--outcome must be solved|not_solved|unknown");
+        const store = loadStore(storePath);
+        addFeedback(store, { action: a, outcome: v.outcome as any, strategy: v.strategy as any, mode: v.mode });
         saveStore(storePath, store);
         io.out("feedback recorded");
         return 0;
       }
+      case "map": {
+        const budget = v.budget ? Number(v.budget) : 800;
+        io.out(renderRepoMap(buildRepoMap(gitRoot(cwd) ?? cwd), { query: v.query ?? rest.join(" "), budgetTokens: budget }) || "(no source files found)");
+        return 0;
+      }
+      case "log": {
+        const n = v.tail ? Number(v.tail) : 20;
+        const entries = readLog(storePath, n);
+        io.out(entries.length ? entries.map((e) => `${e.at}  ${e.channel.padEnd(4)} ${e.event.padEnd(7)} ${e.actor ?? ""} ${e.itemIds ? `${e.itemIds.length} items` : ""} ${e.chars ? `${e.chars} chars` : ""} ${e.result ?? ""}`.replace(/\s+$/, "")).join("\n") : `No log entries yet (${logPathFor(storePath)}).`);
+        return 0;
+      }
       case "init": {
         const distDir = dirname(fileURLToPath(import.meta.url));
-        const targets: ("claude" | "cursor")[] = [];
-        if (values.claude || !values.cursor) targets.push("claude");
-        if (values.cursor) targets.push("cursor");
-        const r = initProject({ cwd: process.cwd(), distDir, targets, mode: values.npx ? "npx" : "node", hook: !values["no-hook"] });
+        const targets: ("claude" | "cursor" | "vscode")[] = [];
+        if (v.claude || (!v.cursor && !v.vscode && !v.codex)) targets.push("claude");
+        if (v.cursor) targets.push("cursor");
+        if (v.vscode) targets.push("vscode");
+        const mode = v.npx ? "npx" : "node";
+        const r = initProject({ cwd, distDir, targets, mode, hook: !v["no-hook"] });
         for (const c of r.changed) io.out(`updated  ${c}`);
         for (const u of r.unchanged) io.out(`ok       ${u} (already up to date)`);
-        io.out("\nNext: restart your agent, then run /mcp (Claude Code) to confirm 'intentry' is connected.");
+        if (v["pre-commit"]) {
+          const command = mode === "npx" ? "npx -y intentry" : `node "${join(distDir, "cli.js")}"`;
+          const h = installPreCommit(cwd, command);
+          io.out(h.status === "refused" ? `skipped  ${h.path} (an existing pre-commit hook is not Intentry's; add \`${command} verify --staged\` to it yourself)` : `${h.status === "installed" ? "updated " : "ok      "} ${h.path}`);
+        }
+        if (v.codex) io.out("\n" + codexInstructions({ mode, distDir }));
+        io.out("\nNext: restart your agent, then run `intentry doctor --live` to confirm it is connected.");
         return 0;
       }
       case "doctor": {
+        if (v.live) {
+          const f = await liveDoctor(cwd, storePath);
+          io.out(renderFindings(f));
+          return f.some((x) => x.status === "fail") ? 1 : 0;
+        }
         const checks: [string, boolean, string][] = [];
-        const major = Number(process.versions.node.split(".")[0]);
-        checks.push(["node >= 20", major >= 20, `found ${process.versions.node}`]);
+        const [major, minor] = process.versions.node.split(".").map(Number) as [number, number];
+        checks.push(["node >= 22", major >= 22, `found ${process.versions.node}${major === 22 && minor < 6 ? " (study scripts need 22.6+)" : ""}`]);
         const here = dirname(fileURLToPath(import.meta.url));
         for (const f of ["mcp.js", "hook.js", "cli.js"]) checks.push([`dist/${f} present`, existsSync(join(here, f)), join(here, f)]);
         try { mkdirSync(dirname(storePath), { recursive: true }); accessSync(dirname(storePath), constants.W_OK); checks.push(["store dir writable", true, storePath]); }
         catch (e) { checks.push(["store dir writable", false, (e as Error).message]); }
         try { const p = providerFromEnv(); checks.push(["LLM provider config", true, p ? p.name : "none (template mode, fully offline)"]); }
         catch (e) { checks.push(["LLM provider config", false, (e as Error).message]); }
+        try { const e = embedderFromEnv(); checks.push(["embeddings config", true, e ? `${e.name} ${e.model}` : "none (keyword search)"]); }
+        catch (e) { checks.push(["embeddings config", false, (e as Error).message]); }
+        const lb = readLedger(ledgerPathFor(storePath)).badLines;
+        checks.push(["ledger readable", true, lb ? `${lb} unreadable line(s) skipped` : ledgerPathFor(storePath)]);
         for (const [n, ok, d] of checks) io.out(`${ok ? "PASS" : "FAIL"}  ${n}  (${d})`);
+        io.out("\nFor an end-to-end check with your agent's real config: intentry doctor --live");
         return checks.every((c) => c[1]) ? 0 : 1;
       }
       default:

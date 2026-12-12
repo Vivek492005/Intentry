@@ -7,6 +7,7 @@ import { selectContext } from "./select.js";
 import { estimateTokens, truncateToTokens } from "./tokens.js";
 import { containment } from "./lexical.js";
 import { isFailure } from "./patterns.js";
+import { DEFAULT_STRATEGY_PRIOR } from "./learn.js";
 import { shouldSuggest, specificityScore, type GateInput } from "./gate.js";
 import { renderErrorOption, renderNextOption, renderSpecOption, type TemplateCtx } from "./templates.js";
 import { renderRescueBrief, summarizeChat } from "./rescue.js";
@@ -19,11 +20,12 @@ export interface CompileOptions {
   secondsSinceLastSuggestion?: number;
   cooldownSeconds?: number;
   budgetExceeded?: boolean;
+  /** learned per-strategy priors (learn.ts); defaults when omitted */
+  strategyPrior?: Record<Strategy, number>;
   /** minimum draft-token containment for an LLM option to be accepted (R2: intent drift guard) */
   minIntentPreserve?: number;
 }
 
-const STRATEGY_PRIOR: Record<Strategy, number> = { direct: 0.6, diagnose: 0.55, verify: 0.5, plan: 0.45 };
 const RESCUE_TOKEN_THRESHOLD = 6000;
 
 function escapeTags(s: string): string {
@@ -171,7 +173,7 @@ export async function compile(input: CompileInput, opts: CompileOptions = {}): P
     }
     const intentPreserve = draft.trim() ? containment(draft, text) : 1;
     const grounded = why.every((id) => usedItems.includes(id)) ? 1 : 0;
-    const rank = 0.6 * intentPreserve + 0.2 * grounded + 0.2 * STRATEGY_PRIOR[s];
+    const rank = 0.6 * intentPreserve + 0.2 * grounded + 0.2 * (opts.strategyPrior ?? DEFAULT_STRATEGY_PRIOR)[s];
     return { strategy: s, text: rd(text), why, scores: { intentPreserve, grounded }, rank };
   }).sort((a, b) => b.rank - a.rank).map((o, i) => ({ ...o, rank: i + 1 }));
 

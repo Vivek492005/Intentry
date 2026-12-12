@@ -4,7 +4,7 @@ import { dirname, join } from "node:path";
 export interface InitOptions {
   cwd: string;
   distDir: string;
-  targets: ("claude" | "cursor")[];
+  targets: ("claude" | "cursor" | "vscode")[];
   mode: "node" | "npx";
   hook: boolean;
 }
@@ -28,10 +28,12 @@ function writeJsonIfChanged(path: string, next: any, res: InitResult) {
   res.changed.push(path);
 }
 
-export function mcpEntry(o: Pick<InitOptions, "mode" | "distDir">) {
-  return o.mode === "npx"
+/** MCP server entry. `agent` is recorded as the actor on everything that agent writes (shared ledger, #13). */
+export function mcpEntry(o: Pick<InitOptions, "mode" | "distDir">, agent?: string) {
+  const base = o.mode === "npx"
     ? { command: "npx", args: ["-y", "-p", "intentry", "intentry-mcp"] }
     : { command: "node", args: [join(o.distDir, "mcp.js")] };
+  return agent ? { ...base, env: { INTENTRY_AGENT: agent } } : base;
 }
 
 export function hookCommand(o: Pick<InitOptions, "mode" | "distDir">): string {
@@ -44,7 +46,7 @@ export function initProject(o: InitOptions): InitResult {
   if (o.targets.includes("claude")) {
     const p = join(o.cwd, ".mcp.json");
     const j = readJson(p);
-    j.mcpServers = { ...(j.mcpServers ?? {}), intentry: mcpEntry(o) };
+    j.mcpServers = { ...(j.mcpServers ?? {}), intentry: mcpEntry(o, "claude-code") };
     writeJsonIfChanged(p, j, res);
 
     if (o.hook) {
@@ -66,7 +68,15 @@ export function initProject(o: InitOptions): InitResult {
   if (o.targets.includes("cursor")) {
     const p = join(o.cwd, ".cursor", "mcp.json");
     const j = readJson(p);
-    j.mcpServers = { ...(j.mcpServers ?? {}), intentry: mcpEntry(o) };
+    j.mcpServers = { ...(j.mcpServers ?? {}), intentry: mcpEntry(o, "cursor") };
+    writeJsonIfChanged(p, j, res);
+  }
+
+  if (o.targets.includes("vscode")) {
+    // VS Code (GitHub Copilot agent mode) reads .vscode/mcp.json with a top-level "servers" map
+    const p = join(o.cwd, ".vscode", "mcp.json");
+    const j = readJson(p);
+    j.servers = { ...(j.servers ?? {}), intentry: { type: "stdio", ...mcpEntry(o, "vscode") } };
     writeJsonIfChanged(p, j, res);
   }
 
@@ -80,4 +90,19 @@ export function initProject(o: InitOptions): InitResult {
 
   mkdirSync(join(o.cwd, ".intentry"), { recursive: true });
   return res;
+}
+
+/** Codex reads MCP servers from the user-global ~/.codex/config.toml, which init never edits. */
+export function codexInstructions(o: Pick<InitOptions, "mode" | "distDir">): string {
+  const e = mcpEntry(o, "codex");
+  return [
+    "Codex: add this to ~/.codex/config.toml yourself (Intentry does not edit user-global files):",
+    "",
+    "[mcp_servers.intentry]",
+    `command = ${JSON.stringify(e.command)}`,
+    `args = ${JSON.stringify(e.args)}`,
+    "env = { INTENTRY_AGENT = \"codex\" }",
+    "",
+    "Codex also reads AGENTS.md: run `intentry export` to keep the managed rules block there current.",
+  ].join("\n");
 }

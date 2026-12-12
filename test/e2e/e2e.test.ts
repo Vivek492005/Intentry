@@ -64,7 +64,7 @@ describe("MCP server over real stdio", () => {
     await client.connect(transport);
     try {
       const tools = (await client.listTools()).tools.map((t) => t.name).sort();
-      expect(tools).toEqual(["intentry_brief", "intentry_context_search", "intentry_error_analyze", "intentry_export_agents_md", "intentry_remember", "intentry_rescue"]);
+      expect(tools).toEqual(["intentry_brief", "intentry_context_search", "intentry_error_analyze", "intentry_export_agents_md", "intentry_list", "intentry_remember", "intentry_repo_map", "intentry_rescue", "intentry_verify"]);
 
       const text = (r: any) => (r.content as { type: string; text: string }[])[0]!.text;
       const rem = await client.callTool({ name: "intentry_remember", arguments: { type: "constraint", text: "Use TypeScript strict mode everywhere" } });
@@ -143,7 +143,7 @@ describe("CLI binary", () => {
     expect(wrong.status).toBe(1);
     expect(wrong.stderr).toContain("--error-file");
     expect(cli(["error", "--error-file", "err.txt"]).stdout).toContain("KeyError");
-  });
+  }, 60_000); // spawns ~15 CLI processes; slow on Windows runners
   it("doctor fails loudly on bad provider config", () => {
     const r = node(join(DIST, "cli.js"), ["doctor"], { env: { INTENTRY_PROVIDER: "openai", INTENTRY_STORE: join(mkdtempSync(join(tmpdir(), "cx-d-")), "s.json") } });
     expect(r.status).toBe(1);

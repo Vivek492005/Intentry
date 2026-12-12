@@ -1,5 +1,6 @@
 import { isMain } from "./ismain.js";
-import { loadStore, defaultStorePath, parseError, redact, selectContext, truncateToTokens } from "./core/index.js";
+import { loadStore, defaultStorePath, parseError, redact, selectContext, truncateToTokens, emphasis } from "./core/index.js";
+import { logEvent, hashPrompt } from "./sessionlog.js";
 
 /**
  * Claude Code UserPromptSubmit hook.
@@ -26,10 +27,14 @@ export function buildHookOutput(input: { prompt?: string; cwd?: string }, env: N
     .filter((s) => s.item.type === "constraint" || s.item.type === "decision" || s.item.type === "doc");
   if (sel.length) {
     lines.push("Project context to respect (from Intentry):");
-    for (const s of sel) lines.push(`- [${s.item.type}] ${s.item.text}`);
+    for (const s of sel) lines.push(`- [${s.item.type}] ${s.item.text}${emphasis(s.item)}`);
   }
   if (!lines.length) return "";
   const additionalContext = truncateToTokens(redact(lines.join("\n")).text, 600);
+  logEvent(storePath, {
+    channel: "hook", event: "inject", actor: env.INTENTRY_AGENT || "claude-code",
+    promptHash: hashPrompt(prompt), promptChars: prompt.length, itemIds: sel.map((s) => s.item.id), chars: additionalContext.length,
+  }, env);
   return JSON.stringify({ hookSpecificOutput: { hookEventName: "UserPromptSubmit", additionalContext } });
 }
 

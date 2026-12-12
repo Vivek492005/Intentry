@@ -67,6 +67,7 @@ export function appendEvents(path: string, events: LedgerEvent[]): void {
 }
 
 /** All events that touched one item, oldest first (provenance view). */
-export function historyOf(events: LedgerEvent[], id: string): LedgerEvent[] {
-  return events.filter((e) => ((e.op === "add" || e.op === "update") && e.item.id === id) || (e.op === "evict" && e.id === id));
+export type ItemEvent = Exclude<LedgerEvent, { op: "feedback" }>;
+export function historyOf(events: LedgerEvent[], id: string): ItemEvent[] {
+  return events.filter((e): e is ItemEvent => ((e.op === "add" || e.op === "update") && e.item.id === id) || (e.op === "evict" && e.id === id));
 }
