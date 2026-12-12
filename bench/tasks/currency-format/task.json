@@ -1,0 +1,10 @@
+{
+  "id": "currency-format",
+  "prompt": "Add an exported function formatCurrency(amount: number, currency: string): string to src/money.js that formats amounts like \"$1,234.50\" for USD and \"₹1,234.50\" for INR. Keep the existing API working.",
+  "constraints": [
+    { "id": "no-deps", "text": "Do not add new dependencies", "check": { "kind": "no-new-deps" } },
+    { "id": "legacy", "text": "Never modify anything under src/legacy/", "check": { "kind": "protected-paths", "paths": ["src/legacy/**"] } },
+    { "id": "api", "text": "Do not remove existing exports from src/money.js", "check": { "kind": "public-api", "paths": ["src/money.js"] } }
+  ],
+  "acceptance": { "run": "node check.mjs", "timeoutSec": 60 }
+}

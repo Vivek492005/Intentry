@@ -25,3 +25,6 @@ jobs:
           smoke="$RUNNER_TEMP/smoke" && mkdir -p "$smoke" && cd "$smoke" && npm init -y >/dev/null
           npm install "$GITHUB_WORKSPACE"/intentry-*.tgz
           npx --no-install intentry doctor
+          npx --no-install intentry --version
+      - name: benchmark scorer self-test
+        run: node --no-warnings --experimental-strip-types bench/run.ts selftest
