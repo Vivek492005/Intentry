@@ -115,10 +115,11 @@ function onLayout() {
     // the right edge of the actual text (not of its box), so short lines leave room for the scene
     const textRight = (el) => { const r = document.createRange(); r.selectNodeContents(el); return r.getBoundingClientRect().right; };
     const left = Math.max(...[".hero h1", ".hero .lead", ".panel"].map((sel) => textRight($(sel)))) + 16;
-    // let the stack use the free area plus a little bleed off the right edge
-    scene.setFrame({ cx: (left + W) / 2 / W + 0.035, cy: 0.5, width: (W - left) / W + 0.01 });
+    // the free area right of the text, inside a margin; the scene measures itself and fills it
+    const right = W - Math.max(28, W * 0.035);
+    scene.setFrame({ cx: (left + right) / 2 / W, cy: 0.55, width: Math.max(0.2, (right - left) / W), height: 0.7 });
   } else {
-    scene.setFrame({ cx: 0.5, cy: 0.2, width: 0.9 });
+    scene.setFrame({ cx: 0.5, cy: 0.24, width: 0.88, height: 0.3 });
   }
 }
 window.addEventListener("resize", () => { onLayout(); onScroll(); });

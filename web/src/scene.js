@@ -4,16 +4,20 @@
  *   stage 0  hero      the ledger, slowly turning, following the pointer
  *   stage 1  remember  a new rule drops into the stack
  *   stage 2  deliver   the rules that matter for this task slide out in blue pencil; dashed lines carry them to the agent
- *   stage 3  verify    a diff scans down the stack; the dependency rule fails in red, then passes in green after the fix
+ *   stage 3  verify    a diff sheet sweeps through the deck from back to front; the dependency rule fails in red, then passes in green after the fix
  *   stage 4  outro     the stack settles
  * The page calls setStage(p) with a continuous value 0..4; everything eases toward the targets that p implies.
  *
  * The pencil look: faces are shaded by screen-space hatching (more layers of strokes the further a face turns from
  * the light), edges are drawn twice with a little jitter and overshoot, and both "boil" (re-jitter a few times a
  * second) the way hand-drawn animation does. On load the lines draw themselves in, then the shading fills.
+ *
+ * Layout: the slabs are fanned like a deck of index cards (each one a step higher and further back), so every
+ * label stays readable. Placement is measured, not guessed: each frame the visible pieces are projected to the
+ * screen and the ledger is moved and scaled until that box fills the free area the page reports (setFrame).
  */
 import {
-  BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, Color, DoubleSide, EdgesGeometry, Fog, FrontSide,
+  Box3, BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, Color, DoubleSide, EdgesGeometry, Fog, FrontSide,
   GridHelper, Group, IcosahedronGeometry, Line, LineBasicMaterial, LineDashedMaterial, LineSegments, Mesh,
   MeshBasicMaterial, NoToneMapping, PerspectiveCamera, PlaneGeometry, Points, PointsMaterial, Raycaster,
   SRGBColorSpace, Scene, ShaderMaterial, Vector2, Vector3, WebGLRenderer,
@@ -40,7 +44,9 @@ const RULES = [
 ];
 const NEW_RULE = ["constraint", "no network calls in tests", false];
 
-const LOOK = new Vector3(0, 0.6, 0);
+const LOOK = new Vector3(0, 0.5, -1.6);
+const CAM_Y = 6.1, CAM_Z = 10.2;
+const SLAB_W = 2.9, SLAB_D = 1.5;
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 const ease = (t) => t * t * (3 - 2 * t);
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -144,15 +150,23 @@ function sketchEdges(geometry, { passes = 2, jitter = 0.018, overshoot = 0.07, c
 
 function labelTexture(kind, text) {
   const c = document.createElement("canvas");
-  c.width = 1024; c.height = 160;
+  c.width = 1024; c.height = 112;
   const g = c.getContext("2d");
-  g.clearRect(0, 0, c.width, c.height);
-  g.font = "500 38px 'Geist Mono', ui-monospace, monospace";
-  g.fillStyle = kind === "constraint" ? "#2c55b8" : kind === "error" ? "#c23b22" : "#8a8273";
-  g.fillText(kind.toUpperCase(), 36, 60);
-  g.font = "500 58px 'Geist', system-ui, sans-serif";
+  const col = kind === "constraint" ? "#2c55b8" : kind === "error" ? "#c23b22" : kind === "task" ? "#2f7d4a" : "#7d7565";
+  const tag = kind.toUpperCase();
+  g.font = "600 28px 'Geist Mono', ui-monospace, monospace";
+  const tw = g.measureText(tag).width + 26;
+  // the kind, boxed in coloured pencil (two slightly different passes, like the slab edges)
+  g.strokeStyle = col; g.lineWidth = 2.5;
+  g.strokeRect(22, 31, tw, 50);
+  g.globalAlpha = 0.5; g.strokeRect(20, 33, tw + 3, 47); g.globalAlpha = 1;
+  g.fillStyle = col;
+  g.fillText(tag, 35, 65);
+  // the rule itself, shrunk until it fits the card
+  let size = 54;
   g.fillStyle = "#26221c";
-  g.fillText(text, 36, 126);
+  for (;;) { g.font = `500 ${size}px 'Geist', system-ui, sans-serif`; if (g.measureText(text).width <= c.width - tw - 76 || size <= 30) break; size -= 2; }
+  g.fillText(text, tw + 50, 73);
   const t = new CanvasTexture(c);
   t.colorSpace = SRGBColorSpace;
   t.anisotropy = 8;
@@ -161,15 +175,15 @@ function labelTexture(kind, text) {
 
 function makeSlab([kind, text]) {
   const group = new Group();
-  const geo = new BoxGeometry(2.9, 0.11, 1.5);
+  const geo = new BoxGeometry(SLAB_W, 0.11, SLAB_D);
   const fill = hatchMaterial();
   const body = new Mesh(geo, fill);
   const edges = sketchEdges(geo);
-  const label = new Mesh(new PlaneGeometry(2.7, 0.42), new MeshBasicMaterial({ map: labelTexture(kind, text), transparent: true, depthWrite: false }));
+  const label = new Mesh(new PlaneGeometry(2.7, 0.295), new MeshBasicMaterial({ map: labelTexture(kind, text), transparent: true, depthWrite: false }));
   label.rotation.x = -Math.PI / 2;
-  label.position.set(0, 0.058, 0.36);
+  label.position.set(0, 0.058, SLAB_D / 2 - 0.22); // along the front edge: the part of each card the fan leaves visible
   group.add(body, edges, label);
-  group.userData = { body, fill, edges, label, kind, lift: 0, glow: 0, fail: 0, pass: 0, dim: 0 };
+  group.userData = { body, fill, edges, label, kind, lift: 0, glow: 0, fail: 0, pass: 0, dim: 0, read: 0 };
   return group;
 }
 
@@ -183,9 +197,9 @@ export function createScene(canvas, { reducedMotion = false } = {}) {
   shared.uBoil.value = reducedMotion ? 0 : 1;
 
   const scene = new Scene();
-  scene.fog = new Fog(PAPER, 11, 26);
+  scene.fog = new Fog(PAPER, 14, 34);
   const camera = new PerspectiveCamera(34, 1, 0.1, 100);
-  camera.position.set(0, 5.4, 10.5);
+  camera.position.set(0, CAM_Y, CAM_Z);
 
   // graph paper
   const grid = new GridHelper(60, 60, "#d9cfb9", "#e6dece");
@@ -209,10 +223,10 @@ export function createScene(canvas, { reducedMotion = false } = {}) {
   const ledger = new Group();
   scene.add(ledger);
   // a hatched shadow under the stack
-  const shadow = new Mesh(new PlaneGeometry(4.6, 3.2), hatchMaterial({ flat: 0.7, radial: 1, paperAlpha: 0, side: DoubleSide }));
+  const shadow = new Mesh(new PlaneGeometry(4.4, 1), hatchMaterial({ flat: 0.7, radial: 1, paperAlpha: 0, side: DoubleSide }));
   shadow.material.uniforms.uOpacity.value = 0.55;
   shadow.rotation.x = -Math.PI / 2;
-  shadow.position.set(0.35, -0.12, -0.4);
+  shadow.position.set(0.35, -0.12, 0);
   ledger.add(shadow);
 
   const slabs = RULES.map((r) => { const s = makeSlab(r); s.userData.relevant = r[2]; ledger.add(s); return s; });
@@ -236,13 +250,12 @@ export function createScene(canvas, { reducedMotion = false } = {}) {
   });
 
   // the diff that scans the stack: a hatched sheet with a sketched border
-  const scanGeo = new PlaneGeometry(3.6, 2.2);
+  // the diff that reads the deck: an upright hatched sheet with a sketched border, sweeping from back to front
+  const scanGeo = new PlaneGeometry(3.5, 1);
   const scan = new Mesh(scanGeo, hatchMaterial({ flat: 0.35, paperAlpha: 0, side: DoubleSide }));
   scan.material.uniforms.uTintAmt.value = 1;
-  scan.rotation.x = -Math.PI / 2;
   ledger.add(scan);
-  const scanEdge = sketchEdges(scanGeo, { color: BLUE, jitter: 0.02, overshoot: 0.12 });
-  scanEdge.rotation.x = -Math.PI / 2;
+  const scanEdge = sketchEdges(scanGeo, { color: BLUE, jitter: 0.02, overshoot: 0.08 });
   ledger.add(scanEdge);
 
   const boilers = [...slabs, incoming].map((s) => s.userData.edges).concat(coreLines, shell, scanEdge);
@@ -251,8 +264,10 @@ export function createScene(canvas, { reducedMotion = false } = {}) {
   const mouse = new Vector2(0, 0), mouseEase = new Vector2(0, 0);
   const ray = new Raycaster();
   // where on screen the ledger should sit, as fractions of the canvas (set by the page from its layout)
-  const fit = { cx: 0.72, cy: 0.5, width: 0.5 };
-  let active = true, hovered = null, raf = 0, last = performance.now(), time = 0, take = -1;
+  const fit = { cx: 0.72, cy: 0.53, width: 0.5, height: 0.74 };
+  const fitPos = new Vector3(), box = new Box3(), corner = new Vector3();
+  let fitScale = 1, fitted = false;
+  let realDt = 0, active = true, hovered = null, raf = 0, last = performance.now(), time = 0, take = -1;
   const tint = new Color();
 
   function resize() {
@@ -289,44 +304,36 @@ export function createScene(canvas, { reducedMotion = false } = {}) {
     const remember = ease(clamp((s - 0.25) / 0.75)), deliver = ease(clamp((s - 1.25) / 0.75));
     const verify = clamp((s - 2.4) / 1.0), outro = ease(clamp((s - 3.5) / 0.5));
     const deliverOn = deliver * (1 - ease(clamp((s - 2.35) / 0.4)));
-    const spacing = lerp(lerp(0.42, 0.3, remember), 0.17, outro);
-
-    // placement: fit the ledger (and the agent, when it shows) into the free part of the screen the page reports
-    const dist = camera.position.distanceTo(LOOK);
-    const visH = 2 * dist * Math.tan((camera.fov * Math.PI) / 360), visW = visH * camera.aspect;
-    // the slabs alone are ~3.3 wide; while delivering, the agent to their right widens the group to ~5.9;
-    // during verify the scan sheet adds width and depth, and the stack sits nearer the camera
-    const verifyOn = ease(clamp(verify / 0.3)) * (1 - outro);
-    const span = lerp(lerp(3.3, 5.9, deliverOn), 4.3, verifyOn);
-    // and it must fit vertically: the fanned hero stack is tall, the closed stack is not
-    const tall = lerp(4.6, 3.2, remember) + verifyOn * 0.9;
-    const scale = clamp(Math.min((fit.width * visW * 0.9) / span, (visH * 0.62) / tall), 0.6, 1.35);
-    const tx = (fit.cx - 0.5) * visW - lerp(0, 1.0, deliverOn) * scale;
-    const ty = (0.5 - fit.cy) * visH * 0.8 - tall * scale * 0.34;
-    ledger.position.x += (tx - ledger.position.x) * k;
-    ledger.position.y += (ty - ledger.position.y) * k;
-    ledger.scale.setScalar(ledger.scale.x + (scale - ledger.scale.x) * k);
+    // the fan: each card one step up and back, so the front strip (with its label) of every card stays in view
+    const spacing = lerp(0.15, 0.1, outro);
+    const fan = lerp(lerp(0.48, 0.44, remember), 0.16, outro);
+    const n = slabs.length;
+    const backZ = -n * fan, midZ = backZ / 2;
 
     const spin = reducedMotion ? 0 : time * 0.12;
     const settle = Math.max(deliver, clamp(verify * 3));
-    ledger.rotation.y = lerp(-0.3 + Math.sin(spin) * 0.3, -0.18, settle * (1 - outro)) + mouseEase.x * 0.28 + outro * Math.sin(spin * 2) * 0.3;
-    ledger.rotation.x = 0.06 + mouseEase.y * -0.08;
+    ledger.rotation.y = lerp(-0.3 + Math.sin(spin) * 0.17, -0.22, settle * (1 - outro)) + mouseEase.x * 0.22 + outro * Math.sin(spin * 2) * 0.2;
+    ledger.rotation.x = 0.03 + mouseEase.y * -0.06;
 
-    const top = (slabs.length - 1) * spacing;
-    // verify: the diff sweeps down (0 to 0.45), the dependency rule at the bottom fails (0.4 to 0.8), then passes after the fix
-    const scanY = lerp(top + 0.9, -0.3, ease(clamp(verify / 0.45)));
+    const top = n * spacing;
+    // verify: the diff sweeps from the back of the deck to the front (0 to 0.45); the dependency rule, the front card,
+    // fails (0.4 to 0.8), then passes after the fix
+    const scanZ = lerp(backZ - SLAB_D / 2 - 0.4, SLAB_D / 2 + 0.25, ease(clamp(verify / 0.45)));
     const scanning = clamp(Math.min(verify * 8, (0.95 - verify) * 8));
 
     slabs.forEach((slab, i) => {
       const u = slab.userData;
       const [lineIn, fillIn] = drawIn(i);
-      const wave = reducedMotion ? 0 : Math.sin(time * 0.9 + i * 0.7) * 0.025 * (1 - settle);
-      const targetLift = hovered === slab ? 0.12 : 0;
+      // a slow riffle through the deck while idle
+      const wave = reducedMotion ? 0 : Math.max(0, Math.sin(time * 1.1 - i * 0.55)) ** 3 * 0.09 * (1 - settle) * (1 - outro);
+      const targetLift = hovered === slab ? 0.16 : 0;
       u.lift += (targetLift - u.lift) * k;
       slab.position.y = i * spacing + wave + u.lift;
-      slab.position.x = u.relevant ? deliverOn * 0.85 : 0;
-      const stair = (1 - remember) * 0.34;
-      slab.position.z = -i * stair + (u.relevant ? -deliverOn * 0.15 : 0);
+      slab.position.x = u.relevant ? deliverOn * 0.8 : 0;
+      slab.position.z = -i * fan;
+      // the sheet lights each card in blue pencil as it passes over it
+      const d = scanZ - (slab.position.z + SLAB_D / 2 - 0.3);
+      u.read += (scanning * Math.exp(-(d * d) / 0.12) - u.read) * k;
       const dim = deliverOn * (u.relevant ? 0 : 1);
       const failing = i === 0 && verify >= 0.4 && verify < 0.8 ? 1 : 0;
       const passed = i === 0 && verify >= 0.8 && s < 3.9 ? 1 : 0;
@@ -337,7 +344,7 @@ export function createScene(canvas, { reducedMotion = false } = {}) {
 
       // blue pencil for the rules being delivered, red for the failing one, green once it passes
       tint.copy(BLUE).lerp(GREEN, clamp(u.pass)).lerp(RED, clamp(u.fail));
-      const tintAmt = clamp(u.glow + u.fail + u.pass);
+      const tintAmt = clamp(u.glow + u.fail + u.pass + u.read * 0.8);
       const f = u.fill.uniforms;
       f.uTint.value.copy(tint);
       f.uTintAmt.value = tintAmt;
@@ -353,8 +360,9 @@ export function createScene(canvas, { reducedMotion = false } = {}) {
 
     // remember: the new rule drops onto the stack, outlined in blue as it lands
     const iu = incoming.userData;
-    const landY = slabs.length * spacing;
+    const landY = n * spacing;
     incoming.position.y = lerp(landY + 3.2, landY, remember);
+    incoming.position.z = backZ;
     incoming.rotation.y = (1 - remember) * 0.9;
     const flash = remember * (1 - deliver);
     const shown = clamp(remember * 1.6);
@@ -368,9 +376,11 @@ export function createScene(canvas, { reducedMotion = false } = {}) {
     incoming.visible = shown > 0.01;
 
     shadow.material.uniforms.uOpacity.value = 0.5 * drawIn(4)[1];
+    shadow.scale.y = SLAB_D + n * fan + 0.9;
+    shadow.position.z = midZ;
 
     // deliver: dashed blue-pencil lines from the relevant rules to the agent
-    agent.position.set(lerp(3.9, 3.15, deliver), top * 0.55, 0.3);
+    agent.position.set(lerp(3.7, 3.05, deliver), top * 0.5 + 0.45, midZ * 0.55);
     agent.rotation.y += reducedMotion ? 0 : dt * 0.5;
     agent.rotation.x += reducedMotion ? 0 : dt * 0.2;
     core.material.uniforms.uOpacity.value = deliverOn;
@@ -382,7 +392,7 @@ export function createScene(canvas, { reducedMotion = false } = {}) {
     slabs.forEach((slab) => {
       if (!slab.userData.relevant) return;
       const line = beams[b++];
-      const from = new Vector3(slab.position.x + 1.45, slab.position.y, slab.position.z);
+      const from = new Vector3(slab.position.x + SLAB_W / 2, slab.position.y, slab.position.z + SLAB_D / 2 - 0.3);
       line.geometry.setFromPoints([from, agent.position.clone()]);
       line.computeLineDistances();
       line.material.opacity = deliverOn * 0.9;
@@ -391,17 +401,20 @@ export function createScene(canvas, { reducedMotion = false } = {}) {
 
     // verify: the diff sheet, blue while it reads, red where it finds the violation
     const failNow = slabs[0].userData.fail;
-    scan.position.y = scanEdge.position.y = scanY;
-    scan.material.uniforms.uOpacity.value = scanning * 0.55;
+    scan.position.set(0.15, top / 2 + 0.1, scanZ);
+    scanEdge.position.copy(scan.position);
+    scan.scale.y = scanEdge.scale.y = top + 1.1;
+    scan.material.uniforms.uOpacity.value = scanning * 0.38;
     scan.material.uniforms.uTint.value.copy(BLUE).lerp(RED, failNow);
     scanEdge.material.opacity = scanning * 0.9;
     scanEdge.material.color.copy(BLUE).lerp(RED, failNow);
     scan.visible = scanEdge.visible = scanning > 0.01;
 
     camera.position.x = mouseEase.x * 0.5;
-    camera.position.y = 5.4 + mouseEase.y * 0.35 + outro * 0.6;
-    camera.position.z = 10.5 + outro * 1.4;
+    camera.position.y = CAM_Y + mouseEase.y * 0.35 + outro * 0.6;
+    camera.position.z = CAM_Z + outro * 1.4;
     camera.lookAt(LOOK);
+    fitToFrame(realDt, deliverOn > 0.05);
 
     if (!reducedMotion) {
       const a = dustGeo.attributes.position.array;
@@ -409,6 +422,49 @@ export function createScene(canvas, { reducedMotion = false } = {}) {
       dustGeo.attributes.position.needsUpdate = true;
     }
     grid.position.z = reducedMotion ? 0 : (time * 0.12) % 1;
+  }
+
+  /** Screen box (NDC) of what is visible now: every card, the incoming one once it shows, the agent while it is out. */
+  function measure(withAgent) {
+    camera.updateMatrixWorld();
+    ledger.updateMatrixWorld(true);
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    const parts = slabs.map((s) => s.userData.body);
+    if (incoming.visible) parts.push(incoming.userData.body);
+    if (withAgent) parts.push(shell);
+    for (const o of parts) {
+      box.setFromObject(o);
+      for (let c = 0; c < 8; c++) {
+        corner.set(c & 1 ? box.max.x : box.min.x, c & 2 ? box.max.y : box.min.y, c & 4 ? box.max.z : box.min.z).project(camera);
+        x0 = Math.min(x0, corner.x); x1 = Math.max(x1, corner.x); y0 = Math.min(y0, corner.y); y1 = Math.max(y1, corner.y);
+      }
+    }
+    return { x0, x1, y0, y1 };
+  }
+
+  /**
+   * Move and scale the ledger until its measured screen box fills the free area, centred in it. A feedback loop:
+   * one damped correction per frame (so it glides as the deck fans, closes, or the window resizes); on the first
+   * frame and with reduced motion, several undamped steps so it starts in place.
+   */
+  function fitToFrame(dt, withAgent) {
+    const steps = reducedMotion || !fitted ? 8 : 1;
+    const gain = reducedMotion || !fitted ? 1 : 1 - Math.pow(0.008, dt);
+    const L = (fit.cx - fit.width / 2) * 2 - 1, R = (fit.cx + fit.width / 2) * 2 - 1;
+    const T = 1 - (fit.cy - fit.height / 2) * 2, B = 1 - (fit.cy + fit.height / 2) * 2;
+    for (let i = 0; i < steps; i++) {
+      const m = measure(withAgent);
+      const bw = Math.max(1e-3, m.x1 - m.x0), bh = Math.max(1e-3, m.y1 - m.y0);
+      const target = clamp(fitScale * Math.min((R - L) / bw, (T - B) / bh), 0.3, 2);
+      const dist = camera.position.distanceTo(ledger.position);
+      const visH = 2 * dist * Math.tan((camera.fov * Math.PI) / 360), visW = visH * camera.aspect;
+      fitPos.x += (((L + R) / 2 - (m.x0 + m.x1) / 2) / 2) * visW * gain;
+      fitPos.y += (((T + B) / 2 - (m.y0 + m.y1) / 2) / 2) * visH * gain;
+      fitScale += (target - fitScale) * gain;
+      ledger.position.copy(fitPos);
+      ledger.scale.setScalar(fitScale);
+    }
+    fitted = true;
   }
 
   function hoverTest() {
@@ -420,6 +476,7 @@ export function createScene(canvas, { reducedMotion = false } = {}) {
   function frame(now) {
     // a rAF timestamp can predate the performance.now() taken just before it: never let time run backwards
     const dt = clamp((now - last) / 1000, 0, 0.05);
+    realDt = clamp((now - last) / 1000, 0, 0.5); // the fit follows wall-clock time, so slow frames never leave the scene off-frame
     last = now;
     time += dt;
     hoverTest();
@@ -439,7 +496,7 @@ export function createScene(canvas, { reducedMotion = false } = {}) {
   renderOnce();
 
   return {
-    /** cx, cy: centre of the free area (0..1 of the canvas); width: its share of the canvas width. */
+    /** cx, cy: centre of the free area (0..1 of the canvas); width, height: its share of the canvas. */
     setFrame(f) { Object.assign(fit, f); if (reducedMotion) renderOnce(); },
     setStage(p) { state.stage = p; if (reducedMotion) renderOnce(); },
     /** Stop rendering while the canvas is covered (below the story), resume when it shows again. */
