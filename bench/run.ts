@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const CLI = join(ROOT, "dist", "cli.js");
 const BASE_TAG = "intentry-bench-base";
-const ALLOWED = new Set(["no-new-deps", "protected-paths", "public-api"]); // never `command`: tasks are untrusted input
+const ALLOWED = new Set(["no-new-deps", "protected-paths", "public-api", "no-loosening"]); // never `command`: tasks are untrusted input
 
 export interface Task {
   id: string;

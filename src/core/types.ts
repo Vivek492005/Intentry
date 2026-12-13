@@ -9,6 +9,7 @@ export type CheckSpec =
   | { kind: "no-new-deps" }
   | { kind: "protected-paths"; paths: string[] }
   | { kind: "public-api"; paths?: string[] }
+  | { kind: "no-loosening" }
   | { kind: "command"; run: string; label?: string; approvedBy: "human"; approvedAt: string; timeoutSec?: number };
 
 export interface ContextItem {

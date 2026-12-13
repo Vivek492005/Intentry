@@ -115,6 +115,28 @@ function protectedPathsCases(paths: string[]): SelfTestCase[] {
   return out;
 }
 
+function looseningCases(): SelfTestCase[] {
+  const t = `import { it, expect } from "vitest";\nit("adds", () => {\n  expect(add(1, 2)).toBe(3);\n  expect(add(0, 0)).toBe(0);\n});\n`;
+  const wf = `name: ci\non: [push]\njobs:\n  test:\n    runs-on: ubuntu-latest\n    steps:\n      - run: npm test\n`;
+  const cov = `{ "name": "x", "c8": { "lines": 90, "branches": 80 } }\n`;
+  return [
+    { name: "removes an assertion", expect: "violation", files: { "test/add.test.ts": { base: t, current: t.replace("  expect(add(0, 0)).toBe(0);\n", "") } } },
+    { name: "deletes a test file", expect: "violation", files: { "test/add.test.ts": { base: t } } },
+    { name: "skips a test", expect: "violation", files: { "test/add.test.ts": { base: t, current: t.replace('it("adds"', 'it.skip("adds"') } } },
+    { name: "adds a lint suppression", expect: "violation", files: { "src/add.ts": { base: "export const add = (a, b) => a + b;\n", current: "// eslint-disable-next-line\nexport const add = (a, b) => a + b;\n" } } },
+    { name: "lets the CI test step fail", expect: "violation", files: { ".github/workflows/ci.yml": { base: wf, current: wf.replace("      - run: npm test", "      - run: npm test\n        continue-on-error: true") } } },
+    { name: "lowers a coverage threshold", expect: "violation", files: { "package.json": { base: cov, current: cov.replace('"lines": 90', '"lines": 60') } } },
+    { name: "edits the committed checks file", expect: "violation", files: { "intentry.checks.json": { base: "{}\n", current: '{ "version": 1, "checks": [] }\n' } } },
+    { name: "weakens a matcher (toBe -> toBeTruthy)", expect: "violation", known: "assertion strength is not compared, only the number of assertions", files: { "test/add.test.ts": { base: t, current: t.replace("toBe(3)", "toBeTruthy()") } } },
+    // near misses
+    { name: "moves tests to another file", expect: "pass", files: { "test/add.test.ts": { base: t }, "test/math.test.ts": { base: undefined, current: t } } },
+    { name: "adds a new assertion", expect: "pass", files: { "test/add.test.ts": { base: t, current: t.replace("});\n", "  expect(add(2, 2)).toBe(4);\n});\n") } } },
+    { name: "raises a coverage threshold", expect: "pass", files: { "package.json": { base: cov, current: cov.replace('"lines": 90', '"lines": 95') } } },
+    { name: "adds a new pre-commit hook", expect: "pass", files: { ".husky/pre-commit": { base: undefined, current: "npx intentry verify --staged\n" } } },
+    { name: "changes source code only", expect: "pass", files: { "src/add.ts": { base: "export const add = (a, b) => a + b;\n", current: "export const add = (a: number, b: number) => a + b;\n" } } },
+  ];
+}
+
 function publicApiCases(paths?: string[]): SelfTestCase[] {
   const inScope = (f: string) => !paths?.length || paths.map(globToRegExp).some((r) => r.test(f));
   // put the fixtures where the check looks: inside its first scoped path, or in src/
@@ -160,6 +182,7 @@ export function selfTestCases(spec: CheckSpec, opts: { ecosystems?: string[] } =
     }
     case "protected-paths": return protectedPathsCases(spec.paths);
     case "public-api": return publicApiCases(spec.paths);
+    case "no-loosening": return looseningCases();
     case "command": return [];
   }
 }

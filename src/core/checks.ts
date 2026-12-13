@@ -1,5 +1,6 @@
 import type { CheckSpec, ContextItem } from "./types.js";
 import { applyWaivers } from "./waivers.js";
+import { looseningFindings } from "./loosening.js";
 
 /**
  * Executable checks (#7): turn a constraint into something a machine can decide from a diff.
@@ -166,6 +167,10 @@ export function runCheck(item: Pick<ContextItem, "id" | "text" | "check">, repo:
         const r = removedExports(repo, spec.paths);
         return { ...base, status: r.length ? "violation" : "pass", details: r.map((x) => `${x.file}: removed ${x.removed.join(", ")}`) };
       }
+      case "no-loosening": {
+        const l = looseningFindings(repo);
+        return { ...base, status: l.length ? "violation" : "pass", details: l.map((x) => (x.what.includes(x.file) ? x.what : `${x.file}: ${x.what}`)) };
+      }
       case "command": {
         if (spec.approvedBy !== "human") return { ...base, status: "skipped", details: ["command check not approved by a human; refusing to run it"] };
         if (!repo.run) return { ...base, status: "skipped", details: ["command checks disabled in this context"] };
@@ -227,6 +232,9 @@ export function suggestCheck(text: string, ctx: { testCommand?: string } = {}): 
   if (/\b(don'?t|do not|never|avoid|must not)\s+(touch|modify|edit|change|alter|delete|rewrite)\b|\b(leave|keep)\b.*\b(alone|untouched|as is)\b|\bmat\s+(chhedo|chhuo|badlo|chhedna)\b|\bread[- ]only\b/.test(t)) {
     const paths = pathsIn(text);
     if (paths.length) return { spec: { kind: "protected-paths", paths }, needsApproval: false, reason: `protects ${paths.join(", ")}` };
+  }
+  if (/\b(don'?t|do not|never|must not|no)\s+(skip|disable|weaken|delete|remove|loosen|lower)\w*(?:\s+(?:or|and|,)\s+\w+)*\s+(any\s+|the\s+|existing\s+)*(tests?|assertions?|ci|checks?|coverage|lint)\b|\bcoverage\b.*\b(must not|should not|never)\s+(drop|decrease|go down)|\btests?\s+(ko\s+)?(skip|disable)\s+(mat|nahi)\b/.test(t)) {
+    return { spec: { kind: "no-loosening" }, needsApproval: false, reason: "mentions not weakening tests, CI or coverage" };
   }
   if (/\b(tests?|test suite|ci|build)\b.*\b(must|should|have to|need to|always)\b.*\b(pass|green|succeed)|\b(keep|all)\b.*\btests?\b.*\b(green|passing)\b|\btests? (must|should) pass\b/.test(t)) {
     if (ctx.testCommand) return { spec: { kind: "command", run: ctx.testCommand, label: "tests pass" }, needsApproval: true, reason: "requires the test suite to pass" };

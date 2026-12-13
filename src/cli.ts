@@ -41,7 +41,7 @@ Getting rules in
 
 Checks and verification
   intentry check suggest <id>
-  intentry check add <id> --kind no-new-deps|public-api|protected-paths|command [--paths a/,b/] [--run "npm test"]
+  intentry check add <id> --kind no-new-deps|public-api|protected-paths|no-loosening|command [--paths a/,b/] [--run "npm test"]
   intentry check rm <id>
   intentry check shadow <id> [--min-precision 0.9]   warn only until labelled evidence clears the bar (set now)
   intentry check label <id> <hit> real|false         intentry check promote <id> [--force]
@@ -428,6 +428,7 @@ export async function run(argv: string[], io: IO = { out: (s) => console.log(s),
         let spec: CheckSpec;
         switch (v.kind) {
           case "no-new-deps": spec = { kind: "no-new-deps" }; break;
+          case "no-loosening": spec = { kind: "no-loosening" }; break;
           case "public-api": spec = { kind: "public-api", ...(v.paths ? { paths: v.paths.split(",").map((p) => p.trim()).filter(Boolean) } : {}) }; break;
           case "protected-paths": {
             const paths = (v.paths ?? "").split(",").map((p) => p.trim()).filter(Boolean);
@@ -441,7 +442,7 @@ export async function run(argv: string[], io: IO = { out: (s) => console.log(s),
             spec = { kind: "command", run: v.run.trim(), label: v.label, approvedBy: "human", approvedAt: new Date().toISOString() };
             break;
           }
-          default: throw new Error("--kind must be no-new-deps|public-api|protected-paths|command");
+          default: throw new Error("--kind must be no-new-deps|public-api|protected-paths|no-loosening|command");
         }
         const previous = item!.check; // one check per rule: say so when replacing one
         // an agent may add a check to a rule that has none, but not swap out one that exists (it could narrow it)
