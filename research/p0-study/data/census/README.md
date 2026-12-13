@@ -23,7 +23,7 @@ Light clean-up only: leading `*`/`_` and stray backticks left over from Markdown
 
 ## Known biases (report these with the result)
 
-- **Public rules files only, so far.** They are written *for* agents, by maintainers, and may be more precise, and so more checkable, than constraints people type in chat. §6 also asks for your own chat sessions and code review comments. **Strongly recommended:** add 15–25 constraints from your own past AI chats before labelling (IDs `K058` onwards, `source_type` = `own-chat`, `source_ref` = a session date, never the chat text itself), so you can report the checkable share for each source separately.
+- **Public rules files only, so far.** They are written *for* agents, by maintainers, and may be more precise, and so more checkable, than constraints people type in chat. §6 also asks for your own chat sessions and code review comments. **Decision (13 Dec 2026):** no own-chat constraints were added; labelling uses these 57 only. Logged in PROTOCOL.md §12. The checkable share should be read as an upper bound for chat-typed constraints.
 - **Extraction uses Intentry's own patterns,** so rules phrased without "don't / never / must / always / only…" are under-represented.
 - **Popular, mostly JS/TS/Python/Rust projects;** not a random sample of all repositories.
 

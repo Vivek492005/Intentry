@@ -271,4 +271,4 @@ Conditions are checked **in this order; the first one that matches decides**: IN
 
 | Date | What changed | Why |
 |---|---|---|
-| | | |
+| 2026-12-13 | Census has public rules files only: no constraints from own chats or code review comments were added before labelling (§6 asked for them). | Decided by the study owner before any label was given. Limitation: rules files are written for agents and may be more checkable than chat constraints, so H4's checkable share may be an upper bound. Report it as such; do not add other sources after labelling starts. |
