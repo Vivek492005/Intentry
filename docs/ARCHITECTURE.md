@@ -19,6 +19,7 @@
 
    checks           core/checks.ts: runChecks(items, RepoView)   pure; RepoView is an interface
    check self-test  core/selftest.ts: generated diffs per check, in-memory RepoView, no git
+   renames          core/renames.ts: path anchors in rules, folder moves inferred from git renames, proposals and rot; git log via verify.ts (fileRenames)
    waivers          core/waivers.ts: expiring path or whole-check exceptions, applied in runChecks by hiding files from the RepoView
    check rollout    core/rollout.ts: shadow/label/promote state on the item, precision, backtest over Commit[]; git access via verify.ts (recentCommits, commitRepoView)
                     verify.ts: gitRepoView (working tree | --staged | --base REF), pre-commit hook,

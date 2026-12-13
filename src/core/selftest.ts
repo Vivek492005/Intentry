@@ -213,7 +213,7 @@ export function selfTestCheck(item: Pick<ContextItem, "id" | "text" | "check">, 
   const knownMisses = cases.filter((c) => !c.ok && c.known);
   const dead = spec.kind === "protected-paths" && opts.repoFiles ? unmatchedPaths(spec.paths, opts.repoFiles) : [];
   return {
-    ...(dead.length ? { note: `no tracked file matches ${dead.join(", ")}: a typo, or the folder moved?` } : {}),
+    ...(dead.length ? { note: `no tracked file matches ${dead.join(", ")}: a typo, or the folder moved? (intentry renames)` } : {}),
     ...head,
     status: surprises.length ? "failed" : knownMisses.length ? "known-gaps" : "ok",
     cases,

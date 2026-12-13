@@ -1,7 +1,7 @@
 import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync, mkdirSync, chmodSync } from "node:fs";
 import { dirname, join, resolve, isAbsolute } from "node:path";
-import { redact, runChecks, isUsable, waiverState, REMIND_AFTER_DAYS, type Waiver, type CheckResult, type CheckSpec, type ContextItem, type RepoView, type Commit } from "./core/index.js";
+import { redact, runChecks, isUsable, waiverState, REMIND_AFTER_DAYS, type Waiver, type CheckResult, type CheckSpec, type ContextItem, type RepoView, type Commit, type FileRename } from "./core/index.js";
 
 /** Git-backed RepoView. `staged` compares the index with HEAD (pre-commit); otherwise working tree vs `base`. */
 export function gitRepoView(cwd: string, opts: { base?: string; staged?: boolean; allowCommands?: boolean } = {}): RepoView {
@@ -42,6 +42,22 @@ export function gitRepoView(cwd: string, opts: { base?: string; staged?: boolean
 /** Tracked files of the repo at root (repo-relative, forward slashes); empty if git cannot list them. */
 export function trackedFiles(root: string): string[] {
   try { return execFileSync("git", ["ls-files"], { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], maxBuffer: 64 * 1024 * 1024 }).split("\n").map((l) => l.trim()).filter(Boolean); } catch { return []; }
+}
+
+/** File renames git detects in the last n commits of ref, oldest first (so moves can be applied in order). */
+export function fileRenames(cwd: string, n: number, ref = "HEAD"): FileRename[] {
+  let out: string;
+  try {
+    out = execFileSync("git", ["-c", "core.quotePath=false", "log", "-n", String(n), "--reverse", "-M", "--diff-filter=R", "--name-status", "--format=%x01%H", ref, "--"], { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], maxBuffer: 64 * 1024 * 1024 });
+  } catch { return []; }
+  const res: FileRename[] = [];
+  let sha = "";
+  for (const line of out.split("\n")) {
+    if (line.startsWith("\u0001")) { sha = line.slice(1).trim(); continue; }
+    const [st, from, to] = line.split("\t");
+    if (st?.startsWith("R") && from && to && sha) res.push({ from, to, sha });
+  }
+  return res;
 }
 
 /** A RepoView of one past commit against its first parent (or the empty tree for a root commit). Never runs commands. */

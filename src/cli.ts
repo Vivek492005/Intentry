@@ -9,11 +9,11 @@ import {
   renderManagedBlock, renderRescueBrief, saveStore, selectContext, summarizeChat, upsertManagedBlock,
   updateItem, ledgerPathFor, readLedger, historyOf, isUsable, extractFacts, extractFactsLLM, dedupeFacts,
   suggestCheck, runChecks, selfTestChecks, renderSelfTest, selfTestExitCode, ecosystemsOf,
-  startShadow, addHits, labelHit, promotionDecision, promote, rolloutSummary, renderRollout, backtest, backtestHitsToRollout, shadowHitKey, DEFAULT_MIN_PRECISION, makeWaiver, revokeWaiver, renderWaivers, waiverState, strategyPriors, verifyPatch, embedderFromEnv, semanticSims,
+  startShadow, addHits, labelHit, promotionDecision, promote, rolloutSummary, renderRollout, backtest, backtestHitsToRollout, shadowHitKey, DEFAULT_MIN_PRECISION, makeWaiver, revokeWaiver, renderWaivers, waiverState, proposeRenames, renderRenames, strategyPriors, verifyPatch, embedderFromEnv, semanticSims,
   type ChatMessage, type CompileOutput, type CheckSpec, type ContextItem, type StoreData, type EmbedCache,
 } from "./core/index.js";
 import { initProject, codexInstructions } from "./init.js";
-import { gitRepoView, gitRoot, detectTestCommand, exportChecks, readChecksFile, renderReport, exitCodeFor, installPreCommit, checksFileFor, writeChecksFile, trackedFiles, recentCommits, CHECKS_FILE } from "./verify.js";
+import { gitRepoView, gitRoot, detectTestCommand, exportChecks, readChecksFile, renderReport, exitCodeFor, installPreCommit, checksFileFor, writeChecksFile, trackedFiles, recentCommits, fileRenames, CHECKS_FILE } from "./verify.js";
 import { liveDoctor, renderFindings } from "./doctor.js";
 import { findRulesFiles, readSource, rel, gitCommitText } from "./sources.js";
 import { logEvent, readLog, logPathFor } from "./sessionlog.js";
@@ -27,6 +27,8 @@ Context
   intentry remember --type constraint|decision|doc "text" [--task] [--ttl 4h] [--with-check]
   intentry list     [--type T] [--pending] [--all] [--json]
   intentry history  <id>                    every change to one item, with who made it
+  intentry renames  [--commits 500] [--json]   rules naming paths git has since moved, and paths that point at nothing
+  intentry renames apply <id...>|--all      update those rules to the new paths (human-only)
   intentry retire   <id>                    mark a decision/constraint as no longer true
   intentry search   "query" [--budget 800]
   intentry export   [--file AGENTS.md]      write/update the managed rules block
@@ -235,6 +237,34 @@ export async function run(argv: string[], io: IO = { out: (s) => console.log(s),
         if (v.type) items = items.filter((i) => i.type === v.type);
         io.out(v.json ? JSON.stringify(items, null, 2) : items.length ? items.map(fmtItem).join("\n") : "(nothing stored)");
         return 0;
+      }
+      case "renames": {
+        const root = gitRoot(cwd);
+        if (!root) throw new Error("renames must run inside a git repository");
+        const n = v.commits ? Number(v.commits) : 500;
+        if (!(n >= 1 && n <= 100000)) throw new Error("--commits must be between 1 and 100000");
+        const store = loadStore(storePath);
+        const renames = fileRenames(root, n);
+        const res = proposeRenames(store.items, renames, trackedFiles(root));
+        if (rest[0] !== "apply") {
+          io.out(v.json ? JSON.stringify({ scanned: renames.length, ...res }, null, 2) : renderRenames(res, { scanned: renames.length }));
+          return 0;
+        }
+        // rewriting a rule's paths changes what its check guards, so a human accepts it (as with replacing a check)
+        refuseAgentLoosening("rewriting rule paths after a rename");
+        const ids = v.all ? res.proposals.map((p) => p.id) : resolveIds(store, rest.slice(1)).map((i) => i.id);
+        if (!ids.length) throw new Error(v.all ? "no rule needs to follow a rename" : "usage: intentry renames apply <id...> | --all");
+        let applied = 0;
+        for (const id of ids) {
+          const p = res.proposals.find((x) => x.id === id);
+          if (!p) { io.err(`${short(id)}: no rename to follow`); continue; }
+          updateItem(store, id, p.next);
+          applied++;
+          io.out(`${short(id)}: ${p.changes.map((c) => `${c.value} -> ${c.to}`).join(", ")}`);
+        }
+        saveStore(storePath, store);
+        io.out(`updated ${applied} rule(s); see intentry history <id>`);
+        return applied ? 0 : 1;
       }
       case "history": {
         if (!rest[0]) throw new Error("usage: intentry history <id>");

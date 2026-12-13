@@ -44,7 +44,7 @@ Each idea gives: what it does, the closest existing work, what would be new, and
 - **New:** the same idea for agent rules, with the reason and owner kept in the ledger.
 - **Measure:** how many waivers expire unnoticed; how often a rule is disabled outright, before and after waivers exist.
 
-### 4. Rules that follow renames
+### 4. Rules that follow renames *(built: `intentry renames`, Dec 2026)*
 - **What:** a rule that names a path or symbol (`don't edit migrations/`) is anchored to it. When git sees the path renamed, Intentry proposes the matching rule update for a human to accept, instead of letting the rule rot.
 - **Closest:** dead-path linters (see the table above) only report the rot; [surface](https://raw.githubusercontent.com/Connorrmcd6/surface/HEAD/AGENTS.md) fails a gate when anchored code changes.
 - **New:** following the rename and proposing the fix. No tool found does this.

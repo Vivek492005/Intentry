@@ -48,6 +48,7 @@ Intentry's bet: as agents become more autonomous, the durable problem is not pro
 | **Capture** *(experimental)* | `intentry capture --git` / `--chat-file` / `--text-file` proposes rules. They wait in `intentry pending` until you `accept` them. |
 | **Executable checks** *(experimental)* | Attach a check to a constraint: `no-new-deps`, `protected-paths`, `public-api`, or a test `command` you approve. |
 | **Check rollout** *(experimental)* | A new check does not have to block on day one: `checks backtest` replays it over recent commits, `check shadow` makes it warn only, you label the hits real or false, and `check promote` lets it block once precision clears a bar you fixed in advance. |
+| **Rules that follow renames** *(experimental)* | When git shows `migrations/` moved to `db/migrations/`, `intentry renames` proposes the same rule with the new path (text, check and waivers) instead of letting it silently guard nothing. It also lists paths that point at nothing. `renames apply` is human-only. |
 | **Waivers** *(experimental)* | A human can switch a check off for some paths for up to 90 days, with a reason: `check waive <id> --until 2027-01-31 --reason "..." --paths tools/`. `verify` honours it, warns as it ends, and enforces again after, saying so. Agents cannot grant one. |
 | **Check self-test** *(experimental)* | `intentry checks selftest` proves each check catches what it claims: it runs the check on generated diffs that break the rule and on near misses, and reports misses, false alarms and known limitations. |
 | **Verify** *(experimental)* | `intentry verify` checks the working tree, staged changes (`--staged`, used by the pre-commit hook) or a branch (`--base main`). Exit 1 on a violation. Also a GitHub Action. |
@@ -114,6 +115,8 @@ intentry check label <id> <hit> real|false
 intentry check promote <id>           # blocks again only if precision >= bar
 intentry check waive <id> --until 2027-01-31 --reason "tools migration" --paths tools/
 intentry checks waivers               # active exceptions and when they end
+intentry renames                      # rules whose paths git has moved, and paths that point at nothing
+intentry renames apply --all          # follow the moves (human-only)
 
 intentry log · intentry map --query "billing" · intentry doctor --live · intentry --version
 ```
