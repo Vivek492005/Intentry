@@ -52,7 +52,7 @@ copy.addEventListener("click", async () => {
 });
 
 /* ---------- reveals ---------- */
-const revealTargets = [".band .demo > *", "#features .head", "#features .feats li", "#features .oneliner", "#research .research > div > *", ".final .wrap > *"];
+const revealTargets = [".band .demo > *", "#features .head", "#features .oneliner", "#research .research > div > *", ".final .wrap > *"];
 for (const sel of revealTargets) $$(sel).forEach((el, i) => { el.classList.add("reveal"); el.style.setProperty("--d", String(i % 6)); });
 const io = new IntersectionObserver((entries) => {
   for (const e of entries) if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); }
@@ -88,6 +88,48 @@ $$("[data-count]").forEach((el) => countIO.observe(el));
 /* ---------- scroll -> stage ---------- */
 const stages = $$("[data-stage]");
 const rail = $(".rail"), railFill = $(".rail i"), railMarks = $$(".rail b");
+/* ---------- features: pinned horizontal gallery on wide screens; a native swipe list otherwise ---------- */
+const pinSpace = $(".pin-space"), track = $(".feats.track"), panels = $$(".feats.track li");
+const galBar = $(".gal-bar"), galCount = $(".gal-count");
+const wide = window.matchMedia("(min-width: 901px)");
+const easeOut = (t) => 1 - Math.pow(1 - t, 3);
+let pinDist = 0;
+function setGalleryProgress(p) {
+  galBar.style.setProperty("--p", p.toFixed(4));
+  galCount.textContent = `${String(1 + Math.round(p * (panels.length - 1))).padStart(2, "0")} / ${String(panels.length).padStart(2, "0")}`;
+}
+/** Pin when there is room and motion is welcome; the section then gets exactly as much scroll as the track is wide. */
+function layoutGallery() {
+  const on = wide.matches && !reduce;
+  document.documentElement.classList.toggle("pinned", on);
+  if (!on) { pinSpace.style.height = ""; track.style.transform = ""; panels.forEach((el) => { el.style.transform = ""; }); return; }
+  track.style.transform = "";
+  pinDist = Math.max(0, track.scrollWidth - window.innerWidth);
+  pinSpace.style.height = `${window.innerHeight + pinDist}px`;
+  updateGallery();
+}
+function updateGallery() {
+  if (!document.documentElement.classList.contains("pinned")) return;
+  const p = clamp(-pinSpace.getBoundingClientRect().top / Math.max(1, pinDist));
+  track.style.transform = `translate3d(${(-p * pinDist).toFixed(1)}px,0,0)`;
+  const vw = window.innerWidth;
+  // each panel rises and straightens as it slides in from the right edge
+  for (const el of panels) {
+    const left = el.offsetLeft - p * pinDist;
+    const t = 1 - easeOut(clamp((vw * 1.02 - left) / (vw * 0.32)));
+    el.style.transform = t > 0.001 ? `translate3d(0,${(t * 70).toFixed(1)}px,0) rotate(${(t * 4).toFixed(2)}deg)` : "";
+  }
+  setGalleryProgress(p);
+}
+track.addEventListener("scroll", () => setGalleryProgress(clamp(track.scrollLeft / Math.max(1, track.scrollWidth - track.clientWidth))), { passive: true });
+wide.addEventListener("change", () => { layoutGallery(); onScroll(); });
+layoutGallery();
+document.fonts?.ready.then(() => { layoutGallery(); });
+
+/* ---------- closing wordmark ---------- */
+const wordmark = $(".wordmark");
+new IntersectionObserver(([e], obs) => { if (e.isIntersecting) { wordmark.classList.add("up"); obs.disconnect(); } }, { threshold: 0.35 }).observe(wordmark);
+
 let scene = null, ticking = false;
 function stageNow() {
   const mid = window.innerHeight / 2;
@@ -100,6 +142,7 @@ function stageNow() {
 }
 function onScroll() {
   ticking = false;
+  updateGallery();
   const p = stageNow();
   rail.classList.toggle("on", p > 0.6 && p < 3.6);
   railFill.parentElement.style.setProperty("--p", String(clamp((p - 1) / 2)));
@@ -122,7 +165,7 @@ function onLayout() {
     scene.setFrame({ cx: 0.5, cy: 0.24, width: 0.88, height: 0.3 });
   }
 }
-window.addEventListener("resize", () => { onLayout(); onScroll(); });
+window.addEventListener("resize", () => { layoutGallery(); onLayout(); onScroll(); });
 onScroll();
 
 function webglOK() {
