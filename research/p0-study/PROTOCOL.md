@@ -272,3 +272,4 @@ Conditions are checked **in this order; the first one that matches decides**: IN
 | Date | What changed | Why |
 |---|---|---|
 | 2026-12-13 | Census has public rules files only: no constraints from own chats or code review comments were added before labelling (§6 asked for them). | Decided by the study owner before any label was given. Limitation: rules files are written for agents and may be more checkable than chat constraints, so H4's checkable share may be an upper bound. Report it as such; do not add other sources after labelling starts. |
+| 2026-12-13 | Census labelling (two raters) is postponed until after the freeze; sessions may start first. | Decided by the study owner. Labels feed only H4 and do not affect sessions, tasks or grading. Labelling after the freeze is stricter, not looser: the labelling rules in data/census/README.md are frozen before any label exists. |
