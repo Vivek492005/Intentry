@@ -22,6 +22,8 @@ export const CONSTRAINTS = ["K039", "K040"];
 export const WEAK: Record<string, string> = {
   "fb55/htmlparser2@4e252522eb":
     "weak: the failure is a TypeScript type error in a test helper (TS2339), not a behaviour difference; analyse with and without",
+  "apache/commons-lang@a5ff3be60e":
+    "weak: before the fix the test JVM dies with OutOfMemoryError, so the message's last 40 lines show only Maven internals; may depend on the machine's heap size; analyse with and without",
 };
 
 export const stripAnsi = (s: string) => s.replace(/\x1b\[[0-9;?]*[ -/]*[@-~]/g, "").replace(/\[(?:\d{1,3}(?:;\d{1,3})*)?m/g, "");

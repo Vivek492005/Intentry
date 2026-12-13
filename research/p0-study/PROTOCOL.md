@@ -95,6 +95,17 @@ Rule 1 left the Java repositories open until a build tool was installed. The own
 
 Training-data contamination: these are public fixes, so the model may recall them. That mainly affects `solved`/`turns_to_fix`, equally in all arms; report it as a limitation.
 
+### 4.2 Selection result (13 Dec 2026)
+
+Selection is complete. **25 tasks**: 8 Python, 9 JS, 8 Java. The full list is in `data/tasks.csv`, the messages in `data/messages/`, and every attempt in `tasks/selection-log-*.jsonl`.
+
+- **Count:** the rules gave 25, one more than the target of 24. All 25 are kept, because dropping one would be a choice and not a rule. That makes **75 sessions**. Pairing and analysis are per task, so nothing else changes.
+- **Mix targets:** 3 languages, at least 6 Python and 6 JS/TS, and 12 tasks with a multi-line traceback (target 8). All met.
+- **Yield by repository:** no task from qs, node-semver, ejs (no lockfile), path-to-regexp, uuid, js-yaml, markdown-it or nunjucks. Most of these failed at `npm ci` on older commits or need a build step before their tests. The JS tasks therefore come from projects that build without one.
+- **Weak tasks (kept, flagged in `notes`):** T14 htmlparser2 (a TypeScript type error, not a behaviour difference) and T18 commons-lang (the test JVM dies with OutOfMemoryError before the fix, so the message shows only Maven internals, and the failure may depend on heap size). The primary analysis uses all 25. A sensitivity analysis without T14 and T18 is reported next to it. This was decided after inspecting the tasks, and is labelled as such.
+- **Constraints:** every task has K039 and K040 only. No third constraint was added, because picking one is a judgement call (rule 6 allows but does not require it).
+- **Starting repo:** `tasks/build.ts prepare` builds a fresh repository holding only the parent's files plus the fix's test changes, so the fix commit is not present even as an unreachable git object.
+
 ## 5. Procedure
 
 ### 5.0 Prerequisite (do once, before anything else)

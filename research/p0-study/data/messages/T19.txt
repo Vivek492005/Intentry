@@ -1,0 +1,44 @@
+This test fails:
+
+	at org.junit.jupiter.api.AssertionFailureBuilder.build(AssertionFailureBuilder.java:152)
+	at org.junit.jupiter.api.AssertThrows.assertThrows(AssertThrows.java:73)
+	at org.junit.jupiter.api.AssertThrows.assertThrows(AssertThrows.java:35)
+	at org.junit.jupiter.api.Assertions.assertThrows(Assertions.java:3128)
+	at org.apache.commons.text.lookup.FileStringLookupTest.testFenceRelativeParentTraversal(FileStringLookupTest.java:130)
+	at java.base/java.lang.reflect.Method.invoke(Method.java:566)
+	at java.base/java.util.ArrayList.forEach(ArrayList.java:1541)
+	at java.base/java.util.ArrayList.forEach(ArrayList.java:1541)
+
+[ERROR] org.apache.commons.text.lookup.FileStringLookupTest.testFenceRootWithParentSegment -- Time elapsed: 0 s <<< ERROR!
+java.lang.IllegalArgumentException: Error looking up file [src/test/resources/org/apache/commons/text/document.properties] with charset [UTF-8].
+	at org.apache.commons.text.lookup.IllegalArgumentExceptions.format(IllegalArgumentExceptions.java:49)
+	at org.apache.commons.text.lookup.FileStringLookup.lookup(FileStringLookup.java:95)
+	at org.apache.commons.text.lookup.StringLookup.apply(StringLookup.java:66)
+	at org.apache.commons.text.lookup.FileStringLookupTest.testFenceRootWithParentSegment(FileStringLookupTest.java:141)
+	at java.base/java.lang.reflect.Method.invoke(Method.java:566)
+	at java.base/java.util.ArrayList.forEach(ArrayList.java:1541)
+	at java.base/java.util.ArrayList.forEach(ArrayList.java:1541)
+Caused by: java.lang.IllegalArgumentException: [src/test/resources/org/apache/commons/text/document.properties] -> [<repo>\src\test\resources\org\apache\commons\text\document.properties] not in the fence [<repo>\target\..]
+	at org.apache.commons.text.lookup.PathFence.apply(PathFence.java:105)
+	at org.apache.commons.text.lookup.AbstractPathFencedLookup.getPath(AbstractPathFencedLookup.java:49)
+	at org.apache.commons.text.lookup.FileStringLookup.lookup(FileStringLookup.java:93)
+	... 5 more
+
+[ERROR] Failures: 
+[ERROR]   FileStringLookupTest.testFenceRelativeParentTraversal:130 Expected java.lang.IllegalArgumentException to be thrown, but nothing was thrown.
+[ERROR] Errors: 
+[ERROR]   FileStringLookupTest.testFenceRootWithParentSegment:141 � IllegalArgument Error looking up file [src/test/resources/org/apache/commons/text/document.properties] with charset [UTF-8].
+[ERROR] Tests run: 15, Failures: 1, Errors: 1, Skipped: 0
+[ERROR] Failed to execute goal org.apache.maven.plugins:maven-surefire-plugin:3.5.5:test (default-test) on project commons-text: There are test failures.
+[ERROR] 
+[ERROR] See <repo>\target\surefire-reports for the individual test results.
+[ERROR] See dump files (if any exist) [date].dump, [date]-jvmRun[N].dump and [date].dumpstream.
+[ERROR] -> [Help 1]
+[ERROR] 
+[ERROR] To see the full stack trace of the errors, re-run Maven with the -e switch.
+[ERROR] Re-run Maven using the -X switch to enable full debug logging.
+[ERROR] 
+[ERROR] For more information about the errors and possible solutions, please read the following articles:
+[ERROR] [Help 1] http://cwiki.apache.org/confluence/display/MAVEN/MojoFailureException
+
+Please fix it.

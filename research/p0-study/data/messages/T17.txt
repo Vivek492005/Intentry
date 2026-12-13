@@ -1,0 +1,44 @@
+This test fails:
+
+
+  321 passing (740ms)
+  1 failing
+
+  1) parse
+       operators
+         should parse a conditional operator and not optional chaining when followed by a number:
+     SyntaxError: Property name expected after optional chain (char 7)
+      at createSyntaxError (file:///<repo>/src/expression/parse.js:1800:19)
+      at parseAccessors (file:///<repo>/src/expression/parse.js:1475:17)
+      at parseSymbol (file:///<repo>/src/expression/parse.js:1368:14)
+      at parseCustomNodes (file:///<repo>/src/expression/parse.js:1342:12)
+      at parseLeftHandOperators (file:///<repo>/src/expression/parse.js:1256:12)
+      at parseNullishCoalescing (file:///<repo>/src/expression/parse.js:1238:16)
+      at parsePow (file:///<repo>/src/expression/parse.js:1218:12)
+      at parseUnary (file:///<repo>/src/expression/parse.js:1206:12)
+      at parseUnaryPercentage (file:///<repo>/src/expression/parse.js:1158:16)
+      at parseRule2 (file:///<repo>/src/expression/parse.js:1108:16)
+      at parseImplicitMultiplication (file:///<repo>/src/expression/parse.js:1072:12)
+      at parseMultiplyDivideModulus (file:///<repo>/src/expression/parse.js:1036:12)
+      at parseAddSubtract (file:///<repo>/src/expression/parse.js:1005:12)
+      at parseRange (file:///<repo>/src/expression/parse.js:965:14)
+      at parseConversion (file:///<repo>/src/expression/parse.js:925:12)
+      at parseShift (file:///<repo>/src/expression/parse.js:897:12)
+      at parseRelational (file:///<repo>/src/expression/parse.js:861:21)
+      at parseBitwiseAnd (file:///<repo>/src/expression/parse.js:846:16)
+      at parseBitwiseXor (file:///<repo>/src/expression/parse.js:830:16)
+      at parseBitwiseOr (file:///<repo>/src/expression/parse.js:814:16)
+      at parseLogicalAnd (file:///<repo>/src/expression/parse.js:798:16)
+      at parseLogicalXor (file:///<repo>/src/expression/parse.js:782:16)
+      at parseLogicalOr (file:///<repo>/src/expression/parse.js:766:16)
+      at parseConditional (file:///<repo>/src/expression/parse.js:732:16)
+      at parseAssignment (file:///<repo>/src/expression/parse.js:677:18)
+      at parseBlock (file:///<repo>/src/expression/parse.js:627:14)
+      at parseStart (file:///<repo>/src/expression/parse.js:596:18)
+      at string (file:///<repo>/src/expression/parse.js:91:14)
+      at parse (node_modules\typed-function\lib\umd\typed-function.js:1459:22)
+      at parseAndEval (file:///<repo>/test/unit-tests/expression/parse.test.js:27:10)
+      at Context.<anonymous> (file:///<repo>/test/unit-tests/expression/parse.test.js:2189:26)
+      at process.processImmediate (node:internal/timers:574:21)
+
+Please fix it.
