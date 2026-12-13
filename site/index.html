@@ -136,12 +136,16 @@
       <li><span class="tag">stable</span><h3>Error-aware briefs</h3><p>Parses errors from Python, JS/TS, Java, Rust, Go, C/C++, npm, pip and SQL, then writes a direct-fix, diagnose-first or test-first brief.</p></li>
       <li><span class="tag">stable</span><h3>Rescue a derailed chat</h3><p>Turns a long conversation into its goal, decisions, constraints, failed attempts and the open question, so you can restart clean.</p></li>
       <li><span class="tag">stable</span><h3>Secret redaction</h3><p>Keys, tokens, JWTs, private keys and high-entropy strings are removed before anything is stored or sent. Defence in depth, not a guarantee.</p></li>
-      <li><span class="tag new">new</span><h3>Append-only ledger</h3><p>Every change is an event with an author and a time. The hook, the MCP server and the CLI can all write without losing each other's rules.</p></li>
-      <li><span class="tag new">new</span><h3>Conflict warnings</h3><p>"Use Zustand" when "Use Redux" is stored, or "never X" against "use X": you get a warning, not a silent overwrite.</p></li>
-      <li><span class="tag exp">experimental</span><h3>Executable checks</h3><p>No new dependencies, protected paths, a stable public API, or a human-approved test command, checked on every commit.</p></li>
-      <li><span class="tag exp">experimental</span><h3>Capture, with consent</h3><p>Proposes rules from commits, chats or AGENTS.md. Nothing reaches an agent until you accept it, which limits memory poisoning.</p></li>
+      <li><span class="tag">stable</span><h3>Append-only ledger</h3><p>Every change is an event with an author and a time, and contradicting rules get a warning instead of a silent overwrite. Rules captured from commits or chats wait for your consent.</p></li>
+      <li><span class="tag exp">experimental</span><h3>Executable checks</h3><p>No new dependencies, protected paths, a stable public API, a human-approved test command, and <code>no-loosening</code>: fewer assertions, added skips, softened CI or lower coverage. On every commit and in CI.</p></li>
+      <li><span class="tag exp">new &middot; experimental</span><h3>Checks that prove themselves</h3><p><code>checks selftest</code> plants violations and near misses to show a check catches what it claims. A new check can run warn-only, replay over past commits, and block only once labelled hits clear a bar you set first.</p></li>
+      <li><span class="tag exp">new &middot; experimental</span><h3>Agents can&rsquo;t loosen the guards</h3><p>An agent may add a check, never remove, retire, replace or waive one. Exceptions are a human&rsquo;s call, need a reason, and expire within 90 days; <code>verify</code> says when they end.</p></li>
+      <li><span class="tag exp">new &middot; experimental</span><h3>Rules that follow renames</h3><p>When git shows <code>migrations/</code> moved to <code>db/migrations/</code>, Intentry proposes the same rule with the new path instead of letting it guard nothing. Paths that point at nothing are listed.</p></li>
+      <li><span class="tag exp">new &middot; experimental</span><h3>Risk briefing</h3><p>Before the agent starts, the hook names rules broken recently in the files your prompt points at: &ldquo;broken 3 times this month in <code>db/</code>&rdquo;.</p></li>
+      <li><span class="tag exp">new &middot; experimental</span><h3>Receipt for every PR</h3><p>For each relevant rule: was it delivered to the agent, was it checked, did it pass? Rules that were neither delivered nor checked show up as gaps.</p></li>
+      <li><span class="tag exp">new &middot; experimental</span><h3>Measure which rules work</h3><p>Compliance by rule and agent on your own repo, and an opt-in A/B test that withholds non-critical rules in a few sessions, with the analysis fixed in advance. Rules that help are delivered first.</p></li>
       <li><span class="tag exp">experimental</span><h3>VS Code panel</h3><p>Every rule, who wrote it and how often it was broken. Add rules and verify changes from the sidebar.</p></li>
-    </ul>
+
     <pre class="code oneliner"><code><span class="c-p">$</span> intentry init --claude --cursor --vscode --pre-commit
 <span class="c-p">$</span> intentry doctor --live</code></pre>
   </div>
