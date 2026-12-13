@@ -1,4 +1,5 @@
 import type { CheckSpec, ContextItem } from "./types.js";
+import { applyWaivers } from "./waivers.js";
 
 /**
  * Executable checks (#7): turn a constraint into something a machine can decide from a diff.
@@ -94,11 +95,16 @@ export function globToRegExp(glob: string): RegExp {
   return new RegExp(`^${re}$`);
 }
 
-export function touchedProtected(repo: RepoView, paths: string[]): string[] {
+/** A test for "is this repo path covered by these globs?"; a bare directory name covers everything under it. */
+export function pathMatcher(paths: string[]): (file: string) => boolean {
   const res = paths.map(globToRegExp);
-  // a bare directory name also protects everything under it
   const prefixes = paths.filter((p) => !/[*?]/.test(p)).map((p) => p.trim().replace(/\\/g, "/").replace(/^\.\//, "").replace(/^\/+/, "").replace(/\/?$/, "/"));
-  return repo.changedFiles().filter((f) => res.some((r) => r.test(f)) || prefixes.some((p) => f.startsWith(p)));
+  return (f) => res.some((r) => r.test(f)) || prefixes.some((p) => f.startsWith(p));
+}
+
+export function touchedProtected(repo: RepoView, paths: string[]): string[] {
+  const covered = pathMatcher(paths);
+  return repo.changedFiles().filter(covered);
 }
 
 // ---------- public API ----------
@@ -174,11 +180,15 @@ export function runCheck(item: Pick<ContextItem, "id" | "text" | "check">, repo:
 }
 
 /** A check to run: a ledger item, or an entry of the committed checks file (which carries only the rollout mode). */
-export type CheckItem = Pick<ContextItem, "id" | "text" | "check"> & { rollout?: { mode: "shadow" | "enforce" } };
+export type CheckItem = Pick<ContextItem, "id" | "text" | "check" | "waivers"> & { rollout?: { mode: "shadow" | "enforce" } };
 
-export function runChecks(items: CheckItem[], repo: RepoView): CheckResult[] {
+export function runChecks(items: CheckItem[], repo: RepoView, now = new Date()): CheckResult[] {
   return items.filter((i) => i.check).map((i) => {
-    const r = runCheck(i, repo);
+    // waivers first: a whole-check waiver skips it; path waivers hide those files from it
+    const w = applyWaivers(i, repo, now);
+    if (w.whole) return { id: i.id, text: i.text, kind: i.check!.kind, status: "skipped" as const, details: [`waived by ${w.whole.id} until ${w.whole.until.slice(0, 10)}: "${w.whole.reason}"`, ...w.notes] };
+    const raw = runCheck(i, w.repo);
+    const r = w.notes.length ? { ...raw, details: [...raw.details, ...w.notes] } : raw;
     // shadow mode: report, never block (the evidence is gathered for the promotion decision)
     return r.status === "violation" && i.rollout?.mode === "shadow" ? { ...r, status: "warn" as const, details: [...r.details, "(shadow mode: warns only; see intentry checks rollout)"] } : r;
   });

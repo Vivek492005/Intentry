@@ -1,7 +1,7 @@
 import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync, mkdirSync, chmodSync } from "node:fs";
 import { dirname, join, resolve, isAbsolute } from "node:path";
-import { redact, runChecks, isUsable, type CheckResult, type CheckSpec, type ContextItem, type RepoView, type Commit } from "./core/index.js";
+import { redact, runChecks, isUsable, waiverState, REMIND_AFTER_DAYS, type Waiver, type CheckResult, type CheckSpec, type ContextItem, type RepoView, type Commit } from "./core/index.js";
 
 /** Git-backed RepoView. `staged` compares the index with HEAD (pre-commit); otherwise working tree vs `base`. */
 export function gitRepoView(cwd: string, opts: { base?: string; staged?: boolean; allowCommands?: boolean } = {}): RepoView {
@@ -88,14 +88,23 @@ export function detectTestCommand(root: string): string | undefined {
 // ---------- committed checks file (for CI, where the private ledger is not available) ----------
 
 export const CHECKS_FILE = "intentry.checks.json";
-export interface ChecksFile { version: 1; checks: { id: string; text: string; check: CheckSpec; rollout?: { mode: "shadow" } }[] }
+export interface ChecksFile { version: 1; checks: { id: string; text: string; check: CheckSpec; rollout?: { mode: "shadow" }; waivers?: Waiver[] }[] }
 
-export function exportChecks(items: ContextItem[]): ChecksFile {
+/** Waivers worth shipping to CI: active ones, and recently expired ones so CI can say they ended. Revoked ones stay local. */
+function waiversForFile(ws: Waiver[] | undefined, now: Date): Waiver[] | undefined {
+  const keep = (ws ?? []).filter((w) => {
+    const st = waiverState(w, now);
+    return st === "active" || (st === "expired" && now.getTime() - new Date(w.until).getTime() <= REMIND_AFTER_DAYS * 86_400_000);
+  }).map((w) => ({ ...w, reason: redact(w.reason).text }));
+  return keep.length ? keep : undefined;
+}
+
+export function exportChecks(items: ContextItem[], now = new Date()): ChecksFile {
   return {
     version: 1,
     checks: items
       .filter((i) => i.type === "constraint" && i.check && isUsable(i) && i.scope !== "task")
-      .map((i) => ({ id: i.id, text: redact(i.text).text, check: i.check!, ...(i.rollout?.mode === "shadow" ? { rollout: { mode: "shadow" as const } } : {}) })),
+      .map((i) => ({ id: i.id, text: redact(i.text).text, check: i.check!, ...(i.rollout?.mode === "shadow" ? { rollout: { mode: "shadow" as const } } : {}), ...(waiversForFile(i.waivers, now) ? { waivers: waiversForFile(i.waivers, now) } : {}) })),
   };
 }
 

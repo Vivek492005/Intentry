@@ -38,7 +38,7 @@ Each idea gives: what it does, the closest existing work, what would be new, and
 - **New:** that whole path (backtest, label, precision, shadow, promote) for coding-agent rule checks, recorded in the ledger.
 - **Measure:** false-alarm rate of checks after promotion, compared with checks added without the path.
 
-### 3. Expiring, scoped waivers
+### 3. Expiring, scoped waivers *(built: `intentry check waive`, Dec 2026)*
 - **What:** a human grants an exception ("`no-new-deps` does not apply to `tools/` until 31 Jan, because of the migration"). It goes into the append-only ledger with a reason; `verify` honours it and flags it again once it expires. Agents cannot create waivers (the same rule as command checks).
 - **Closest:** expiring lint suppressions ([eslint-plugin-expires](https://www.npmjs.org/package/eslint-plugin-expires), [DevSkim](https://microsoft.github.io/DevSkim/api/Microsoft.DevSkim.Suppression.html), [gostale](https://pkg.go.dev/github.com/cbrgm/gostale)).
 - **New:** the same idea for agent rules, with the reason and owner kept in the ledger.

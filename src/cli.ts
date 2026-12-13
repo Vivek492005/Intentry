@@ -9,7 +9,7 @@ import {
   renderManagedBlock, renderRescueBrief, saveStore, selectContext, summarizeChat, upsertManagedBlock,
   updateItem, ledgerPathFor, readLedger, historyOf, isUsable, extractFacts, extractFactsLLM, dedupeFacts,
   suggestCheck, runChecks, selfTestChecks, renderSelfTest, selfTestExitCode, ecosystemsOf,
-  startShadow, addHits, labelHit, promotionDecision, promote, rolloutSummary, renderRollout, backtest, backtestHitsToRollout, shadowHitKey, DEFAULT_MIN_PRECISION, strategyPriors, verifyPatch, embedderFromEnv, semanticSims,
+  startShadow, addHits, labelHit, promotionDecision, promote, rolloutSummary, renderRollout, backtest, backtestHitsToRollout, shadowHitKey, DEFAULT_MIN_PRECISION, makeWaiver, revokeWaiver, renderWaivers, waiverState, strategyPriors, verifyPatch, embedderFromEnv, semanticSims,
   type ChatMessage, type CompileOutput, type CheckSpec, type ContextItem, type StoreData, type EmbedCache,
 } from "./core/index.js";
 import { initProject, codexInstructions } from "./init.js";
@@ -43,6 +43,10 @@ Checks and verification
   intentry check rm <id>
   intentry check shadow <id> [--min-precision 0.9]   warn only until labelled evidence clears the bar (set now)
   intentry check label <id> <hit> real|false         intentry check promote <id> [--force]
+  intentry check waive <id> --until YYYY-MM-DD --reason "..." (--paths a/,b/ | --all-files)
+                                            human-only, at most 90 days; kept in the ledger
+  intentry check unwaive <id> <waiver>      end a waiver early (anyone may tighten)
+  intentry checks waivers [--all] [--json]  active waivers (--all: expired and revoked too)
   intentry checks export [--file ${CHECKS_FILE}]       commit this file so CI can verify
   intentry checks selftest [--strict] [--verbose] [--json] [--checks-file F]
                                             prove each check catches the violations it claims to
@@ -154,7 +158,7 @@ export async function run(argv: string[], io: IO = { out: (s) => console.log(s),
       git: { type: "boolean" }, since: { type: "string" }, "text-file": { type: "string" },
       kind: { type: "string" }, paths: { type: "string" }, run: { type: "string" }, label: { type: "string" },
       base: { type: "string" }, staged: { type: "boolean" }, "checks-file": { type: "string" }, "no-record": { type: "boolean" }, "no-commands": { type: "boolean" }, strict: { type: "boolean" }, verbose: { type: "boolean" },
-      shadow: { type: "boolean" }, "min-precision": { type: "string" }, force: { type: "boolean" }, commits: { type: "string" }, id: { type: "string" },
+      until: { type: "string" }, reason: { type: "string" }, "all-files": { type: "boolean" }, shadow: { type: "boolean" }, "min-precision": { type: "string" }, force: { type: "boolean" }, commits: { type: "string" }, id: { type: "string" },
       query: { type: "string" }, tail: { type: "string" }, map: { type: "boolean" }, version: { type: "boolean", short: "v" },
     },
   });
@@ -236,7 +240,7 @@ export async function run(argv: string[], io: IO = { out: (s) => console.log(s),
         if (!rest[0]) throw new Error("usage: intentry history <id>");
         const [item] = resolveIds(loadStore(storePath), [rest[0]]);
         const evs = historyOf(readLedger(ledgerPathFor(storePath)).events, item!.id);
-        io.out(evs.map((e) => `${e.at}  ${e.op.padEnd(6)}  by ${e.actor}${e.op !== "evict" ? `  status=${e.item.status ?? "active"}${e.item.check ? ` check=${e.item.check.kind}` : ""}${e.item.rollout ? ` rollout=${e.item.rollout.mode}@${e.item.rollout.minPrecision}${e.item.rollout.forced ? "(forced)" : ""}` : ""}  "${e.item.text}"` : ""}`).join("\n") || "(no ledger history; item predates the ledger)");
+        io.out(evs.map((e) => `${e.at}  ${e.op.padEnd(6)}  by ${e.actor}${e.op !== "evict" ? `  status=${e.item.status ?? "active"}${e.item.check ? ` check=${e.item.check.kind}` : ""}${e.item.rollout ? ` rollout=${e.item.rollout.mode}@${e.item.rollout.minPrecision}${e.item.rollout.forced ? "(forced)" : ""}` : ""}${e.item.waivers?.length ? ` waivers=${e.item.waivers.map((w) => w.id + (w.revokedAt ? "(revoked)" : "")).join(",")}` : ""}  "${e.item.text}"` : ""}`).join("\n") || "(no ledger history; item predates the ledger)");
         return 0;
       }
       case "retire": case "accept": case "reject": {
@@ -336,9 +340,27 @@ export async function run(argv: string[], io: IO = { out: (s) => console.log(s),
         if (sub === "rm") {
           const [item] = resolveIds(store, [id ?? ""]);
           if (item!.check) refuseAgentLoosening(`check rm ${short(item!.id)}`);
-          updateItem(store, item!.id, { check: undefined, rollout: undefined });
+          updateItem(store, item!.id, { check: undefined, rollout: undefined, waivers: undefined });
           saveStore(storePath, store);
           io.out(`removed check from ${short(item!.id)}`);
+          return 0;
+        }
+        if (sub === "waive" || sub === "unwaive") {
+          const [item] = resolveIds(store, [id ?? ""]);
+          if (!item!.check) throw new Error(`${short(item!.id)} has no check`);
+          if (sub === "waive") {
+            // an exception loosens a check, so only a human grants one (same rule as check rm)
+            refuseAgentLoosening(`a waiver on ${short(item!.id)}`);
+            const w = makeWaiver(item!, { paths: v.paths?.split(","), allFiles: !!v["all-files"], reason: v.reason ?? "", until: v.until ?? "", by: "human" });
+            updateItem(store, item!.id, { waivers: [...(item!.waivers ?? []), w] });
+            saveStore(storePath, store);
+            io.out(`waiver ${w.id}: ${item!.check.kind} check on ${short(item!.id)} ignores ${w.paths ? w.paths.join(", ") : "everything"} until ${w.until.slice(0, 10)}. verify will say when it ends.`);
+            return 0;
+          }
+          const [, , wid] = rest;
+          updateItem(store, item!.id, { waivers: revokeWaiver(item!.waivers ?? [], wid ?? "") });
+          saveStore(storePath, store);
+          io.out(`revoked waiver ${wid}; the check applies in full again`);
           return 0;
         }
         if (sub === "shadow" || sub === "label" || sub === "promote") {
@@ -370,7 +392,7 @@ export async function run(argv: string[], io: IO = { out: (s) => console.log(s),
           io.out(`promoted: ${short(item!.id)} blocks again. ${d.reason}`);
           return 0;
         }
-        if (sub !== "add") throw new Error("usage: intentry check suggest|add|rm|shadow|label|promote <id>");
+        if (sub !== "add") throw new Error("usage: intentry check suggest|add|rm|shadow|label|promote|waive|unwaive <id>");
         const [item] = resolveIds(store, [id ?? ""]);
         if (item!.type !== "constraint") throw new Error("checks can only be attached to constraints");
         let spec: CheckSpec;
@@ -396,7 +418,7 @@ export async function run(argv: string[], io: IO = { out: (s) => console.log(s),
         if (previous) refuseAgentLoosening(`replacing the ${previous.kind} check on ${short(item!.id)}`);
         // a new or replaced check starts fresh; --shadow starts it warn-only with a precision bar fixed now
         const rollout = v.shadow ? startShadow({}, v["min-precision"] !== undefined ? Number(v["min-precision"]) : undefined) : undefined;
-        updateItem(store, item!.id, { check: spec, rollout });
+        updateItem(store, item!.id, { check: spec, rollout, waivers: undefined }); // waivers were granted for the old check
         saveStore(storePath, store);
         io.out(`attached ${spec.kind} check to ${short(item!.id)}${previous ? ` (replaced its ${previous.kind} check)` : ""}${rollout ? ` in shadow mode (warns only until labelled hits reach ${Math.round(rollout.minPrecision * 100)}% precision)` : ""}${spec.kind === "command" ? `\nverify will run: ${spec.run}` : ""}`);
         return 0;
@@ -413,6 +435,12 @@ export async function run(argv: string[], io: IO = { out: (s) => console.log(s),
           logEvent(storePath, { channel: "cli", event: "selftest", result: `${results.filter((r) => r.status === "failed").length} failed / ${results.length}` });
           io.out(v.json ? JSON.stringify(results, null, 2) : renderSelfTest(results, { verbose: !!v.verbose }));
           return selfTestExitCode(results);
+        }
+        if (rest[0] === "waivers") {
+          const items = loadStore(storePath).items.filter((i) => i.waivers?.length);
+          const now = new Date();
+          io.out(v.json ? JSON.stringify(items.flatMap((i) => i.waivers!.filter((w) => v.all || waiverState(w, now) === "active").map((w) => ({ itemId: i.id, text: i.text, kind: i.check?.kind, state: waiverState(w, now), ...w }))), null, 2) : renderWaivers(items, { all: !!v.all, now }));
+          return 0;
         }
         if (rest[0] === "rollout") {
           const items = loadStore(storePath).items;

@@ -35,6 +35,8 @@ export interface ContextItem {
   verify?: { passes: number; violations: number; lastAt?: string; lastResult?: "pass" | "violation" | "error" };
   /** staged rollout of this item's check: shadow (warn only) until labelled evidence clears a bar set in advance (rollout.ts) */
   rollout?: Rollout;
+  /** Expiring exceptions to this item's check, granted by a human. */
+  waivers?: Waiver[];
 }
 
 /** One would-be violation found while a check was in shadow mode, or by replaying it over past commits. */
@@ -50,6 +52,19 @@ export interface RolloutHit {
   /** set by a human: "real" = the rule really was broken, "false" = a false alarm */
   label?: "real" | "false";
   labelledAt?: string;
+}
+
+/** A human-granted, expiring exception to one check: for some paths, or (allFiles) the whole check. */
+export interface Waiver {
+  id: string;
+  /** Globs the check ignores while the waiver holds; absent means the whole check (allFiles). */
+  paths?: string[];
+  reason: string;
+  /** ISO time the waiver stops applying. */
+  until: string;
+  by: string;
+  createdAt: string;
+  revokedAt?: string;
 }
 
 export interface Rollout {
