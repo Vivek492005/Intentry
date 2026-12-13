@@ -1,6 +1,6 @@
 // Control-plane loosening detector (#8): changes that make the guards themselves weaker.
 // Deterministic text rules over the diff; no model, no execution. Pure: repo access via RepoView.
-import type { RepoView } from "./checks.js";
+import { isVendored, type RepoView } from "./checks.js";
 
 export interface LooseningFinding { file: string; what: string }
 
@@ -14,6 +14,9 @@ const COVERAGE_FILE = /(^|\/)(package\.json|jest\.config\.\w+|vitest\.config\.\w
 const THRESHOLD = /["']?(fail[_-]under|threshold|branches|lines|functions|statements|minimum[_-]coverage|target)["']?\s*[:=]\s*["']?(\d+(?:\.\d+)?)/gi;
 const GUARD_FILE = /(^|\/)(intentry\.checks\.json|\.intentry\/.*|\.husky\/.*|\.pre-commit-config\.ya?ml|lefthook\.ya?ml|\.claude\/settings(\.local)?\.json|CODEOWNERS)$/;
 
+/** Skip-marker and suppression rules apply to source text only. */
+const SOURCE = /\.(m?[jt]sx?|cjs|cts|mts|py|go|rs|java|kt|cs|rb|php|swift|scala|c|cc|cpp|h|hpp)$/;
+
 const count = (text: string | undefined, re: RegExp) => (text ? (text.match(new RegExp(re.source, re.flags)) ?? []).length : 0);
 
 function thresholds(text: string | undefined): { key: string; value: number }[] {
@@ -23,7 +26,7 @@ function thresholds(text: string | undefined): { key: string; value: number }[] 
 
 export function looseningFindings(repo: RepoView): LooseningFinding[] {
   const out: LooseningFinding[] = [];
-  const files = repo.changedFiles();
+  const files = repo.changedFiles().filter((f) => !isVendored(f));
   // assertions: judged on the total across test files, so moving tests between files is not a loss
   let before = 0, after = 0;
   const lost: string[] = [];
@@ -35,6 +38,8 @@ export function looseningFindings(repo: RepoView): LooseningFinding[] {
   if (after < before) out.push({ file: lost[0]?.split(" ")[0] ?? "", what: `removes ${before - after} test assertion(s): ${lost.join(", ")}` });
 
   for (const f of files) {
+    const relevant = SOURCE.test(f) || CI_FILE.test(f) || COVERAGE_FILE.test(f) || GUARD_FILE.test(f);
+    if (!relevant) continue; // do not read images, lockfiles, data
     const base = repo.readBase(f), cur = repo.readCurrent(f);
     const added = (re: RegExp) => count(cur, re) - count(base, re);
     const skips = added(SKIP);

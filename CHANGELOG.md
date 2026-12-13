@@ -2,6 +2,12 @@
 
 All notable changes. Versions follow [semver](https://semver.org/); before 1.0, minor versions may break things.
 
+## Unreleased
+
+### Fixed
+- `verify` crawled (minutes) in a repo with a large untracked folder such as an un-ignored `node_modules/`: it asked git for the base version of every untracked file, one process each. Untracked files now skip that, and `no-loosening` reads only source, CI, coverage and guard files.
+- `no-new-deps`, `public-api` and `no-loosening` now ignore installed or generated code (`node_modules/`, `vendor/`, `dist/`, `build/`, `out/`, `target/`, virtualenvs, `.next/`, `coverage/`). Before, an untracked `node_modules/*/package.json` was reported as a new dependency (since 0.2.0).
+
 ## 0.4.0 (2026-12-13)
 
 ### Added

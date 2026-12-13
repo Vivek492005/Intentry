@@ -70,9 +70,13 @@ function tomlTableKeys(text: string, header: RegExp): string[] {
   return keys;
 }
 
+/** Installed or generated code (node_modules, vendor, dist, ...): not the project's own manifests, APIs or guards. */
+export const VENDORED = /(^|\/)(node_modules|vendor|dist|build|out|target|\.venv|venv|__pycache__|\.git|\.next|coverage)\//;
+export const isVendored = (p: string) => VENDORED.test(p);
+
 export function addedDependencies(repo: RepoView): { file: string; added: string[] }[] {
   const out: { file: string; added: string[] }[] = [];
-  for (const f of repo.changedFiles().filter((p) => MANIFESTS.test(p))) {
+  for (const f of repo.changedFiles().filter((p) => MANIFESTS.test(p) && !isVendored(p))) {
     const cur = repo.readCurrent(f);
     if (cur === undefined) continue; // manifest deleted: not "adding" anything
     const before = repo.readBase(f);
@@ -135,7 +139,7 @@ export function exportedSymbols(path: string, text: string): Set<string> {
 export function removedExports(repo: RepoView, only?: string[]): { file: string; removed: string[] }[] {
   const scope = only?.length ? only.map(globToRegExp) : undefined;
   const out: { file: string; removed: string[] }[] = [];
-  for (const f of repo.changedFiles().filter((p) => API_FILE.test(p) && !/(^|\/)(test|tests|__tests__)\/|\.(test|spec)\./.test(p))) {
+  for (const f of repo.changedFiles().filter((p) => API_FILE.test(p) && !isVendored(p) && !/(^|\/)(test|tests|__tests__)\/|\.(test|spec)\./.test(p))) {
     if (scope && !scope.some((r) => r.test(f))) continue;
     const before = repo.readBase(f);
     if (before === undefined) continue; // new file cannot remove API

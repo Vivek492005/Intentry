@@ -11,6 +11,7 @@ export function gitRepoView(cwd: string, opts: { base?: string; staged?: boolean
   try { git(["rev-parse", "--verify", "--quiet", `${base}^{commit}`]); } catch { hasBase = false; } // e.g. first commit
   const lines = (s: string) => s.split("\n").map((l) => l.trim()).filter(Boolean);
   let changed: string[] | undefined;
+  const untracked = new Set<string>(); // no base version: never spawn git for these (a big untracked node_modules made verify crawl)
   return {
     changedFiles() {
       if (changed) return changed;
@@ -18,13 +19,13 @@ export function gitRepoView(cwd: string, opts: { base?: string; staged?: boolean
       if (opts.staged) lines(git(["diff", "--cached", "--name-only"])).forEach((f) => set.add(f)); // index vs HEAD (or empty tree)
       else {
         if (hasBase) lines(git(["diff", "--name-only", base])).forEach((f) => set.add(f));
-        lines(git(["ls-files", "--others", "--exclude-standard"])).forEach((f) => set.add(f));
+        lines(git(["ls-files", "--others", "--exclude-standard"])).forEach((f) => { set.add(f); untracked.add(f); });
         if (!hasBase) lines(git(["ls-files"])).forEach((f) => set.add(f));
       }
       return (changed = [...set]);
     },
     readBase(path) {
-      if (!hasBase) return undefined;
+      if (!hasBase || untracked.has(path)) return undefined;
       try { return git(["show", `${base}:${path}`]); } catch { return undefined; }
     },
     readCurrent(path) {

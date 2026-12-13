@@ -39,3 +39,37 @@ describe("no-loosening check (#8)", () => {
     expect(suggestCheck("Tests must pass")?.spec.kind).not.toBe("no-loosening");
   });
 });
+
+describe("installed code is not the project (0.4.0 regression)", () => {
+  it("no-new-deps, public-api and no-loosening ignore node_modules, vendor and dist", async () => {
+    const { runCheck } = await import("../../src/core/index.js");
+    const repo = memoryRepo({
+      "node_modules/p1/package.json": { base: undefined, current: '{"dependencies":{"q":"1"}}' },
+      "vendor/lib/a.test.js": { base: "expect(1).toBe(1)\n", current: "it.skip('a')\n" },
+      "dist/index.js": { base: "export function a() {}\n", current: "\n" },
+    });
+    for (const check of [{ kind: "no-new-deps" }, { kind: "public-api" }, { kind: "no-loosening" }] as const) {
+      expect(runCheck({ id: "k", text: "t", check }, repo).status, check.kind).toBe("pass");
+    }
+  });
+
+  it("verify does not ask git for the base of untracked files, and stays fast with a big untracked folder", async () => {
+    const { mkdtempSync, writeFileSync, mkdirSync } = await import("node:fs");
+    const { tmpdir } = await import("node:os");
+    const { join } = await import("node:path");
+    const { execFileSync } = await import("node:child_process");
+    const { gitRepoView } = await import("../../src/verify.js");
+    const root = mkdtempSync(join(tmpdir(), "intentry-vend-"));
+    const git = (...a: string[]) => execFileSync("git", a, { cwd: root, stdio: "pipe" });
+    git("init", "-q");
+    writeFileSync(join(root, "package.json"), '{"name":"x"}\n');
+    git("add", "-A"); git("-c", "user.email=t@t", "-c", "user.name=t", "commit", "-qm", "init");
+    for (let i = 0; i < 400; i++) { mkdirSync(join(root, "node_modules", `p${i}`), { recursive: true }); writeFileSync(join(root, "node_modules", `p${i}`, "a.test.js"), "it.skip('x')\n"); }
+    const repo = gitRepoView(root, { allowCommands: false });
+    expect(repo.changedFiles().length).toBe(400);
+    const t0 = Date.now();
+    expect(repo.readBase("node_modules/p1/a.test.js")).toBeUndefined();
+    expect(runCheck({ id: "k", text: "t", check: { kind: "no-loosening" } }, repo).status).toBe("pass");
+    expect(Date.now() - t0).toBeLessThan(2000); // was one git process per file
+  });
+});
