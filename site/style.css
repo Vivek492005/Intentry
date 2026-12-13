@@ -210,3 +210,11 @@ h2 { font-size: clamp(32px, 3.8vw, 52px); line-height: 1.02; letter-spacing: -0.
   *, *::before, *::after { animation: none !important; transition: none !important; }
   .js .split .w > span, .js .hero .meta, .js .hero .lead, .js .hero .cta, .js .hero-foot, .js .chapter .panel > *, .js .reveal { transform: none; opacity: 1; translate: 0; }
 }
+
+/* mid-width screens (small laptops): narrower copy so the 3D ledger gets room */
+@media (min-width: 901px) and (max-width: 1280px) {
+  .hero-copy { max-width: 540px; }
+  h1 { font-size: clamp(44px, 5.4vw, 66px); }
+  .lead { max-width: 460px; }
+  .panel { max-width: 400px; }
+}

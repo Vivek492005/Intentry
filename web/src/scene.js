@@ -172,12 +172,19 @@ export function createScene(canvas, { reducedMotion = false } = {}) {
     // placement: fit the ledger (and the agent, when it shows) into the free part of the screen the page reports
     const dist = camera.position.distanceTo(LOOK);
     const visH = 2 * dist * Math.tan((camera.fov * Math.PI) / 360), visW = visH * camera.aspect;
-    const span = 5.2; // slab width plus the agent to its right
-    const scale = clamp((fit.width * visW * 0.9) / span, 0.45, 1.15);
-    const tx = (fit.cx - 0.5) * visW - 1.0 * scale, ty = (0.5 - fit.cy) * visH * 0.8 - 0.6;
+    // the slabs alone are ~3.3 wide; while delivering, the agent to their right widens the group to ~5.2
+    // during verify the scan plane and the red slab's halo add width and depth, and the stack sits nearer the camera
+    const verifyOn = ease(clamp(verify / 0.3)) * (1 - outro);
+    const span = lerp(lerp(3.3, 5.9, deliverOn), 4.3, verifyOn);
+    // and it must fit vertically: the fanned hero stack is tall, the closed stack is not
+    const tall = lerp(4.6, 3.2, remember) + verifyOn * 0.9;
+    const scale = clamp(Math.min((fit.width * visW * 0.9) / span, (visH * 0.62) / tall), 0.6, 1.35);
+    const tx = (fit.cx - 0.5) * visW - lerp(0, 1.0, deliverOn) * scale;
+    const ty = (0.5 - fit.cy) * visH * 0.8 - tall * scale * 0.34;
     ledger.position.x += (tx - ledger.position.x) * k;
     ledger.position.y += (ty - ledger.position.y) * k;
     ledger.scale.setScalar(ledger.scale.x + (scale - ledger.scale.x) * k);
+
     const spin = reducedMotion ? 0 : time * 0.12;
     const settle = Math.max(deliver, clamp(verify * 3));
     ledger.rotation.y = lerp(-0.3 + Math.sin(spin) * 0.3, -0.18, settle * (1 - outro)) + mouseEase.x * 0.28 + outro * Math.sin(spin * 2) * 0.3;
