@@ -24,46 +24,50 @@
 <meta name="theme-color" content="#f3ecdd">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="preload" href="fonts/Geist-Variable.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="fonts/GeistMono-Variable.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/BigShoulders-900.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
+<div class="hero-media" aria-hidden="true"><span class="hero-media-tag">live ledger &middot; 3D</span></div>
 <canvas id="stage" aria-hidden="true"></canvas>
 <div class="vignette" aria-hidden="true"></div>
 
 <header class="nav" id="nav">
   <a class="brand" href="#top" aria-label="Intentry home">
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 15.5 12 20l9-4.5M3 11.5 12 16l9-4.5M12 3 3 7.5 12 12l9-4.5z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>
-    Intentry
+    <span class="brand-word">Intentry</span>
   </a>
   <nav aria-label="Main">
-    <a href="#how">How it works</a>
-    <a href="#features">Features</a>
-    <a href="#research">Research</a>
-    <a class="nav-cta" href="https://github.com/Vivek492005/Intentry">GitHub</a>
+    <a class="dot-link" style="--dot:#e0743c" href="#how">How it works</a>
+    <a class="dot-link" style="--dot:#7d8a6a" href="#works">Works with</a>
+    <a class="dot-link" style="--dot:#9a86b0" href="#features">Features</a>
+    <a class="dot-link" style="--dot:#c9bfae" href="#research">Research</a>
+    <a class="pill" href="https://github.com/Vivek492005/Intentry"><span>GitHub</span><i></i></a>
   </nav>
 </header>
 
 <main id="main">
 
 <section class="hero" id="top" data-stage="0">
-  <div class="wrap hero-grid">
-    <div class="hero-copy">
-      <p class="meta"><span>Open source</span><span>MIT</span><span>v0.4.1</span></p>
-      <h1 class="split">Write the rule once.<br><em>Check every diff</em> against it.</h1>
-      <p class="lead">Intentry keeps your project's constraints and decisions in a local ledger, gives each AI coding agent the ones that matter for the task, and checks the diff before you commit.</p>
-      <div class="cta">
-        <button class="install" id="copy" type="button" aria-label="Copy install command">
-          <span class="install-p">$</span><code>npm install -g intentry</code><span class="install-l" id="copy-label">Copy</span>
-        </button>
-        <a class="link" href="https://github.com/Vivek492005/Intentry#readme">Read the docs <span aria-hidden="true">&rarr;</span></a>
+  <div class="wrap hero-inner">
+    <p class="meta"><span>Open source</span><span>MIT</span><span>v0.4.1</span></p>
+    <h1 class="mega" aria-label="Intentry"><span class="mega-word" aria-hidden="true"><b>I</b><b>N</b><b>T</b><b>E</b><b>N</b><b>T</b><b>R</b><b>Y</b></span></h1>
+    <div class="hero-row">
+      <p class="tagline split">Write the rule once. <em>Check every diff</em> against it.</p>
+      <div class="hero-side">
+        <p class="lead">A local ledger of your project's constraints and decisions. It briefs each AI coding agent with the ones that matter, and checks the diff before you commit.</p>
+        <div class="cta">
+          <button class="install" id="copy" type="button" aria-label="Copy install command">
+            <span class="install-p">$</span><code>npm install -g intentry</code><span class="install-l" id="copy-label">Copy</span>
+          </button>
+        </div>
       </div>
     </div>
   </div>
   <div class="wrap hero-foot">
-    <p class="works">Works with <span>Claude Code</span><span>Cursor</span><span>VS Code</span><span>Codex</span><span>any MCP client</span></p>
-    <p class="hint" aria-hidden="true">Scroll to watch it work <i></i></p>
+    <p class="works">Claude Code <span>Cursor</span><span>VS Code</span><span>Codex</span><span>any MCP client</span></p>
+    <p class="hint" aria-hidden="true">Scroll <i></i></p>
   </div>
 </section>
 
@@ -73,7 +77,7 @@
   <section class="chapter" data-stage="1">
     <div class="wrap"><div class="panel">
       <p class="num">01 / Remember</p>
-      <h2>Say it once.</h2>
+      <h2 class="lines">Say it once.</h2>
       <p>Constraints, decisions and errors go into an append-only ledger, with who wrote each one and when. A new rule that contradicts an old one gets a warning instead of silently replacing it. "kabhi bhi main pe push mat karna" counts too.</p>
       <pre class="code"><code><span class="c-p">$</span> intentry remember --type constraint \
     "No network calls in tests"
@@ -84,7 +88,7 @@
   <section class="chapter" data-stage="2">
     <div class="wrap"><div class="panel">
       <p class="num">02 / Deliver</p>
-      <h2>Only what matters, to whichever agent.</h2>
+      <h2 class="lines">Only what matters, to whichever agent.</h2>
       <p>On every prompt, the Claude Code hook or the MCP server picks the rules relevant to the task and adds them to the agent's context. Your prompt is never rewritten, and nothing is sent on your behalf.</p>
       <pre class="code"><code><span class="c-dim">Project context to respect (from Intentry):</span>
 - [constraint] No new dependencies
@@ -96,7 +100,7 @@
   <section class="chapter" data-stage="3">
     <div class="wrap"><div class="panel">
       <p class="num">03 / Verify</p>
-      <h2>Then check what it actually did.</h2>
+      <h2 class="lines">Then check what it actually did.</h2>
       <p>Before you commit, or in CI, <code>intentry verify</code> checks the diff for new packages, edits to protected paths, removed exports, and test commands a human approved. The GitHub Action reads its checks from the base branch, so a pull request can't weaken the checks that judge it.</p>
       <pre class="code"><code><span class="c-p">$</span> intentry verify --staged
 <span class="c-bad">FAIL</span>  [no-new-deps] No new dependencies
@@ -111,7 +115,7 @@
   <div class="wrap demo">
     <div>
       <p class="num">In your terminal</p>
-      <h2>Catch the shortcut before it lands.</h2>
+      <h2 class="lines">Catch the shortcut before it lands.</h2>
       <p>Agents take the easy route: a new package, a quick edit in the folder you said not to touch, a loosened test. Intentry blocks the commit, says which rule broke and where, and passes again once the change is undone.</p>
       <dl class="specs">
         <div><dt>Exit code</dt><dd>1 on a violation; <code>--json</code> for tools</dd></div>
@@ -126,26 +130,109 @@
   </div>
 </section>
 
+<!-- one integration per screen: the background takes each one's colour, the snippet on the right swaps with it -->
+<section class="works-with" id="works" aria-label="Works with">
+  <div class="ww-space">
+    <div class="ww-pin">
+      <div class="wrap ww-grid">
+        <div class="ww-copy">
+          <h2 class="ww-title">Works with</h2>
+          <ol class="ww-items">
+            <li data-tone="#cfd8c2">
+              <h3>Claude Code</h3>
+              <p class="ww-tags"><span>Prompt hook</span><span>MCP server</span><span>Risk briefing</span><span>Agent attribution</span></p>
+              <a class="pill" href="https://github.com/Vivek492005/Intentry#quick-start"><span>Set it up</span><i></i></a>
+              <pre class="ww-snip"><code><span class="c-p">$</span> intentry init --claude
+<span class="c-dim">wrote .mcp.json
+wrote .claude/settings.json (hook)</span></code></pre>
+            </li>
+            <li data-tone="#dcccd9">
+              <h3>Cursor &amp; VS Code</h3>
+              <p class="ww-tags"><span>MCP server</span><span>VS Code panel</span><span>Verify from the sidebar</span></p>
+              <a class="pill" href="https://github.com/Vivek492005/Intentry#quick-start"><span>Set it up</span><i></i></a>
+              <pre class="ww-snip"><code><span class="c-p">$</span> intentry init --cursor --vscode
+<span class="c-dim">wrote .cursor/mcp.json
+wrote .vscode/mcp.json</span></code></pre>
+            </li>
+            <li data-tone="#d6dde8">
+              <h3>Codex &amp; any MCP client</h3>
+              <p class="ww-tags"><span>MCP tools</span><span>Briefs</span><span>Rescue</span><span>Repo map</span></p>
+              <a class="pill" href="https://github.com/Vivek492005/Intentry#quick-start"><span>Set it up</span><i></i></a>
+              <pre class="ww-snip"><code><span class="c-p">$</span> intentry init --codex
+<span class="c-dim"># prints the block for ~/.codex/config.toml
+# Intentry never edits your home folder</span></code></pre>
+            </li>
+            <li data-tone="#eadfc4">
+              <h3>Git &amp; GitHub Actions</h3>
+              <p class="ww-tags"><span>Pre-commit hook</span><span>Base-branch checks</span><span>No commands from forks</span></p>
+              <a class="pill" href="https://github.com/Vivek492005/Intentry#verify-in-ci-experimental"><span>See the Action</span><i></i></a>
+              <pre class="ww-snip"><code><span class="c-dim">- uses: actions/checkout@v4
+  with: { fetch-depth: 0 }</span>
+- uses: Vivek492005/Intentry@main</code></pre>
+            </li>
+          </ol>
+        </div>
+        <div class="ww-media" aria-hidden="true"><div class="ww-frame"></div></div>
+      </div>
+      <div class="wrap ww-foot" aria-hidden="true"><span class="ww-count">01 / 04</span></div>
+    </div>
+  </div>
+</section>
+
 <section class="section gallery" id="features">
   <div class="pin-space">
   <div class="pin">
     <div class="wrap head">
       <p class="num">Features</p>
-      <h2>Small, local, and honest about what is finished.</h2>
+      <h2 class="lines">Small, local, and honest about what is finished.</h2>
     </div>
     <ul class="feats track" aria-label="Features">
-      <li><span class="tag">stable</span><h3>Error-aware briefs</h3><p>Parses errors from Python, JS/TS, Java, Rust, Go, C/C++, npm, pip and SQL, then writes a direct-fix, diagnose-first or test-first brief.</p></li>
-      <li><span class="tag">stable</span><h3>Rescue a derailed chat</h3><p>Turns a long conversation into its goal, decisions, constraints, failed attempts and the open question, so you can restart clean.</p></li>
-      <li><span class="tag">stable</span><h3>Secret redaction</h3><p>Keys, tokens, JWTs, private keys and high-entropy strings are removed before anything is stored or sent. Defence in depth, not a guarantee.</p></li>
-      <li><span class="tag">stable</span><h3>Append-only ledger</h3><p>Every change is an event with an author and a time, and contradicting rules get a warning instead of a silent overwrite. Rules captured from commits or chats wait for your consent.</p></li>
-      <li><span class="tag exp">experimental</span><h3>Executable checks</h3><p>No new dependencies, protected paths, a stable public API, a human-approved test command, and <code>no-loosening</code>: fewer assertions, added skips, softened CI or lower coverage. On every commit and in CI.</p></li>
-      <li><span class="tag exp">new &middot; experimental</span><h3>Checks that prove themselves</h3><p><code>checks selftest</code> plants violations and near misses to show a check catches what it claims. A new check can run warn-only, replay over past commits, and block only once labelled hits clear a bar you set first.</p></li>
-      <li><span class="tag exp">new &middot; experimental</span><h3>Agents can&rsquo;t loosen the guards</h3><p>An agent may add a check, never remove, retire, replace or waive one. Exceptions are a human&rsquo;s call, need a reason, and expire within 90 days; <code>verify</code> says when they end.</p></li>
-      <li><span class="tag exp">new &middot; experimental</span><h3>Rules that follow renames</h3><p>When git shows <code>migrations/</code> moved to <code>db/migrations/</code>, Intentry proposes the same rule with the new path instead of letting it guard nothing. Paths that point at nothing are listed.</p></li>
-      <li><span class="tag exp">new &middot; experimental</span><h3>Risk briefing</h3><p>Before the agent starts, the hook names rules broken recently in the files your prompt points at: &ldquo;broken 3 times this month in <code>db/</code>&rdquo;.</p></li>
-      <li><span class="tag exp">new &middot; experimental</span><h3>Receipt for every PR</h3><p>For each relevant rule: was it delivered to the agent, was it checked, did it pass? Rules that were neither delivered nor checked show up as gaps.</p></li>
-      <li><span class="tag exp">new &middot; experimental</span><h3>Measure which rules work</h3><p>Compliance by rule and agent on your own repo, and an opt-in A/B test that withholds non-critical rules in a few sessions, with the analysis fixed in advance. Rules that help are delivered first.</p></li>
-      <li><span class="tag exp">experimental</span><h3>VS Code panel</h3><p>Every rule, who wrote it and how often it was broken. Add rules and verify changes from the sidebar.</p></li>
+      <li><div class="card-media"><pre>TypeError: x is
+  not a function
+<b>&rarr; direct fix
+&rarr; diagnose first
+&rarr; test first</b></pre></div><div class="card-meta"><span class="tag">stable</span><span>Briefs</span></div><h3>Error-aware briefs</h3><p>Parses errors from Python, JS/TS, Java, Rust, Go, C/C++, npm, pip and SQL, then writes a direct-fix, diagnose-first or test-first brief.</p></li>
+      <li><div class="card-media"><pre>goal
+decisions
+constraints
+failed attempts
+<b>open question</b></pre></div><div class="card-meta"><span class="tag">stable</span><span>Rescue</span></div><h3>Rescue a derailed chat</h3><p>Turns a long conversation into its goal, decisions, constraints, failed attempts and the open question, so you can restart clean.</p></li>
+      <li><div class="card-media"><pre>token = "sk-<b>&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;</b>"
+jwt   = "<b>&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;</b>"
+<b>[REDACTED]</b></pre></div><div class="card-meta"><span class="tag">stable</span><span>Privacy</span></div><h3>Secret redaction</h3><p>Keys, tokens, JWTs, private keys and high-entropy strings are removed before anything is stored or sent. Defence in depth, not a guarantee.</p></li>
+      <li><div class="card-media"><pre>store.ledger.jsonl
++ add   human
++ add   claude-code
+<b>! contradicts ci_9a41</b></pre></div><div class="card-meta"><span class="tag">stable</span><span>Ledger</span></div><h3>Append-only ledger</h3><p>Every change is an event with an author and a time, and contradicting rules get a warning instead of a silent overwrite. Rules captured from commits or chats wait for your consent.</p></li>
+      <li><div class="card-media"><pre>no-new-deps
+protected-paths
+public-api
+<b>no-loosening</b></pre></div><div class="card-meta"><span class="tag exp">experimental</span><span>Checks</span></div><h3>Executable checks</h3><p>No new dependencies, protected paths, a stable public API, a human-approved test command, and <code>no-loosening</code>: fewer assertions, added skips, softened CI or lower coverage. On every commit and in CI.</p></li>
+      <li><div class="card-media"><pre><span>$</span> intentry checks selftest
+<b>OK</b>  catches 3/3 violations
+<b>OK</b>  passes 3/3 near misses</pre></div><div class="card-meta"><span class="tag exp">new &middot; experimental</span><span>Trust</span></div><h3>Checks that prove themselves</h3><p><code>checks selftest</code> plants violations and near misses to show a check catches what it claims. A new check can run warn-only, replay over past commits, and block only once labelled hits clear a bar you set first.</p></li>
+      <li><div class="card-media"><pre>INTENTRY_AGENT=claude-code
+<span>$</span> intentry check rm ci_7337
+<b>refused: only a human can
+loosen a check</b></pre></div><div class="card-meta"><span class="tag exp">new &middot; experimental</span><span>Guards</span></div><h3>Agents can&rsquo;t loosen the guards</h3><p>An agent may add a check, never remove, retire, replace or waive one. Exceptions are a human&rsquo;s call, need a reason, and expire within 90 days; <code>verify</code> says when they end.</p></li>
+      <li><div class="card-media"><pre><span>$</span> git mv migrations db/migrations
+<span>$</span> intentry renames
+<b>migrations/ &rarr; db/migrations/</b></pre></div><div class="card-meta"><span class="tag exp">new &middot; experimental</span><span>Upkeep</span></div><h3>Rules that follow renames</h3><p>When git shows <code>migrations/</code> moved to <code>db/migrations/</code>, Intentry proposes the same rule with the new path instead of letting it guard nothing. Paths that point at nothing are listed.</p></li>
+      <li><div class="card-media"><pre>heads-up before you start:
+<b>broken 3 times this month
+in db/</b></pre></div><div class="card-meta"><span class="tag exp">new &middot; experimental</span><span>Hook</span></div><h3>Risk briefing</h3><p>Before the agent starts, the hook names rules broken recently in the files your prompt points at: &ldquo;broken 3 times this month in <code>db/</code>&rdquo;.</p></li>
+      <li><div class="card-media"><pre>rule          sent  checked
+no-new-deps    yes   pass
+public-api     yes   pass
+<b>no-loosening   no    gap</b></pre></div><div class="card-meta"><span class="tag exp">new &middot; experimental</span><span>Review</span></div><h3>Receipt for every PR</h3><p>For each relevant rule: was it delivered to the agent, was it checked, did it pass? Rules that were neither delivered nor checked show up as gaps.</p></li>
+      <li><div class="card-media"><pre><span>$</span> intentry ab report
+withheld  vs  delivered
+<b>fixed in advance:
+Fisher exact, Holm</b></pre></div><div class="card-meta"><span class="tag exp">new &middot; experimental</span><span>Evidence</span></div><h3>Measure which rules work</h3><p>Compliance by rule and agent on your own repo, and an opt-in A/B test that withholds non-critical rules in a few sessions, with the analysis fixed in advance. Rules that help are delivered first.</p></li>
+      <li><div class="card-media"><pre>INTENTRY
+&#9500; constraints  12
+&#9500; decisions     4
+<b>&#9492; broken (30d)  3</b></pre></div><div class="card-meta"><span class="tag exp">experimental</span><span>Editor</span></div><h3>VS Code panel</h3><p>Every rule, who wrote it and how often it was broken. Add rules and verify changes from the sidebar.</p></li>
     </ul>
     <div class="wrap gal-foot" aria-hidden="true"><span class="gal-count">01 / 12</span><span class="gal-bar"><i></i></span><span class="gal-hint">Scroll &rarr;</span></div>
   </div>
@@ -156,13 +243,40 @@
   </div>
 </section>
 
+<!-- dark: a counted list of releases, and the logo extruded in 3D, turning as you scroll -->
+<section class="releases" id="releases">
+  <div class="wrap">
+    <div class="rel-head">
+      <p class="rel-count">(<span data-count="5">5</span>)</p>
+      <p class="rel-label">Releases &amp; milestones</p>
+    </div>
+    <ul class="rel-list">
+      <li><a href="https://github.com/Vivek492005/Intentry/releases/tag/p0-prereg" data-peek="Pre-registration: protocol, tasks and grading rules locked before any session"><span>2026-12-13</span><span>p0-prereg</span><span>Study protocol frozen</span><i>&#8599;</i></a></li>
+      <li><a href="https://github.com/Vivek492005/Intentry/releases/tag/v0.4.1" data-peek="verify stays fast with thousands of untracked files"><span>2026-12-13</span><span>v0.4.1</span><span>Fast verify with untracked node_modules</span><i>&#8599;</i></a></li>
+      <li><a href="https://github.com/Vivek492005/Intentry/releases/tag/v0.4.0" data-peek="Rollout, waivers, renames, risk briefing, receipts, A/B"><span>2026-12-13</span><span>v0.4.0</span><span>The research features</span><i>&#8599;</i></a></li>
+      <li><a href="https://github.com/Vivek492005/Intentry/releases/tag/v0.3.0" data-peek="checks selftest: a check proves it catches what it claims"><span>2026-12-13</span><span>v0.3.0</span><span>Checks that prove themselves</span><i>&#8599;</i></a></li>
+      <li><a href="https://github.com/Vivek492005/Intentry/releases/tag/v0.2.0" data-peek="Ledger, checks, verify, GitHub Action and the VS Code panel"><span>2026-12-12</span><span>v0.2.0</span><span>First npm release</span><i>&#8599;</i></a></li>
+    </ul>
+  </div>
+  <div class="logo3d" aria-hidden="true"><div class="logo3d-spin"></div></div>
+  <div class="peek" aria-hidden="true"></div>
+</section>
+
+<section class="manifesto" aria-label="Principles">
+  <div class="wrap">
+    <div class="mf-row"><p class="mf-key">Local first</p><p class="mf-text lines">No telemetry, and no network calls except the endpoints you configure. The ledger lives in your repository, next to the code it describes.</p></div>
+    <div class="mf-row"><p class="mf-key">Agents tighten, people loosen</p><p class="mf-text lines">An agent may add a check. Removing, retiring, replacing or waiving one is a person's decision, with a reason and an end date.</p></div>
+    <div class="mf-row"><p class="mf-key">Measured, not claimed</p><p class="mf-text lines">Features stay marked experimental until a pre-registered study says whether they beat a plain rules file. The result gets published either way.</p></div>
+  </div>
+</section>
+
 <section class="section" id="research">
   <div class="wrap research">
     <div>
       <p class="num">Research, in the open</p>
-      <h2>Is this better than a <code>CLAUDE.md</code>? We're measuring it.</h2>
+      <h2 class="lines">Is this better than a <code>CLAUDE.md</code>? We're measuring it.</h2>
       <p>Writing rules in a file is free and already built in. Intentry is only worth using if it changes what agents actually do. A pre-registered, paired study compares three setups on real bug fixes: the raw error, a rules file plus CI, and Intentry. The rule for deciding what the result means was written before any session runs.</p>
-      <a class="link" href="https://github.com/Vivek492005/Intentry/tree/main/research/p0-study">Read the protocol <span aria-hidden="true">&rarr;</span></a>
+      <a class="pill" href="https://github.com/Vivek492005/Intentry/tree/main/research/p0-study"><span>Read the protocol</span><i></i></a>
     </div>
     <div>
       <dl class="stats">
@@ -175,8 +289,8 @@
         <li class="done">Protocol, analysis and decision rule</li>
         <li class="done">Live check in a real Claude Code session</li>
         <li class="done">Task selection</li>
-        <li class="now">Constraint census labelling</li>
-        <li>Sessions and blind grading</li>
+        <li class="done">Protocol frozen (tag p0-prereg)</li>
+        <li class="now">Sessions, blind grading and census labels</li>
         <li>Result, published either way</li>
       </ol>
     </div>
@@ -185,21 +299,25 @@
 
 <section class="section final">
   <div class="wrap">
-    <h2 class="big">Say it once.<br><em>Check it every time.</em></h2>
+    <h2 class="big lines">Say it once.<br><em>Check it every time.</em></h2>
     <div class="cta">
-      <a class="btn" href="https://www.npmjs.com/package/intentry">npm package</a>
-      <a class="link" href="https://github.com/Vivek492005/Intentry">Source on GitHub <span aria-hidden="true">&rarr;</span></a>
+      <a class="pill pill-dark" href="https://www.npmjs.com/package/intentry"><span>npm package</span><i></i></a>
+      <a class="pill" href="https://github.com/Vivek492005/Intentry"><span>Source on GitHub</span><i></i></a>
     </div>
   </div>
-  <div class="wordmark" aria-hidden="true"><span style="--i:0">I</span><span style="--i:1">N</span><span style="--i:2">T</span><span style="--i:3">E</span><span style="--i:4">N</span><span style="--i:5">T</span><span style="--i:6">R</span><span style="--i:7">Y</span></div>
 </section>
 </main>
 
 <footer class="foot">
-  <div class="wrap foot-inner">
-    <span>Intentry &middot; MIT &middot; no telemetry</span>
-    <span><a href="https://github.com/Vivek492005/Intentry">GitHub</a><a href="https://www.npmjs.com/package/intentry">npm</a><a href="https://github.com/Vivek492005/Intentry/blob/main/docs/SECURITY.md">Security</a><a href="https://github.com/Vivek492005/Intentry/blob/main/CHANGELOG.md">Changelog</a></span>
+  <div class="wrap foot-top">
+    <a class="pill pill-light" href="https://github.com/Vivek492005/Intentry"><span>Star on GitHub</span><i></i></a>
   </div>
+  <div class="wrap foot-cols">
+    <div><p>Intentry</p><p>Open source &middot; MIT</p><p>No telemetry</p></div>
+    <div><a href="https://github.com/Vivek492005/Intentry#readme">Docs</a><a href="https://github.com/Vivek492005/Intentry/blob/main/CHANGELOG.md">Changelog</a><a href="https://github.com/Vivek492005/Intentry/blob/main/docs/SECURITY.md">Security</a></div>
+    <div><a href="https://github.com/Vivek492005/Intentry">GitHub</a><a href="https://www.npmjs.com/package/intentry">npm</a><a href="https://github.com/Vivek492005/Intentry/tree/main/research/p0-study">Research</a></div>
+  </div>
+  <div class="foot-mark" aria-hidden="true"><span>I</span><span>N</span><span>T</span><span>E</span><span>N</span><span>T</span><span>R</span><span>Y</span></div>
 </footer>
 
 <script type="module" src="main.js"></script>
