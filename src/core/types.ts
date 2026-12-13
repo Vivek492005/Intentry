@@ -36,6 +36,8 @@ export interface ContextItem {
   verify?: { passes: number; violations: number; lastAt?: string; lastResult?: "pass" | "violation" | "error" };
   /** staged rollout of this item's check: shadow (warn only) until labelled evidence clears a bar set in advance (rollout.ts) */
   rollout?: Rollout;
+  /** Never withheld by the A/B test (#9). Clearing it is human-only. */
+  critical?: boolean;
   /** Expiring exceptions to this item's check, granted by a human. */
   waivers?: Waiver[];
 }

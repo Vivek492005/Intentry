@@ -1,5 +1,6 @@
 import { isMain } from "./ismain.js";
-import { loadStore, defaultStorePath, parseError, redact, selectContext, truncateToTokens, emphasis, promptPathHints, riskBriefing, renderRisk } from "./core/index.js";
+import { loadStore, defaultStorePath, parseError, redact, selectContext, truncateToTokens, emphasis, promptPathHints, riskBriefing, renderRisk, abResults, effectScores, abWithhold } from "./core/index.js";
+import { readAb } from "./abconfig.js";
 import { logEvent, hashPrompt, readAllLog } from "./sessionlog.js";
 
 /**
@@ -23,8 +24,17 @@ export function buildHookOutput(input: { prompt?: string; cwd?: string; session_
     lines.push(`Detected ${err.language} error: ${err.errorType}: ${err.message}${loc}`);
   }
 
-  const sel = selectContext(store.items, { query: prompt, budgetTokens: 500, pinTypes: ["constraint"] })
+  const session = typeof input.session_id === "string" && input.session_id ? input.session_id.slice(0, 64) : hashPrompt(prompt);
+  const ab = readAb(storePath);
+  let log: ReturnType<typeof readAllLog> = [];
+  try { log = readAllLog(storePath); } catch { /* no log yet */ }
+  // #10: once the A/B test has measured effects, rules that help rank higher and rules with no benefit lower
+  const effect = ab ? effectScores(abResults(log, store.items, ab)) : undefined;
+  const chosen = selectContext(store.items, { query: prompt, budgetTokens: 500, pinTypes: ["constraint"], ...(effect?.size ? { effect } : {}) })
     .filter((s) => s.item.type === "constraint" || s.item.type === "decision" || s.item.type === "doc");
+  // #9: with the team's consent, withhold each eligible (checked, non-critical) rule in a random share of sessions
+  const withheld = chosen.filter((s) => abWithhold(ab, session, s.item)).map((s) => s.item.id);
+  const sel = chosen.filter((s) => !withheld.includes(s.item.id));
   if (sel.length) {
     lines.push("Project context to respect (from Intentry):");
     for (const s of sel) lines.push(`- [${s.item.type}] ${s.item.text}${emphasis(s.item)}`);
@@ -33,14 +43,18 @@ export function buildHookOutput(input: { prompt?: string; cwd?: string; session_
   let risks: ReturnType<typeof riskBriefing> = [];
   try {
     const hints = [...promptPathHints(prompt), ...(err?.frames ?? []).map((f) => f.file).filter((f): f is string => !!f)];
-    risks = riskBriefing(readAllLog(storePath), store.items, hints);
+    risks = riskBriefing(log, store.items, hints).filter((r) => !withheld.includes(r.item));
     for (const r of risks) lines.push(renderRisk(r));
   } catch { /* a briefing must never break the hook */ }
-  if (!lines.length) return "";
+  if (!lines.length) {
+    // nothing to show, but a session whose rules were all withheld must still be logged, or the A/B arms are biased
+    if (withheld.length) logEvent(storePath, { channel: "hook", event: "inject", actor: env.INTENTRY_AGENT || "claude-code", session, withheld, promptHash: hashPrompt(prompt), promptChars: prompt.length, itemIds: [], chars: 0 }, env);
+    return "";
+  }
   const additionalContext = truncateToTokens(redact(lines.join("\n")).text, 600);
   logEvent(storePath, {
     channel: "hook", event: "inject", actor: env.INTENTRY_AGENT || "claude-code",
-    session: typeof input.session_id === "string" && input.session_id ? input.session_id.slice(0, 64) : hashPrompt(prompt), promptHash: hashPrompt(prompt), promptChars: prompt.length, itemIds: [...new Set([...sel.map((s) => s.item.id), ...risks.map((r) => r.item)])], chars: additionalContext.length,
+    session, ...(withheld.length ? { withheld } : {}), promptHash: hashPrompt(prompt), promptChars: prompt.length, itemIds: [...new Set([...sel.map((s) => s.item.id), ...risks.map((r) => r.item)])], chars: additionalContext.length,
   }, env);
   return JSON.stringify({ hookSpecificOutput: { hookEventName: "UserPromptSubmit", additionalContext } });
 }

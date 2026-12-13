@@ -41,6 +41,8 @@ export interface SelectOptions {
   dedupeThreshold?: number;
   /** optional semantic similarity per item id (embed.ts); blended 50/50 with lexical similarity */
   semantic?: Map<string, number>;
+  /** measured effect per item id from the A/B test (#10): +1 helps, -0.5 no benefit; added to the score with weight 0.3 */
+  effect?: Map<string, number>;
 }
 
 export interface Selected { item: ContextItem; score: number; tokens: number; pinned: boolean }
@@ -77,7 +79,7 @@ export function selectContext(allItems: ContextItem[], opts: SelectOptions): Sel
     const imp = i.importance ?? TYPE_IMPORTANCE[i.type];
     const outcome = i.outcome === "solved" ? 1 : i.outcome === "not_solved" ? -0.5 : 0;
     const stale = i.status === "stale" ? 1 : i.status === "resolved" ? 0.6 : 0;
-    return w.alpha * sim + w.beta * recency(i, now) + w.gamma * imp + w.delta * outcome - w.mu * stale;
+    return w.alpha * sim + w.beta * recency(i, now) + w.gamma * imp + w.delta * outcome - w.mu * stale + 0.3 * (opts.effect?.get(i.id) ?? 0);
   };
 
   const chosen: Selected[] = [];

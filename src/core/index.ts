@@ -22,6 +22,7 @@ export * from "./renames.js";
 export * from "./loosening.js";
 export * from "./outcomes.js";
 export * from "./receipt.js";
+export * from "./abtest.js";
 export * from "./extract.js";
 export * from "./learn.js";
 export * from "./embed.js";

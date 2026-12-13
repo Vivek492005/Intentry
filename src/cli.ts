@@ -9,7 +9,7 @@ import {
   renderManagedBlock, renderRescueBrief, saveStore, selectContext, summarizeChat, upsertManagedBlock,
   updateItem, ledgerPathFor, readLedger, historyOf, isUsable, extractFacts, extractFactsLLM, dedupeFacts,
   suggestCheck, runChecks, selfTestChecks, renderSelfTest, selfTestExitCode, ecosystemsOf,
-  startShadow, addHits, labelHit, promotionDecision, promote, rolloutSummary, renderRollout, backtest, backtestHitsToRollout, shadowHitKey, DEFAULT_MIN_PRECISION, makeWaiver, revokeWaiver, renderWaivers, waiverState, proposeRenames, renderRenames, attribute, outcomeEntries, agentReport, renderAgentReport, buildReceipt, renderReceipt, strategyPriors, verifyPatch, embedderFromEnv, semanticSims,
+  startShadow, addHits, labelHit, promotionDecision, promote, rolloutSummary, renderRollout, backtest, backtestHitsToRollout, shadowHitKey, DEFAULT_MIN_PRECISION, makeWaiver, revokeWaiver, renderWaivers, waiverState, proposeRenames, renderRenames, attribute, outcomeEntries, agentReport, renderAgentReport, buildReceipt, renderReceipt, abConfig, abResults, renderAbReport, abEligible, strategyPriors, verifyPatch, embedderFromEnv, semanticSims,
   type ChatMessage, type CompileOutput, type CheckSpec, type ContextItem, type StoreData, type EmbedCache,
 } from "./core/index.js";
 import { initProject, codexInstructions } from "./init.js";
@@ -18,6 +18,7 @@ import { liveDoctor, renderFindings } from "./doctor.js";
 import { findRulesFiles, readSource, rel, gitCommitText } from "./sources.js";
 import { logEvent, readLog, logPathFor, readAllLog } from "./sessionlog.js";
 import { buildRepoMap, renderRepoMap } from "./repomap.js";
+import { readAb, writeAb } from "./abconfig.js";
 
 const HELP = `intentry: records what you want from AI coding agents, and checks whether they did it
 
@@ -29,6 +30,9 @@ Context
   intentry history  <id>                    every change to one item, with who made it
   intentry receipt [--base origin/main] [--since T] [--json] [--commands]
                                             per relevant rule: delivered to the agent? checked? passed? (markdown for a PR)
+  intentry ab enable --share 0.1 --yes-withhold-rules [--min-per-arm 20]   opt-in per-rule A/B test (human-only)
+  intentry ab disable | ab report [--json]  stop it (anyone) / results with the pre-set analysis
+  intentry critical <id> [--off]            never withhold this rule in the A/B test (--off is human-only)
   intentry report agents [--days 90] [--json]   rule compliance by agent on your own verify runs (association, not a ranking)
   intentry renames  [--commits 500] [--json]   rules naming paths git has since moved, and paths that point at nothing
   intentry renames apply <id...>|--all      update those rules to the new paths (human-only)
@@ -163,7 +167,7 @@ export async function run(argv: string[], io: IO = { out: (s) => console.log(s),
       git: { type: "boolean" }, since: { type: "string" }, "text-file": { type: "string" },
       kind: { type: "string" }, paths: { type: "string" }, run: { type: "string" }, label: { type: "string" },
       base: { type: "string" }, staged: { type: "boolean" }, "checks-file": { type: "string" }, "no-record": { type: "boolean" }, "no-commands": { type: "boolean" }, strict: { type: "boolean" }, verbose: { type: "boolean" },
-      until: { type: "string" }, commands: { type: "boolean" }, days: { type: "string" }, reason: { type: "string" }, "all-files": { type: "boolean" }, shadow: { type: "boolean" }, "min-precision": { type: "string" }, force: { type: "boolean" }, commits: { type: "string" }, id: { type: "string" },
+      until: { type: "string" }, share: { type: "string" }, "min-per-arm": { type: "string" }, "yes-withhold-rules": { type: "boolean" }, off: { type: "boolean" }, commands: { type: "boolean" }, days: { type: "string" }, reason: { type: "string" }, "all-files": { type: "boolean" }, shadow: { type: "boolean" }, "min-precision": { type: "string" }, force: { type: "boolean" }, commits: { type: "string" }, id: { type: "string" },
       query: { type: "string" }, tail: { type: "string" }, map: { type: "boolean" }, version: { type: "boolean", short: "v" },
     },
   });
@@ -254,6 +258,45 @@ export async function run(argv: string[], io: IO = { out: (s) => console.log(s),
         const changed = repo.changedFiles();
         const receipt = buildReceipt({ items: store.items, results, log: readAllLog(storePath), since, changedFiles: changed, query: [...info.subjects, ...changed].join("\n") });
         io.out(v.json ? JSON.stringify(receipt, null, 2) : renderReceipt(receipt));
+        return 0;
+      }
+      case "ab": {
+        const sub = rest[0];
+        if (sub === "enable") {
+          // withholding rules from an agent is a loosening the team must choose knowingly
+          refuseAgentLoosening("enabling the A/B test (it withholds rules)");
+          if (!v["yes-withhold-rules"]) throw new Error("the A/B test withholds each eligible rule (checked, not critical) in a random share of agent sessions. Mark rules that must never be withheld with `intentry critical <id>`, then rerun with --yes-withhold-rules");
+          const prevCfg = readAb(storePath);
+          if (prevCfg?.enabled) throw new Error(`already running since ${prevCfg.startedAt.slice(0, 10)}; the share and analysis cannot change mid-test (disable first, which starts a new test)`);
+          const cfg = abConfig({ share: v.share !== undefined ? Number(v.share) : undefined, minPerArm: v["min-per-arm"] !== undefined ? Number(v["min-per-arm"]) : undefined, by: "human" });
+          writeAb(storePath, cfg);
+          const eligible = loadStore(storePath).items.filter((i) => abEligible(i)).length;
+          io.out(`A/B test on: each of ${eligible} eligible rule(s) is withheld in ${Math.round(cfg.share * 100)}% of agent sessions. Results: intentry ab report. Stop: intentry ab disable.`);
+          return 0;
+        }
+        if (sub === "disable") {
+          // stopping only tightens (every rule is delivered again), so anyone may do it
+          const cfg = readAb(storePath);
+          if (!cfg?.enabled) { io.out("A/B test is not running"); return 0; }
+          writeAb(storePath, { ...cfg, enabled: false, stoppedAt: new Date().toISOString() });
+          io.out("A/B test stopped; every rule is delivered again. Its results stay available: intentry ab report");
+          return 0;
+        }
+        if (sub === "report" || sub === "status" || !sub) {
+          const cfg = readAb(storePath);
+          const rows = cfg ? abResults(readAllLog(storePath), loadStore(storePath).items, cfg) : [];
+          io.out(v.json ? JSON.stringify({ config: cfg ?? null, rows }, null, 2) : renderAbReport(rows, cfg));
+          return 0;
+        }
+        throw new Error("usage: intentry ab enable --share 0.1 --yes-withhold-rules | disable | report [--json]");
+      }
+      case "critical": {
+        const store = loadStore(storePath);
+        const [item] = resolveIds(store, [rest[0] ?? ""]);
+        if (v.off) refuseAgentLoosening(`clearing critical on ${short(item!.id)}`);
+        updateItem(store, item!.id, { critical: v.off ? undefined : true });
+        saveStore(storePath, store);
+        io.out(v.off ? `${short(item!.id)} is no longer critical: the A/B test may withhold it` : `${short(item!.id)} is critical: never withheld by the A/B test`);
         return 0;
       }
       case "report": {
