@@ -243,26 +243,47 @@ html.intro::before { content: ""; position: fixed; inset: 0; z-index: 99; backgr
 /* a rough, hand-cut left edge */
 .intro-wall::before { content: ""; position: absolute; left: -5px; top: 0; bottom: 0; width: 6px; background: var(--ink);
   clip-path: polygon(100% 0, 30% 4%, 70% 11%, 10% 19%, 60% 27%, 20% 36%, 80% 45%, 0 54%, 55% 63%, 15% 72%, 75% 81%, 25% 90%, 65% 100%, 100% 100%); }
-.intro-word { position: absolute; left: 50vw; top: 50%; translate: -50% -50%; font: 600 clamp(40px, 9vw, 132px)/1 var(--sans); letter-spacing: -0.05em;
-  color: transparent; -webkit-text-stroke: 1.2px rgba(251, 247, 238, .55); white-space: nowrap; }
+.intro-word { position: absolute; left: 50vw; top: 47%; translate: -50% -50%; font: 600 clamp(40px, 9vw, 132px)/1 var(--sans); letter-spacing: -0.05em;
+  color: transparent; -webkit-text-stroke: 1.2px rgba(251, 247, 238, .6); white-space: nowrap; clip-path: inset(-20% 100% -40% 0); }
+/* highlighter swoosh under the word, drawn after it */
+.intro-underline { position: absolute; left: -2%; width: 104%; bottom: -.32em; height: .3em; overflow: visible; }
+.intro-underline path { fill: none; stroke: var(--marker); stroke-width: 9; stroke-linecap: round; opacity: .85; stroke-dasharray: 1; stroke-dashoffset: 1; }
+/* speed lines trailing the wall's left edge while it flies */
+.intro-speed { position: absolute; right: 100%; top: 0; bottom: 0; width: 320px; opacity: 0; pointer-events: none; }
+.intro-speed i { position: absolute; right: 18px; height: 2px; border-radius: 2px; background: var(--ink); opacity: .55; }
+.intro-speed i:nth-child(odd) { right: 52px; height: 1.5px; opacity: .35; }
 .intro-char { position: absolute; left: 0; top: calc(70vh - clamp(150px, 26vh, 250px)); width: clamp(112px, 19.5vh, 188px); will-change: transform; }
 .intro-char svg { display: block; width: 100%; height: auto; overflow: visible; }
 .intro-skip { position: absolute; right: clamp(16px, 3vw, 40px); bottom: clamp(16px, 4vh, 36px); pointer-events: auto; cursor: pointer;
   font: 500 12px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: rgba(251, 247, 238, .7);
   background: none; border: 1px solid rgba(251, 247, 238, .25); border-radius: 6px; padding: 8px 12px; }
 .intro-skip:hover { color: var(--panel); border-color: rgba(251, 247, 238, .6); }
-/* walking: legs swing from the hip, slow while straining, quick once the wall gives */
-.pencil .leg { animation: stride .7s ease-in-out infinite alternate; }
-.pencil .leg-b { animation-delay: -.7s; }
-#intro[data-phase="push"] .pencil .leg { animation-duration: .28s; }
-#intro[data-phase="push"] .pencil .leg-b { animation-delay: -.28s; }
+/* legs: still while falling and looking; slow steps while straining, quick ones in the push; braced in the skid */
+.pencil .leg { transition: transform .12s; }
+.pencil .leg-a { transform: rotate(6deg); } .pencil .leg-b { transform: rotate(-6deg); }
+#intro[data-phase="strain"] .pencil .leg { animation: stride .7s ease-in-out infinite alternate; }
+#intro[data-phase="strain"] .pencil .leg-b { animation-delay: -.7s; }
+#intro[data-phase="push"] .pencil .leg { animation: stride .26s ease-in-out infinite alternate; }
+#intro[data-phase="push"] .pencil .leg-b { animation-delay: -.26s; }
+#intro[data-phase="skid"] .pencil .leg-a { transform: rotate(-30deg); }
+#intro[data-phase="skid"] .pencil .leg-b { transform: rotate(18deg); }
 @keyframes stride { from { transform: rotate(32deg); } to { transform: rotate(-14deg); } }
 .pencil .effort { opacity: 0; transition: opacity .2s; }
 #intro[data-phase="strain"] .pencil .effort { opacity: 1; animation: huff .5s ease-in-out infinite alternate; }
 @keyframes huff { to { transform: translate(2px, -3px); } }
+/* expression: gritted teeth until the wall is gone, then a grin */
+.pencil .smile { opacity: 0; }
+#intro[data-phase="done"] .pencil .grit { opacity: 0; }
+#intro[data-phase="done"] .pencil .smile { opacity: 1; }
+#intro[data-phase="done"] .pencil .brows { transform: translateY(-2px); }
+/* dust: on landing, while pushing, and in the skid */
 .pencil .puffs { opacity: 0; }
-#intro[data-phase="push"] .pencil .puffs { opacity: 1; }
+#intro[data-phase="push"] .pencil .puffs, #intro[data-phase="skid"] .pencil .puffs { opacity: 1; }
+#intro[data-phase="drop"] .pencil .puffs { opacity: 0; }
+#intro.landed .pencil .puffs { opacity: 1; }
 .pencil .puff { fill: var(--panel); stroke-width: 1.4; animation: puff .45s ease-out infinite; transform-box: fill-box; transform-origin: center; }
 .pencil .p2 { animation-delay: -.15s; } .pencil .p3 { animation-delay: -.3s; }
+.pencil .p4 { animation-name: puff-r; animation-delay: -.22s; }
 @keyframes puff { from { transform: translate(0, 0) scale(.4); opacity: 1; } to { transform: translate(-22px, -8px) scale(1.5); opacity: 0; } }
+@keyframes puff-r { from { transform: translate(0, 0) scale(.4); opacity: 1; } to { transform: translate(20px, -8px) scale(1.4); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { #intro { display: none; } html.intro::before { display: none; } }
