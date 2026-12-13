@@ -1,4 +1,6 @@
 // Intentry landing page. The 3D scene (assets/scene.js, built from web/src/scene.js) is loaded after the page is readable.
+import { playIntro } from "./intro.js";
+
 const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -29,8 +31,11 @@ function splitWords(el) {
 const h1 = $("h1.split");
 splitWords(h1);
 const showHero = () => { h1.classList.add("in"); $(".hero").classList.add("in"); };
-requestAnimationFrame(() => requestAnimationFrame(showHero));
-setTimeout(showHero, 400); // rAF does not run in a background tab; never leave the headline hidden
+// the opening intro (if it plays) uncovers the page first; the headline rises as the wall leaves
+playIntro().then(() => {
+  requestAnimationFrame(() => requestAnimationFrame(showHero));
+  setTimeout(showHero, 400); // rAF does not run in a background tab; never leave the headline hidden
+});
 
 /* ---------- nav ---------- */
 const nav = $("#nav");

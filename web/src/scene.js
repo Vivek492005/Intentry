@@ -282,7 +282,7 @@ export function createScene(canvas, { reducedMotion = false } = {}) {
     shared.uTime.value = time;
 
     // boil: swap each sketched outline to another take, six times a second
-    const nextTake = reducedMotion ? 0 : Math.floor(time * 6) % 3;
+    const nextTake = reducedMotion ? 0 : Math.floor(time * 6) % 3; // time >= 0, so 0..2
     if (nextTake !== take) { take = nextTake; for (const l of boilers) l.geometry = l.userData.takes[take]; }
 
     // s = which section is centred in the viewport: 0 hero, 1-3 the three chapters, 4 the terminal band
@@ -418,7 +418,8 @@ export function createScene(canvas, { reducedMotion = false } = {}) {
   }
 
   function frame(now) {
-    const dt = Math.min(0.05, (now - last) / 1000);
+    // a rAF timestamp can predate the performance.now() taken just before it: never let time run backwards
+    const dt = clamp((now - last) / 1000, 0, 0.05);
     last = now;
     time += dt;
     hoverTest();

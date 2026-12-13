@@ -2,7 +2,19 @@
 <html lang="en" class="no-js">
 <head>
 <meta charset="utf-8">
-<script>document.documentElement.className = "js";</script>
+<script>
+  // js: animations may hide things until they run. intro: the opening (site/intro.js) plays once per session,
+  // never with reduced motion; ?intro forces it. The ink placeholder lifts on its own if intro.js never runs.
+  (function () {
+    var d = document.documentElement, play = false;
+    d.className = "js";
+    try {
+      var force = /[?&]intro\b/.test(location.search);
+      play = force || (!matchMedia("(prefers-reduced-motion: reduce)").matches && !sessionStorage.getItem("intentry-intro"));
+    } catch (e) {}
+    if (play) { d.classList.add("intro"); setTimeout(function () { d.classList.remove("intro"); }, 6000); }
+  })();
+</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Intentry: write the rule once, check every diff against it</title>
 <meta name="description" content="Intentry keeps your project's constraints and decisions in a local ledger, briefs every AI coding agent with the ones that matter, and checks the diff before you commit. Open source, offline, MIT.">
