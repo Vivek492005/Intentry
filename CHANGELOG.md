@@ -2,7 +2,7 @@
 
 All notable changes. Versions follow [semver](https://semver.org/); before 1.0, minor versions may break things.
 
-## Unreleased
+## 0.4.0 (2026-12-13)
 
 ### Added
 - **Per-rule A/B test** (experimental, opt-in, off by default): `intentry ab enable --share 0.1 --yes-withhold-rules` (human-only) makes the hook withhold each eligible rule (in force, has a check, not critical) in a random share of agent sessions, decided per session so a session is consistent, and logged even when nothing else is shown. `intentry critical <id>` marks rules that are never withheld (`--off` is human-only). `intentry ab report` applies an analysis fixed in advance: one outcome per session and rule, two-sided Fisher exact test, Holm correction across rules, alpha 0.05, no estimate below 20 sessions per arm. `ab disable` stops it; anyone may. Only hook delivery is randomized.
