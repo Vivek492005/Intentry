@@ -1,0 +1,13 @@
+{
+  "name": "intentry-site",
+  "private": true,
+  "description": "Build for the landing page's 3D scene. The page itself is static and lives in ../site.",
+  "type": "module",
+  "scripts": {
+    "build": "esbuild src/scene.js --bundle --minify --format=esm --target=es2020 --legal-comments=linked --outfile=../site/assets/scene.js"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "three": "0.187.0"
+  }
+}

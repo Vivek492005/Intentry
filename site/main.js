@@ -1,193 +1,172 @@
-// Intentry landing page. No dependencies: a small canvas 3D engine, tilt cards, scroll reveal, terminal demo.
-(() => {
-  "use strict";
-  const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+// Intentry landing page. The 3D scene (assets/scene.js, built from web/src/scene.js) is loaded after the page is readable.
+const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 
-  /* ---------- 3D intent graph (hero) ---------- */
-  const canvas = document.getElementById("scene");
-  const ctx = canvas.getContext("2d");
-  const LABELS = [
-    "no new deps", "src/legacy/** is protected", "use Postgres", "keep public API", "tests must pass",
-    "never push to main", "Zustand, not Redux", "kabhi mat karna", "no secrets in logs", "pnpm only",
-  ];
-  const N = 150;
-  const nodes = [];
-  // Fibonacci sphere: evenly spread points
-  for (let i = 0; i < N; i++) {
-    const y = 1 - (i / (N - 1)) * 2;
-    const r = Math.sqrt(1 - y * y);
-    const t = Math.PI * (3 - Math.sqrt(5)) * i;
-    const jitter = 0.86 + Math.random() * 0.22;
-    nodes.push({ x: Math.cos(t) * r * jitter, y: y * jitter, z: Math.sin(t) * r * jitter, label: null, phase: Math.random() * Math.PI * 2 });
-  }
-  LABELS.forEach((l, k) => { nodes[Math.floor((k + 0.5) * (N / LABELS.length))].label = l; });
-  // neighbour edges (computed once)
-  const edges = [];
-  for (let i = 0; i < N; i++) for (let j = i + 1; j < N; j++) {
-    const a = nodes[i], b = nodes[j];
-    const d = Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
-    if (d < 0.32) edges.push([i, j, d]);
-  }
-
-  let W = 0, H = 0, DPR = 1, R = 1, cx = 0, cy = 0;
-  function resize() {
-    DPR = Math.min(window.devicePixelRatio || 1, 2);
-    W = canvas.clientWidth; H = canvas.clientHeight;
-    canvas.width = Math.round(W * DPR); canvas.height = Math.round(H * DPR);
-    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
-    R = Math.min(W, H) * (W < 700 ? 0.42 : 0.36);
-    cx = W < 900 ? W / 2 : W * 0.5; cy = H * 0.5;
-  }
-  resize();
-  window.addEventListener("resize", resize);
-
-  let rotY = 0.6, rotX = -0.25, targetX = -0.25, targetY = 0, t0 = performance.now(), visible = true;
-  window.addEventListener("pointermove", (e) => {
-    targetY = ((e.clientX / window.innerWidth) - 0.5) * 0.9;
-    targetX = -0.25 + ((e.clientY / window.innerHeight) - 0.5) * 0.5;
-  }, { passive: true });
-  new IntersectionObserver(([en]) => { visible = en.isIntersecting; }).observe(canvas);
-
-  function project(p, sy, cyy, sx, cxx) {
-    // rotate around Y then X
-    const x1 = p.x * cyy - p.z * sy, z1 = p.x * sy + p.z * cyy;
-    const y2 = p.y * cxx - z1 * sx, z2 = p.y * sx + z1 * cxx;
-    const f = 2.6 / (2.6 + z2);
-    return { X: cx + x1 * R * f, Y: cy + y2 * R * f, z: z2, f };
-  }
-
-  function frame(now) {
-    const t = (now - t0) / 1000;
-    if (!reduce) rotY += 0.0016;
-    rotX += (targetX - rotX) * 0.04;
-    const ry = rotY + targetY;
-    const sy = Math.sin(ry), cyy = Math.cos(ry), sx = Math.sin(rotX), cxx = Math.cos(rotX);
-    const P = nodes.map((n) => project(n, sy, cyy, sx, cxx));
-    ctx.clearRect(0, 0, W, H);
-
-    // verification scan: a ring sweeping down the sphere, lighting nodes it passes
-    const scanY = reduce ? 0.2 : Math.sin(t * 0.55) * 1.05;
-
-    // edges
-    for (const [i, j, d] of edges) {
-      const a = P[i], b = P[j];
-      const depth = (2 - (a.z + b.z) / 2) / 3;
-      let alpha = 0.06 + depth * 0.18 * (1 - d / 0.32);
-      const near = Math.abs((nodes[i].y + nodes[j].y) / 2 - scanY) < 0.08;
-      ctx.strokeStyle = near ? `rgba(34,211,238,${Math.min(0.9, alpha * 3.2)})` : `rgba(124,140,255,${alpha})`;
-      ctx.lineWidth = near ? 1.3 : 0.8;
-      ctx.beginPath(); ctx.moveTo(a.X, a.Y); ctx.lineTo(b.X, b.Y); ctx.stroke();
+/* ---------- headline: split into words for the rise-in ---------- */
+function splitWords(el) {
+  let i = 0;
+  const wrap = (text) => {
+    const frag = document.createDocumentFragment();
+    for (const part of text.split(/(\s+)/)) {
+      if (!part) continue;
+      if (/^\s+$/.test(part)) { frag.append(" "); continue; }
+      const w = document.createElement("span"); w.className = "w";
+      const inner = document.createElement("span"); inner.textContent = part; inner.style.setProperty("--i", i++);
+      w.append(inner); frag.append(w);
     }
+    return frag;
+  };
+  const walk = (node) => {
+    for (const child of [...node.childNodes]) {
+      if (child.nodeType === Node.TEXT_NODE) child.replaceWith(wrap(child.textContent));
+      else if (child.nodeName !== "BR") walk(child);
+    }
+  };
+  walk(el);
+}
+const h1 = $("h1.split");
+splitWords(h1);
+const showHero = () => { h1.classList.add("in"); $(".hero").classList.add("in"); };
+requestAnimationFrame(() => requestAnimationFrame(showHero));
+setTimeout(showHero, 400); // rAF does not run in a background tab; never leave the headline hidden
 
-    // scan ring (ellipse at height scanY)
-    if (Math.abs(scanY) < 1) {
-      const rr = Math.sqrt(1 - scanY * scanY);
-      ctx.beginPath();
-      for (let k = 0; k <= 64; k++) {
-        const a = (k / 64) * Math.PI * 2;
-        const q = project({ x: Math.cos(a) * rr, y: scanY, z: Math.sin(a) * rr }, sy, cyy, sx, cxx);
-        k ? ctx.lineTo(q.X, q.Y) : ctx.moveTo(q.X, q.Y);
+/* ---------- nav ---------- */
+const nav = $("#nav");
+const onNav = () => nav.classList.toggle("scrolled", window.scrollY > 24);
+onNav();
+window.addEventListener("scroll", onNav, { passive: true });
+
+/* ---------- copy ---------- */
+const copy = $("#copy"), copyLabel = $("#copy-label");
+copy.addEventListener("click", async () => {
+  try { await navigator.clipboard.writeText("npm install -g intentry"); copyLabel.textContent = "Copied"; copy.classList.add("copied"); }
+  catch { copyLabel.textContent = "Select"; }
+  setTimeout(() => { copyLabel.textContent = "Copy"; copy.classList.remove("copied"); }, 1600);
+});
+
+/* ---------- reveals ---------- */
+const revealTargets = [".band .demo > *", "#features .head", "#features .feats li", "#features .oneliner", "#research .research > div > *", ".final .wrap > *"];
+for (const sel of revealTargets) $$(sel).forEach((el, i) => { el.classList.add("reveal"); el.style.setProperty("--d", String(i % 6)); });
+const io = new IntersectionObserver((entries) => {
+  for (const e of entries) if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); }
+}, { threshold: 0.15, rootMargin: "0px 0px -8% 0px" });
+$$(".reveal").forEach((el) => io.observe(el));
+const chapterIO = new IntersectionObserver((entries) => {
+  for (const e of entries) e.target.classList.toggle("in", e.isIntersecting);
+}, { threshold: 0.35 });
+$$(".chapter").forEach((el) => chapterIO.observe(el));
+
+/* ---------- feature spotlight ---------- */
+$$(".feats li").forEach((li) => li.addEventListener("pointermove", (e) => {
+  const r = li.getBoundingClientRect();
+  li.style.setProperty("--mx", `${e.clientX - r.left}px`);
+  li.style.setProperty("--my", `${e.clientY - r.top}px`);
+}));
+
+/* ---------- counters ---------- */
+const countIO = new IntersectionObserver((entries) => {
+  for (const e of entries) {
+    if (!e.isIntersecting) continue;
+    countIO.unobserve(e.target);
+    const el = e.target, to = Number(el.dataset.count);
+    if (reduce) { el.textContent = String(to); continue; }
+    const t0 = performance.now(), dur = 1100;
+    const step = (now) => { const t = clamp((now - t0) / dur); el.textContent = String(Math.round(to * (1 - Math.pow(1 - t, 3)))); if (t < 1) requestAnimationFrame(step); };
+    el.textContent = "0";
+    requestAnimationFrame(step);
+  }
+}, { threshold: 0.6 });
+$$("[data-count]").forEach((el) => countIO.observe(el));
+
+/* ---------- scroll -> stage ---------- */
+const stages = $$("[data-stage]");
+const rail = $(".rail"), railFill = $(".rail i"), railMarks = $$(".rail b");
+let scene = null, ticking = false;
+function stageNow() {
+  const mid = window.innerHeight / 2;
+  const centres = stages.map((el) => { const r = el.getBoundingClientRect(); return r.top + r.height / 2; });
+  if (mid <= centres[0]) return 0;
+  for (let k = 0; k < centres.length - 1; k++) {
+    if (mid < centres[k + 1]) return k + (mid - centres[k]) / (centres[k + 1] - centres[k]);
+  }
+  return centres.length - 1 + clamp((mid - centres[centres.length - 1]) / window.innerHeight, 0, 1.5);
+}
+function onScroll() {
+  ticking = false;
+  const p = stageNow();
+  rail.classList.toggle("on", p > 0.6 && p < 3.6);
+  railFill.parentElement.style.setProperty("--p", String(clamp((p - 1) / 2)));
+  railMarks.forEach((b) => b.classList.toggle("on", p >= Number(b.dataset.n) - 0.4));
+  if (scene) { scene.setStage(p); scene.setActive(p < 4.7); }
+}
+window.addEventListener("scroll", () => { if (!ticking) { ticking = true; requestAnimationFrame(onScroll); } }, { passive: true });
+/** Tell the scene where the free space is: right of the text on wide screens, the top of the screen on narrow ones. */
+function onLayout() {
+  if (!scene) return;
+  const W = window.innerWidth;
+  if (W > 900) {
+    const left = Math.max($(".hero-copy").getBoundingClientRect().right, $(".panel").getBoundingClientRect().right) + 24;
+    scene.setFrame({ cx: (left + W) / 2 / W, cy: 0.5, width: (W - left) / W });
+  } else {
+    scene.setFrame({ cx: 0.5, cy: 0.2, width: 0.9 });
+  }
+}
+window.addEventListener("resize", () => { onLayout(); onScroll(); });
+onScroll();
+
+function webglOK() {
+  try { const c = document.createElement("canvas"); return !!(c.getContext("webgl2") || c.getContext("webgl")); } catch { return false; }
+}
+async function loadScene() {
+  if (!webglOK()) return;
+  try {
+    await Promise.race([document.fonts.ready, new Promise((r) => setTimeout(r, 1500))]); // label textures need the fonts
+    const { createScene } = await import("./assets/scene.js");
+    const canvas = $("#stage");
+    scene = createScene(canvas, { reducedMotion: reduce });
+    onLayout();
+    onScroll();
+    requestAnimationFrame(() => canvas.classList.add("ready"));
+  } catch (err) {
+    console.warn("3D scene unavailable:", err);
+  }
+}
+if ("requestIdleCallback" in window) requestIdleCallback(loadScene, { timeout: 900 }); else setTimeout(loadScene, 200);
+
+/* ---------- terminal demo (real CLI output) ---------- */
+const term = $("#term");
+const esc = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;");
+const SCRIPT = [
+  { cmd: 'intentry remember --type constraint "No new dependencies" --with-check' },
+  { out: '<span class="c-ok">saved constraint ci_7337a647</span>\nattached check: no-new-deps (mentions not adding dependencies)' },
+  { cmd: "# ...the agent fixes the bug, and quietly adds a package", comment: true },
+  { cmd: "intentry verify --staged" },
+  { out: '<span class="c-bad">FAIL</span>  [no-new-deps] No new dependencies  (ci_7337a647-970)\n        package.json: added left-pad\n\n<span class="c-dim">0 passed, 1 violated, 0 errors, 0 skipped</span>' },
+  { cmd: "git restore --staged --worktree package.json && intentry verify --staged" },
+  { out: '<span class="c-ok">PASS</span>  [no-new-deps] No new dependencies  (ci_7337a647-970)\n\n<span class="c-dim">1 passed, 0 violated, 0 errors, 0 skipped</span>' },
+];
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const line = (s) => (s.comment ? `<span class="c-dim">${esc(s.cmd)}</span>` : `<span class="c-p">$</span> ${esc(s.cmd)}`);
+async function play() {
+  if (reduce) { term.innerHTML = SCRIPT.map((s) => (s.cmd ? line(s) : s.out)).join("\n") + "\n"; return; }
+  for (;;) {
+    let html = "";
+    for (const step of SCRIPT) {
+      if (step.cmd) {
+        const pre = step.comment ? '<span class="c-dim">' : '<span class="c-p">$</span> ', post = step.comment ? "</span>" : "";
+        let typed = "";
+        for (const ch of step.cmd) { typed += ch; term.innerHTML = `${html}${pre}${esc(typed)}${post}<span class="cursor"></span>`; await sleep(step.comment ? 16 : 24); }
+        html += line(step) + "\n";
+        await sleep(step.comment ? 450 : 350);
+      } else {
+        html += step.out + "\n\n";
+        term.innerHTML = html + '<span class="cursor"></span>';
+        await sleep(1500);
       }
-      ctx.strokeStyle = "rgba(34,211,238,0.35)"; ctx.lineWidth = 1.2; ctx.stroke();
     }
-
-    // nodes, back to front
-    const order = P.map((p, i) => i).sort((a, b) => P[b].z - P[a].z);
-    for (const i of order) {
-      const p = P[i], n = nodes[i];
-      const depth = (1.3 - p.z) / 2.3;
-      const lit = Math.abs(n.y - scanY) < 0.07;
-      const pulse = 0.6 + 0.4 * Math.sin(t * 2 + n.phase);
-      const size = (n.label ? 3.2 : 1.7) * p.f * (lit ? 1.6 : 1);
-      ctx.fillStyle = n.label ? `rgba(34,211,238,${0.5 + depth * 0.5})` : lit ? "rgba(52,211,153,0.95)" : `rgba(167,178,255,${0.25 + depth * 0.6 * pulse})`;
-      ctx.beginPath(); ctx.arc(p.X, p.Y, size, 0, Math.PI * 2); ctx.fill();
-      const inText = Math.abs(p.X - W / 2) < Math.min(W * 0.36, 400) && Math.abs(p.Y - H * 0.5) < H * 0.3 || p.Y > H * 0.84; // keep labels off the text and the scroll hint
-      if (n.label && p.z < 0.1 && W > 560 && !inText) {
-        ctx.font = `${Math.round(11.5 * p.f)}px ui-monospace, Consolas, monospace`;
-        ctx.fillStyle = `rgba(207,213,240,${Math.min(0.85, 0.2 + depth * 0.7)})`;
-        ctx.fillText(n.label, p.X + 8, p.Y - 6);
-      }
-    }
-    if (!reduce && visible) requestAnimationFrame(frame);
-    else if (!reduce) setTimeout(() => requestAnimationFrame(frame), 300);
+    await sleep(4000);
   }
-  requestAnimationFrame(frame);
-
-  /* ---------- nav background on scroll ---------- */
-  const nav = document.getElementById("nav");
-  const onScroll = () => nav.classList.toggle("scrolled", window.scrollY > 20);
-  window.addEventListener("scroll", onScroll, { passive: true }); onScroll();
-
-  /* ---------- copy install command ---------- */
-  const copyBtn = document.getElementById("copy"), copyLabel = document.getElementById("copy-label");
-  copyBtn.addEventListener("click", async () => {
-    try { await navigator.clipboard.writeText("npm install -g intentry"); copyLabel.textContent = "Copied"; }
-    catch { copyLabel.textContent = "Select"; }
-    setTimeout(() => { copyLabel.textContent = "Copy"; }, 1800);
-  });
-
-  /* ---------- 3D tilt + glare ---------- */
-  if (!reduce && window.matchMedia("(pointer: fine)").matches) {
-    document.querySelectorAll(".tilt").forEach((el) => {
-      el.addEventListener("pointermove", (e) => {
-        const r = el.getBoundingClientRect();
-        const px = (e.clientX - r.left) / r.width, py = (e.clientY - r.top) / r.height;
-        el.style.setProperty("--ry", `${(px - 0.5) * 10}deg`);
-        el.style.setProperty("--rx", `${(0.5 - py) * 8}deg`);
-        el.style.setProperty("--mx", `${px * 100}%`);
-        el.style.setProperty("--my", `${py * 100}%`);
-      });
-      el.addEventListener("pointerleave", () => { el.style.setProperty("--rx", "0deg"); el.style.setProperty("--ry", "0deg"); });
-    });
-  }
-
-  /* ---------- scroll reveal ---------- */
-  const io = new IntersectionObserver((entries) => {
-    entries.forEach((en, k) => {
-      if (!en.isIntersecting) return;
-      en.target.style.transitionDelay = `${Math.min(k, 6) * 70}ms`;
-      en.target.classList.add("in");
-      io.unobserve(en.target);
-    });
-  }, { threshold: 0.12, rootMargin: "0px 0px -40px 0px" });
-  document.querySelectorAll(".reveal").forEach((el) => io.observe(el));
-
-  /* ---------- terminal demo (real output from the CLI) ---------- */
-  const term = document.getElementById("term");
-  const esc = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;");
-  const SCRIPT = [
-    { cmd: 'intentry remember --type constraint "Do not add new dependencies" --with-check' },
-    { out: '<span class="c-ok">saved constraint ci_73e08a01</span>\n<span class="c-dim">attached check: no-new-deps (mentions not adding dependencies)</span>' },
-    { cmd: "# ...the agent fixes the bug, and quietly adds a package..." , comment: true },
-    { cmd: "intentry verify --staged" },
-    { out: '<span class="c-bad">FAIL</span>  [no-new-deps] Do not add new dependencies  (ci_73e08a01)\n        package.json: added left-pad\n\n<span class="c-dim">0 passed, 1 violated, 0 errors, 0 skipped</span>\n<span class="c-dim">commit blocked (exit 1)</span>' },
-    { cmd: "git restore package.json && intentry verify --staged" },
-    { out: '<span class="c-ok">PASS</span>  [no-new-deps] Do not add new dependencies  (ci_73e08a01)\n\n<span class="c-dim">1 passed, 0 violated, 0 errors, 0 skipped</span>' },
-  ];
-  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-  let html = "", started = false;
-  const render = (extra = "") => { term.innerHTML = html + extra; };
-  async function play() {
-    if (reduce) {
-      html = SCRIPT.map((s) => s.cmd ? (s.comment ? `<span class="c-dim">${esc(s.cmd)}</span>` : `<span class="c-p">$</span> ${esc(s.cmd)}`) : s.out).join("\n") + "\n";
-      render(); return;
-    }
-    for (;;) {
-      html = "";
-      for (const step of SCRIPT) {
-        if (step.cmd) {
-          const prefix = step.comment ? '<span class="c-dim">' : '<span class="c-p">$</span> ';
-          const suffix = step.comment ? "</span>" : "";
-          let typed = "";
-          for (const ch of step.cmd) { typed += ch; render(`${prefix}${esc(typed)}${suffix}<span class="cursor"></span>`); await sleep(step.comment ? 18 : 26); }
-          html += `${prefix}${esc(step.cmd)}${suffix}\n`;
-          await sleep(step.comment ? 500 : 380);
-        } else {
-          html += step.out + "\n\n"; render('<span class="cursor"></span>'); await sleep(1400);
-        }
-      }
-      await sleep(4200);
-    }
-  }
-  new IntersectionObserver(([en], obs) => { if (en.isIntersecting && !started) { started = true; obs.disconnect(); play(); } }, { threshold: 0.3 }).observe(term);
-})();
+}
+new IntersectionObserver(([e], obs) => { if (e.isIntersecting) { obs.disconnect(); play(); } }, { threshold: 0.3 }).observe(term);
