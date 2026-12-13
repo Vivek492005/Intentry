@@ -5,6 +5,7 @@ All notable changes. Versions follow [semver](https://semver.org/); before 1.0, 
 ## Unreleased
 
 ### Added
+- **Delivery-to-check receipt** (experimental): `intentry receipt [--base origin/main] [--since T] [--json]` prints a markdown table for a PR: for each rule relevant to the change (delivered in the branch's agent sessions, has a check, names a changed path, or matches the commit messages), was it delivered to the agent, was it checked, and did it pass. Relevant rules that were neither delivered nor checked are marked as gaps. Without a session log (e.g. in CI) delivery is reported as unknown. Command checks run only with `--commands`.
 - **Outcome log**: each recorded `verify` writes one line per rule to the local session log: pass or violation, the files, and the agent session it is attributed to (`INTENTRY_AGENT` if set, else the latest hook session within 4 hours, and the line says which). The hook now logs the agent's session id. Prompts are still never stored.
 - **Per-agent compliance report** (experimental): `intentry report agents [--days 90] [--json]` shows rule x agent compliance on your own verify runs, flags small numbers, and always says it shows association, not which agent is better.
 - **Pre-task risk briefing** (experimental): when a prompt names files or folders (or an error's stack frames do), the hook adds a line for rules broken there in the last 30 days, e.g. `Risk: "Never edit migrations" was broken 2 time(s) in the last 30 days in db/migrations/`.

@@ -9,11 +9,11 @@ import {
   renderManagedBlock, renderRescueBrief, saveStore, selectContext, summarizeChat, upsertManagedBlock,
   updateItem, ledgerPathFor, readLedger, historyOf, isUsable, extractFacts, extractFactsLLM, dedupeFacts,
   suggestCheck, runChecks, selfTestChecks, renderSelfTest, selfTestExitCode, ecosystemsOf,
-  startShadow, addHits, labelHit, promotionDecision, promote, rolloutSummary, renderRollout, backtest, backtestHitsToRollout, shadowHitKey, DEFAULT_MIN_PRECISION, makeWaiver, revokeWaiver, renderWaivers, waiverState, proposeRenames, renderRenames, attribute, outcomeEntries, agentReport, renderAgentReport, strategyPriors, verifyPatch, embedderFromEnv, semanticSims,
+  startShadow, addHits, labelHit, promotionDecision, promote, rolloutSummary, renderRollout, backtest, backtestHitsToRollout, shadowHitKey, DEFAULT_MIN_PRECISION, makeWaiver, revokeWaiver, renderWaivers, waiverState, proposeRenames, renderRenames, attribute, outcomeEntries, agentReport, renderAgentReport, buildReceipt, renderReceipt, strategyPriors, verifyPatch, embedderFromEnv, semanticSims,
   type ChatMessage, type CompileOutput, type CheckSpec, type ContextItem, type StoreData, type EmbedCache,
 } from "./core/index.js";
 import { initProject, codexInstructions } from "./init.js";
-import { gitRepoView, gitRoot, detectTestCommand, exportChecks, readChecksFile, renderReport, exitCodeFor, installPreCommit, checksFileFor, writeChecksFile, trackedFiles, recentCommits, fileRenames, CHECKS_FILE } from "./verify.js";
+import { gitRepoView, gitRoot, detectTestCommand, exportChecks, readChecksFile, renderReport, exitCodeFor, installPreCommit, checksFileFor, writeChecksFile, trackedFiles, recentCommits, fileRenames, branchInfo, CHECKS_FILE } from "./verify.js";
 import { liveDoctor, renderFindings } from "./doctor.js";
 import { findRulesFiles, readSource, rel, gitCommitText } from "./sources.js";
 import { logEvent, readLog, logPathFor, readAllLog } from "./sessionlog.js";
@@ -27,6 +27,8 @@ Context
   intentry remember --type constraint|decision|doc "text" [--task] [--ttl 4h] [--with-check]
   intentry list     [--type T] [--pending] [--all] [--json]
   intentry history  <id>                    every change to one item, with who made it
+  intentry receipt [--base origin/main] [--since T] [--json] [--commands]
+                                            per relevant rule: delivered to the agent? checked? passed? (markdown for a PR)
   intentry report agents [--days 90] [--json]   rule compliance by agent on your own verify runs (association, not a ranking)
   intentry renames  [--commits 500] [--json]   rules naming paths git has since moved, and paths that point at nothing
   intentry renames apply <id...>|--all      update those rules to the new paths (human-only)
@@ -161,7 +163,7 @@ export async function run(argv: string[], io: IO = { out: (s) => console.log(s),
       git: { type: "boolean" }, since: { type: "string" }, "text-file": { type: "string" },
       kind: { type: "string" }, paths: { type: "string" }, run: { type: "string" }, label: { type: "string" },
       base: { type: "string" }, staged: { type: "boolean" }, "checks-file": { type: "string" }, "no-record": { type: "boolean" }, "no-commands": { type: "boolean" }, strict: { type: "boolean" }, verbose: { type: "boolean" },
-      until: { type: "string" }, days: { type: "string" }, reason: { type: "string" }, "all-files": { type: "boolean" }, shadow: { type: "boolean" }, "min-precision": { type: "string" }, force: { type: "boolean" }, commits: { type: "string" }, id: { type: "string" },
+      until: { type: "string" }, commands: { type: "boolean" }, days: { type: "string" }, reason: { type: "string" }, "all-files": { type: "boolean" }, shadow: { type: "boolean" }, "min-precision": { type: "string" }, force: { type: "boolean" }, commits: { type: "string" }, id: { type: "string" },
       query: { type: "string" }, tail: { type: "string" }, map: { type: "boolean" }, version: { type: "boolean", short: "v" },
     },
   });
@@ -237,6 +239,21 @@ export async function run(argv: string[], io: IO = { out: (s) => console.log(s),
         else if (!v.all) items = items.filter((i) => isUsable(i));
         if (v.type) items = items.filter((i) => i.type === v.type);
         io.out(v.json ? JSON.stringify(items, null, 2) : items.length ? items.map(fmtItem).join("\n") : "(nothing stored)");
+        return 0;
+      }
+      case "receipt": {
+        const root = gitRoot(cwd);
+        if (!root) throw new Error("receipt must run inside a git repository");
+        const repo = gitRepoView(root, { base: v.base, allowCommands: !!v.commands });
+        const store = loadStore(storePath);
+        const withChecks = store.items.filter((i) => i.type === "constraint" && i.check && isUsable(i));
+        const results = runChecks(withChecks, repo);
+        const info = v.base ? branchInfo(root, v.base) : { subjects: [] as string[] };
+        const since = v.since ? new Date(v.since) : info.since ?? new Date(Date.now() - 24 * 3_600_000);
+        if (Number.isNaN(since.getTime())) throw new Error("--since must be a date or ISO time");
+        const changed = repo.changedFiles();
+        const receipt = buildReceipt({ items: store.items, results, log: readAllLog(storePath), since, changedFiles: changed, query: [...info.subjects, ...changed].join("\n") });
+        io.out(v.json ? JSON.stringify(receipt, null, 2) : renderReceipt(receipt));
         return 0;
       }
       case "report": {

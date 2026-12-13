@@ -44,6 +44,17 @@ export function trackedFiles(root: string): string[] {
   try { return execFileSync("git", ["ls-files"], { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], maxBuffer: 64 * 1024 * 1024 }).split("\n").map((l) => l.trim()).filter(Boolean); } catch { return []; }
 }
 
+/** When the branch started (merge-base with base), and the subjects of its commits. */
+export function branchInfo(cwd: string, base: string): { since?: Date; subjects: string[] } {
+  const git = (args: string[]) => execFileSync("git", args, { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
+  try {
+    const mb = git(["merge-base", base, "HEAD"]);
+    const at = git(["show", "-s", "--format=%cI", mb]);
+    const subjects = git(["log", "--format=%s", `${mb}..HEAD`]).split("\n").filter(Boolean);
+    return { since: new Date(at), subjects };
+  } catch { return { subjects: [] }; }
+}
+
 /** File renames git detects in the last n commits of ref, oldest first (so moves can be applied in order). */
 export function fileRenames(cwd: string, n: number, ref = "HEAD"): FileRename[] {
   let out: string;
