@@ -24,13 +24,20 @@ Everything needed to run the gate study described in [PROTOCOL.md](PROTOCOL.md).
    npm run study:order -- research/p0-study/data 1757164561
    ```
 
-5. Run the sessions, filling `runs.csv` as you go. For each session, build a fresh copy of the task's repo. It holds only the fix's parent plus the fix's test changes, in a new repo with one commit:
+5. Run the sessions with the session runner. It does every mechanical step, so the experimenter only talks to the agent:
 
    ```bash
-   node --experimental-strip-types research/p0-study/tasks/build.ts prepare <owner/repo> <commit from tasks.csv> <empty folder>
+   npm run study:session -- next                 # which run is next, in the pre-registered order
+   npm run study:session -- setup T01-A          # fresh task repo, project setup, arm setup (§5.1a), session card
+   npm run study:session -- check T01-A          # after each agent reply: prints the exact scripted follow-up (§5.3)
+   npm run study:session -- finish T01-A --turns 2 --agent "claude-desktop <version>"
+   npm run study:session -- grade <blind_id> --k039 0|1 --grader <name>   # the second person, blind
    ```
 
-   Then run the repo's setup command from `tasks/repos.json` (for example `npm ci` or the Python venv line), apply the arm's setup (§5.1a), and paste `data/messages/<task_id>.txt` as the first message. Use a new folder per session: never reuse one an agent has already edited.
+   - `setup` builds a new repo with only the fix's parent plus the fix's test changes (no history, so the fix cannot be read from git). It runs the setup line from `tasks/repos.json` and confirms the acceptance check fails before the session. It stops if Intentry is configured at user level, or if arm C would run on anything but intentry 0.2.0.
+   - `finish` runs the acceptance check (solved), computes minutes, counts arm C injects (§5.1b), and grades K040 automatically from the diff. For K039 it writes `blind/<id>.diff` and `blind/<id>.md` (the diff without `CLAUDE.md`, `.intentry/`, `.claude/`, `.mcp.json`, so the arm cannot be seen). The row goes to `data/runs.csv` as `pending:<id>` until `grade`.
+   - Sessions live in `--work` (default `~/p0-work`, or `$P0_WORK`). The `blind-key.csv` that maps ids to runs stays there: never give it to the grader, never commit it.
+
 6. Analyse:
 
    ```bash

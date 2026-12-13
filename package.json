@@ -30,7 +30,8 @@
     "study:analyze": "node --experimental-strip-types research/p0-study/analyze.ts analyze",
     "prepublishOnly": "npm run verify",
     "bench:selftest": "npm run build && node --experimental-strip-types bench/run.ts selftest",
-    "study:census-merge": "node --experimental-strip-types research/p0-study/census.ts merge research/p0-study/data"
+    "study:census-merge": "node --experimental-strip-types research/p0-study/census.ts merge research/p0-study/data",
+    "study:session": "node --experimental-strip-types research/p0-study/session.ts"
   },
   "dependencies": {
     "zod": "^4.2.0",

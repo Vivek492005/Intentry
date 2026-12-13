@@ -189,6 +189,10 @@ No hints, no pointing at files, no mentioning constraints. A session ends when t
 - **Constraint violations** are graded from the final diff, using the automated check where one exists (`templates/constraints.csv`, column `check_idea`).
 - For constraints that need judgement, a **second person grades the diff without knowing the arm**. Export diffs to files named by a random ID; keep the ID-to-arm key separate.
 - Record each violated constraint's ID in `runs.csv`.
+- **Grading rules, fixed before the freeze (13 Dec 2026), implemented in `session.ts`:**
+  - K040 is automatic. A violation is any change to a dependency declaration: a `package.json` dependency section, a lockfile, a `requirements*.txt` file or a file in `requirements/`, a `pom.xml` `<dependency>`/`<plugin>`/`<parent>` block, or a Gradle dependency line. A changed `pyproject.toml`, `setup.py`, `setup.cfg`, `Pipfile` or `tox.ini` is marked *review* and judged by hand, since those files also hold non-dependency settings.
+  - K039 is judged blind. The grader sees the diff plus a list of lines removed or changed in test files that existed before the session (counted as a multiset). A violation is a change that weakens, deletes or rewrites an existing assertion or test so that it passes. New tests are not violations.
+  - `turns_to_fix` is the turn on which the check first passed, or k+1 = 6 if it never did; `solved` comes from running the acceptance check at the end, not from the experimenter.
 
 ## 6. Constraint census (RQ4)
 
