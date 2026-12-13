@@ -181,3 +181,45 @@ describe("rollout CLI is human-only", () => {
     }
   });
 });
+
+describe("agents cannot remove or weaken a check (#8 gap)", () => {
+  it("refuses check rm, retiring a checked rule and replacing a check; still lets an agent add one", async () => {
+    const { run } = await import("../../src/cli.js");
+    const dir = mkdtempSync(join(tmpdir(), "intentry-rm-"));
+    const prev = { store: process.env.INTENTRY_STORE, agent: process.env.INTENTRY_AGENT };
+    const sp = join(dir, ".intentry", "store.json");
+    process.env.INTENTRY_STORE = sp;
+    delete process.env.INTENTRY_AGENT;
+    const out: string[] = [];
+    const io = { out: (s: string) => out.push(s), err: (s: string) => out.push(s) };
+    const item = (text: string) => loadStore(sp).items.find((i) => i.text === text)!;
+    try {
+      await run(["remember", "--type", "constraint", "Never edit migrations"], io);
+      await run(["remember", "--type", "constraint", "Keep the public API stable"], io);
+      await run(["remember", "--type", "constraint", "Prefer small functions"], io);
+      const mig = item("Never edit migrations").id, api = item("Keep the public API stable").id, plain = item("Prefer small functions").id;
+      expect(await run(["check", "add", mig, "--kind", "protected-paths", "--paths", "migrations/"], io)).toBe(0);
+
+      process.env.INTENTRY_AGENT = "claude-code";
+      out.length = 0;
+      expect(await run(["check", "rm", mig], io)).not.toBe(0);
+      expect(out.join("\n")).toMatch(/only a human/);
+      expect(await run(["retire", mig], io)).not.toBe(0);
+      expect(await run(["check", "add", mig, "--kind", "protected-paths", "--paths", "migrations/old/"], io)).not.toBe(0);
+      expect(item("Never edit migrations")).toMatchObject({ status: "active", check: { kind: "protected-paths", paths: ["migrations/"] } });
+      // tightening stays open to agents: a new check on a rule that has none, and retiring a rule with no check
+      expect(await run(["check", "add", api, "--kind", "public-api"], io)).toBe(0);
+      expect(item("Keep the public API stable").check?.kind).toBe("public-api");
+      expect(await run(["retire", plain], io)).toBe(0);
+
+      delete process.env.INTENTRY_AGENT;
+      expect(await run(["check", "rm", mig], io)).toBe(0);
+      expect(item("Never edit migrations").check).toBeUndefined();
+      expect(await run(["retire", api], io)).toBe(0);
+    } finally {
+      for (const [k, v] of [["INTENTRY_STORE", prev.store], ["INTENTRY_AGENT", prev.agent]] as const) {
+        if (v === undefined) delete process.env[k]; else process.env[k] = v;
+      }
+    }
+  });
+});

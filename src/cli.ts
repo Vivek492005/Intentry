@@ -134,6 +134,11 @@ function resolveIds(store: StoreData, ids: string[]): ContextItem[] {
   });
 }
 
+/** Loosening a guardrail (removing, retiring or replacing a check) is a human decision; an agent must not weaken what judges it. */
+function refuseAgentLoosening(what: string): void {
+  if (process.env.INTENTRY_AGENT) throw new Error(`${what} would weaken a check, so only a human may do it; refusing because INTENTRY_AGENT is set`);
+}
+
 export async function run(argv: string[], io: IO = { out: (s) => console.log(s), err: (s) => console.error(s) }): Promise<number> {
   const { values: v, positionals } = parseArgs({
     args: argv,
@@ -239,7 +244,11 @@ export async function run(argv: string[], io: IO = { out: (s) => console.log(s),
         const targets = v.all ? store.items.filter((i) => i.status === "pending") : resolveIds(store, rest);
         if (!targets.length) throw new Error(v.all ? "nothing pending" : `usage: intentry ${cmd} <id...>`);
         for (const t of targets) {
-          if (cmd === "retire") updateItem(store, t.id, { status: "stale" });
+          if (cmd === "retire") {
+            // retiring a rule switches its check off in verify, so it counts as removing the check
+            if (t.check) refuseAgentLoosening(`retiring ${short(t.id)} (it has a ${t.check.kind} check)`);
+            updateItem(store, t.id, { status: "stale" });
+          }
           else if (cmd === "accept") {
             if (t.status !== "pending") throw new Error(`${short(t.id)} is not pending`);
             updateItem(store, t.id, { status: "active", actor: process.env.INTENTRY_AGENT || "human" });
@@ -326,6 +335,7 @@ export async function run(argv: string[], io: IO = { out: (s) => console.log(s),
         }
         if (sub === "rm") {
           const [item] = resolveIds(store, [id ?? ""]);
+          if (item!.check) refuseAgentLoosening(`check rm ${short(item!.id)}`);
           updateItem(store, item!.id, { check: undefined, rollout: undefined });
           saveStore(storePath, store);
           io.out(`removed check from ${short(item!.id)}`);
@@ -382,6 +392,8 @@ export async function run(argv: string[], io: IO = { out: (s) => console.log(s),
           default: throw new Error("--kind must be no-new-deps|public-api|protected-paths|command");
         }
         const previous = item!.check; // one check per rule: say so when replacing one
+        // an agent may add a check to a rule that has none, but not swap out one that exists (it could narrow it)
+        if (previous) refuseAgentLoosening(`replacing the ${previous.kind} check on ${short(item!.id)}`);
         // a new or replaced check starts fresh; --shadow starts it warn-only with a precision bar fixed now
         const rollout = v.shadow ? startShadow({}, v["min-precision"] !== undefined ? Number(v["min-precision"]) : undefined) : undefined;
         updateItem(store, item!.id, { check: spec, rollout });
