@@ -33,6 +33,34 @@ export interface ContextItem {
   conflictsWith?: string[];
   /** verification history for constraints with a check */
   verify?: { passes: number; violations: number; lastAt?: string; lastResult?: "pass" | "violation" | "error" };
+  /** staged rollout of this item's check: shadow (warn only) until labelled evidence clears a bar set in advance (rollout.ts) */
+  rollout?: Rollout;
+}
+
+/** One would-be violation found while a check was in shadow mode, or by replaying it over past commits. */
+export interface RolloutHit {
+  /** stable id: "bt:<commit sha>" for a backtest hit, "sh:<hash>" for a shadow hit from verify */
+  key: string;
+  source: "backtest" | "shadow";
+  /** the commit, for backtest hits */
+  ref?: string;
+  subject?: string;
+  at: string;
+  details: string[];
+  /** set by a human: "real" = the rule really was broken, "false" = a false alarm */
+  label?: "real" | "false";
+  labelledAt?: string;
+}
+
+export interface Rollout {
+  mode: "shadow" | "enforce";
+  /** the precision the check must reach before it may block; fixed when shadow mode starts */
+  minPrecision: number;
+  startedAt: string;
+  promotedAt?: string;
+  /** promoted although the evidence did not clear the bar (e.g. no hits yet) */
+  forced?: boolean;
+  hits: RolloutHit[];
 }
 
 /** True if the item may be used as context right now (not pending, stale or expired). */

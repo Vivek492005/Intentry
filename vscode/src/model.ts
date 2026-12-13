@@ -14,7 +14,7 @@ export interface Item {
   verify?: { passes: number; violations: number; lastResult?: string };
 }
 export interface Group { key: string; label: string; items: Item[] }
-export interface CheckResult { id: string; text: string; kind: string; status: "pass" | "violation" | "error" | "skipped"; details: string[] }
+export interface CheckResult { id: string; text: string; kind: string; status: "pass" | "violation" | "warn" | "error" | "skipped"; details: string[] }
 
 const ORDER: [string, string][] = [["pending", "Waiting for review"], ["constraint", "Constraints"], ["decision", "Decisions"], ["doc", "Docs"]];
 
@@ -40,9 +40,10 @@ export function describe(i: Item): string {
 export function summarize(results: CheckResult[]): { level: "info" | "warning" | "error"; message: string } {
   if (!results.length) return { level: "info", message: "Intentry: no checks to run. Attach one with `intentry check add`." };
   const n = (s: CheckResult["status"]) => results.filter((r) => r.status === s).length;
-  const v = n("violation"), e = n("error");
+  const v = n("violation"), e = n("error"), w = n("warn");
   if (v) return { level: "error", message: `Intentry: ${v} constraint${v > 1 ? "s" : ""} violated (${n("pass")} passed).` };
   if (e) return { level: "warning", message: `Intentry: ${e} check${e > 1 ? "s" : ""} could not run (${n("pass")} passed).` };
+  if (w) return { level: "warning", message: `Intentry: ${n("pass")} passed, ${w} shadow-mode warning${w > 1 ? "s" : ""} (not blocking).` };
   return { level: "info", message: `Intentry: all ${n("pass")} checks passed.` };
 }
 

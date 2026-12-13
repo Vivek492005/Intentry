@@ -2,6 +2,12 @@
 
 All notable changes. Versions follow [semver](https://semver.org/); before 1.0, minor versions may break things.
 
+## Unreleased
+
+### Added
+- **Check rollout: backtest, shadow, promote** (experimental). `intentry checks backtest [--commits 50] [--id X]` replays checks over recent commits and lists each would-be hit. `intentry check shadow <id> [--min-precision 0.9]` (or `check add ... --shadow`) makes a check warn instead of fail, with a precision bar fixed at that moment. Hits from the backtest and from `verify` are labelled by a human (`check label <id> <hit> real|false`); `check promote <id>` makes the check block again only when every hit is labelled and precision clears the bar (`--force` only when there is no evidence, and recorded as forced). `intentry checks rollout [--json]` shows the state. Shadow mode travels in `intentry.checks.json`, so CI warns too. `shadow`, `label` and `promote` refuse to run in an agent session. Once hits exist, re-entering shadow can only raise the bar. Command checks are never replayed.
+- `verify` reports shadow-mode violations as `WARN` (exit code unchanged); the VS Code panel shows them as non-blocking warnings. `intentry history` now shows rollout changes.
+
 ## 0.3.0 (2026-12-13)
 
 ### Added

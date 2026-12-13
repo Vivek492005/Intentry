@@ -16,6 +16,7 @@ export * from "./conflicts.js";
 export * from "./ledger.js";
 export * from "./checks.js";
 export * from "./selftest.js";
+export * from "./rollout.js";
 export * from "./extract.js";
 export * from "./learn.js";
 export * from "./embed.js";

@@ -47,6 +47,7 @@ Intentry's bet: as agents become more autonomous, the durable problem is not pro
 | **Import** | `intentry import` reads existing AGENTS.md, CLAUDE.md, .cursorrules and similar files. `--llm` finds more, but every extracted rule must be grounded in the source text. |
 | **Capture** *(experimental)* | `intentry capture --git` / `--chat-file` / `--text-file` proposes rules. They wait in `intentry pending` until you `accept` them. |
 | **Executable checks** *(experimental)* | Attach a check to a constraint: `no-new-deps`, `protected-paths`, `public-api`, or a test `command` you approve. |
+| **Check rollout** *(experimental)* | A new check does not have to block on day one: `checks backtest` replays it over recent commits, `check shadow` makes it warn only, you label the hits real or false, and `check promote` lets it block once precision clears a bar you fixed in advance. |
 | **Check self-test** *(experimental)* | `intentry checks selftest` proves each check catches what it claims: it runs the check on generated diffs that break the rule and on near misses, and reports misses, false alarms and known limitations. |
 | **Verify** *(experimental)* | `intentry verify` checks the working tree, staged changes (`--staged`, used by the pre-commit hook) or a branch (`--base main`). Exit 1 on a violation. Also a GitHub Action. |
 | **Learning** *(experimental)* | Your `feedback --strategy` ratings shift which brief style comes first; rules that verify keeps catching are shown louder to the agent. |
@@ -106,6 +107,10 @@ intentry verify --staged              # what the pre-commit hook runs
 intentry verify --base origin/main --json
 intentry checks export                # writes intentry.checks.json for CI
 intentry checks selftest              # does each check catch what it should? (never runs command checks)
+intentry check shadow <id> --min-precision 0.9   # warn only until labelled evidence clears the bar
+intentry checks backtest --commits 50 # would-be hits on recent commits
+intentry check label <id> <hit> real|false
+intentry check promote <id>           # blocks again only if precision >= bar
 
 intentry log · intentry map --query "billing" · intentry doctor --live · intentry --version
 ```

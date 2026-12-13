@@ -8,11 +8,12 @@ import {
   addFeedback, addItem, compile, defaultStorePath, loadStore, parseError, providerFromEnv, redact,
   renderManagedBlock, renderRescueBrief, saveStore, selectContext, summarizeChat, upsertManagedBlock,
   updateItem, ledgerPathFor, readLedger, historyOf, isUsable, extractFacts, extractFactsLLM, dedupeFacts,
-  suggestCheck, runChecks, selfTestChecks, renderSelfTest, selfTestExitCode, ecosystemsOf, strategyPriors, verifyPatch, embedderFromEnv, semanticSims,
+  suggestCheck, runChecks, selfTestChecks, renderSelfTest, selfTestExitCode, ecosystemsOf,
+  startShadow, addHits, labelHit, promotionDecision, promote, rolloutSummary, renderRollout, backtest, backtestHitsToRollout, shadowHitKey, DEFAULT_MIN_PRECISION, strategyPriors, verifyPatch, embedderFromEnv, semanticSims,
   type ChatMessage, type CompileOutput, type CheckSpec, type ContextItem, type StoreData, type EmbedCache,
 } from "./core/index.js";
 import { initProject, codexInstructions } from "./init.js";
-import { gitRepoView, gitRoot, detectTestCommand, exportChecks, readChecksFile, renderReport, exitCodeFor, installPreCommit, checksFileFor, writeChecksFile, trackedFiles, CHECKS_FILE } from "./verify.js";
+import { gitRepoView, gitRoot, detectTestCommand, exportChecks, readChecksFile, renderReport, exitCodeFor, installPreCommit, checksFileFor, writeChecksFile, trackedFiles, recentCommits, CHECKS_FILE } from "./verify.js";
 import { liveDoctor, renderFindings } from "./doctor.js";
 import { findRulesFiles, readSource, rel, gitCommitText } from "./sources.js";
 import { logEvent, readLog, logPathFor } from "./sessionlog.js";
@@ -40,9 +41,13 @@ Checks and verification
   intentry check suggest <id>
   intentry check add <id> --kind no-new-deps|public-api|protected-paths|command [--paths a/,b/] [--run "npm test"]
   intentry check rm <id>
+  intentry check shadow <id> [--min-precision 0.9]   warn only until labelled evidence clears the bar (set now)
+  intentry check label <id> <hit> real|false         intentry check promote <id> [--force]
   intentry checks export [--file ${CHECKS_FILE}]       commit this file so CI can verify
   intentry checks selftest [--strict] [--verbose] [--json] [--checks-file F]
                                             prove each check catches the violations it claims to
+  intentry checks backtest [--commits 50] [--id X] [--json]   replay checks over past commits; hits become evidence
+  intentry checks rollout [--json]          checks in shadow mode, their hits and precision
   intentry verify   [--base REF] [--staged] [--checks-file F] [--json] [--no-commands] [--no-record]
 
 Briefs
@@ -144,6 +149,7 @@ export async function run(argv: string[], io: IO = { out: (s) => console.log(s),
       git: { type: "boolean" }, since: { type: "string" }, "text-file": { type: "string" },
       kind: { type: "string" }, paths: { type: "string" }, run: { type: "string" }, label: { type: "string" },
       base: { type: "string" }, staged: { type: "boolean" }, "checks-file": { type: "string" }, "no-record": { type: "boolean" }, "no-commands": { type: "boolean" }, strict: { type: "boolean" }, verbose: { type: "boolean" },
+      shadow: { type: "boolean" }, "min-precision": { type: "string" }, force: { type: "boolean" }, commits: { type: "string" }, id: { type: "string" },
       query: { type: "string" }, tail: { type: "string" }, map: { type: "boolean" }, version: { type: "boolean", short: "v" },
     },
   });
@@ -225,7 +231,7 @@ export async function run(argv: string[], io: IO = { out: (s) => console.log(s),
         if (!rest[0]) throw new Error("usage: intentry history <id>");
         const [item] = resolveIds(loadStore(storePath), [rest[0]]);
         const evs = historyOf(readLedger(ledgerPathFor(storePath)).events, item!.id);
-        io.out(evs.map((e) => `${e.at}  ${e.op.padEnd(6)}  by ${e.actor}${e.op !== "evict" ? `  status=${e.item.status ?? "active"}${e.item.check ? ` check=${e.item.check.kind}` : ""}  "${e.item.text}"` : ""}`).join("\n") || "(no ledger history; item predates the ledger)");
+        io.out(evs.map((e) => `${e.at}  ${e.op.padEnd(6)}  by ${e.actor}${e.op !== "evict" ? `  status=${e.item.status ?? "active"}${e.item.check ? ` check=${e.item.check.kind}` : ""}${e.item.rollout ? ` rollout=${e.item.rollout.mode}@${e.item.rollout.minPrecision}${e.item.rollout.forced ? "(forced)" : ""}` : ""}  "${e.item.text}"` : ""}`).join("\n") || "(no ledger history; item predates the ledger)");
         return 0;
       }
       case "retire": case "accept": case "reject": {
@@ -320,12 +326,41 @@ export async function run(argv: string[], io: IO = { out: (s) => console.log(s),
         }
         if (sub === "rm") {
           const [item] = resolveIds(store, [id ?? ""]);
-          updateItem(store, item!.id, { check: undefined });
+          updateItem(store, item!.id, { check: undefined, rollout: undefined });
           saveStore(storePath, store);
           io.out(`removed check from ${short(item!.id)}`);
           return 0;
         }
-        if (sub !== "add") throw new Error("usage: intentry check suggest|add|rm <id>");
+        if (sub === "shadow" || sub === "label" || sub === "promote") {
+          // these decide whether a check may block; an agent must not be able to loosen its own guardrails
+          if (process.env.INTENTRY_AGENT) throw new Error(`check ${sub} changes whether a check blocks, so only a human may run it; refusing because INTENTRY_AGENT is set`);
+          const [item] = resolveIds(store, [id ?? ""]);
+          if (!item!.check) throw new Error(`${short(item!.id)} has no check`);
+          if (sub === "shadow") {
+            const r = startShadow(item!, v["min-precision"] !== undefined ? Number(v["min-precision"]) : undefined);
+            updateItem(store, item!.id, { rollout: r });
+            saveStore(storePath, store);
+            io.out(`${short(item!.id)} is in shadow mode: verify warns instead of failing. It can block again once labelled hits reach ${Math.round(r.minPrecision * 100)}% precision (bar fixed now).\nGather evidence: intentry checks backtest --id ${item!.id}`);
+            return 0;
+          }
+          if (!item!.rollout) throw new Error(`${short(item!.id)} is not in shadow mode (intentry check shadow <id>)`);
+          if (sub === "label") {
+            const [, , hit, label] = rest;
+            const r = labelHit(item!.rollout, hit ?? "", label as "real" | "false");
+            updateItem(store, item!.id, { rollout: r });
+            saveStore(storePath, store);
+            const s = rolloutSummary(r);
+            io.out(`labelled ${label}. ${s.real} real, ${s.falseAlarms} false, ${s.unlabelled} unlabelled${s.precision === undefined ? "" : ` · precision ${Math.round(s.precision * 100)}%`}`);
+            return 0;
+          }
+          const d = promotionDecision(item!.rollout, { force: !!v.force });
+          if (!d.ok) { io.err(`not promoted: ${d.reason}`); return 1; }
+          updateItem(store, item!.id, { rollout: promote(item!.rollout, d.forced) });
+          saveStore(storePath, store);
+          io.out(`promoted: ${short(item!.id)} blocks again. ${d.reason}`);
+          return 0;
+        }
+        if (sub !== "add") throw new Error("usage: intentry check suggest|add|rm|shadow|label|promote <id>");
         const [item] = resolveIds(store, [id ?? ""]);
         if (item!.type !== "constraint") throw new Error("checks can only be attached to constraints");
         let spec: CheckSpec;
@@ -347,9 +382,11 @@ export async function run(argv: string[], io: IO = { out: (s) => console.log(s),
           default: throw new Error("--kind must be no-new-deps|public-api|protected-paths|command");
         }
         const previous = item!.check; // one check per rule: say so when replacing one
-        updateItem(store, item!.id, { check: spec });
+        // a new or replaced check starts fresh; --shadow starts it warn-only with a precision bar fixed now
+        const rollout = v.shadow ? startShadow({}, v["min-precision"] !== undefined ? Number(v["min-precision"]) : undefined) : undefined;
+        updateItem(store, item!.id, { check: spec, rollout });
         saveStore(storePath, store);
-        io.out(`attached ${spec.kind} check to ${short(item!.id)}${previous ? ` (replaced its ${previous.kind} check)` : ""}${spec.kind === "command" ? `\nverify will run: ${spec.run}` : ""}`);
+        io.out(`attached ${spec.kind} check to ${short(item!.id)}${previous ? ` (replaced its ${previous.kind} check)` : ""}${rollout ? ` in shadow mode (warns only until labelled hits reach ${Math.round(rollout.minPrecision * 100)}% precision)` : ""}${spec.kind === "command" ? `\nverify will run: ${spec.run}` : ""}`);
         return 0;
       }
       case "checks": {
@@ -365,7 +402,43 @@ export async function run(argv: string[], io: IO = { out: (s) => console.log(s),
           io.out(v.json ? JSON.stringify(results, null, 2) : renderSelfTest(results, { verbose: !!v.verbose }));
           return selfTestExitCode(results);
         }
-        if (rest[0] !== "export") throw new Error("usage: intentry checks export [--file F] | intentry checks selftest [--strict] [--verbose] [--json]");
+        if (rest[0] === "rollout") {
+          const items = loadStore(storePath).items;
+          io.out(v.json ? JSON.stringify(items.filter((i) => i.rollout?.mode === "shadow").map((i) => ({ id: i.id, text: i.text, kind: i.check?.kind, rollout: i.rollout, summary: rolloutSummary(i.rollout!), decision: promotionDecision(i.rollout) })), null, 2) : renderRollout(items));
+          return 0;
+        }
+        if (rest[0] === "backtest") {
+          const root = gitRoot(cwd);
+          if (!root) throw new Error("backtest must run inside a git repository");
+          const n = v.commits ? Number(v.commits) : 50;
+          if (!(n >= 1 && n <= 5000)) throw new Error("--commits must be between 1 and 5000");
+          const store = loadStore(storePath);
+          let items = store.items.filter((i) => i.type === "constraint" && i.check && isUsable(i));
+          if (v.id) items = resolveIds(store, [v.id]);
+          const commits = recentCommits(root, n);
+          const res = backtest(items, commits);
+          // hits become evidence only for checks in shadow mode; for the rest the replay is informational
+          let recorded = 0;
+          for (const it of items.filter((i) => i.rollout?.mode === "shadow")) {
+            const { rollout, added } = addHits(it.rollout!, backtestHitsToRollout(res.hits.filter((h) => h.id === it.id)));
+            if (added) { updateItem(store, it.id, { rollout }); recorded += added; }
+          }
+          if (recorded) saveStore(storePath, store);
+          if (v.json) { io.out(JSON.stringify({ commits: commits.length, ...res, recorded }, null, 2)); return 0; }
+          const lines = [`replayed ${items.length} check(s) over ${commits.length} commit(s)`];
+          for (const it of items) {
+            const hs = res.hits.filter((h) => h.id === it.id);
+            const tag = res.skipped.includes(it.id) ? "SKIP" : it.rollout?.mode === "shadow" ? "SHADOW" : "ACTIVE";
+            lines.push(`${tag.padEnd(6)}  [${it.check!.kind}] ${it.text}  (${it.id})  ${res.skipped.includes(it.id) ? "command checks are never replayed" : `would have flagged ${hs.length} of ${commits.length} commits`}`);
+            for (const h of hs.slice(0, 20)) lines.push(`          ${h.ref.slice(0, 10)}  "${h.subject.slice(0, 60)}"  ${h.details.slice(0, 2).join("; ")}`);
+            if (hs.length > 20) lines.push(`          ... and ${hs.length - 20} more (--json for all)`);
+          }
+          for (const e of res.errors.slice(0, 10)) lines.push(`ERR     ${e.id} at ${e.ref.slice(0, 10)}: ${e.message}`);
+          lines.push("", recorded ? `recorded ${recorded} new hit(s) as evidence. Label them: intentry checks rollout` : items.some((i) => i.rollout?.mode === "shadow") ? "no new hits to record." : "Nothing recorded: only checks in shadow mode collect evidence (intentry check shadow <id>).");
+          io.out(lines.join("\n"));
+          return 0;
+        }
+        if (rest[0] !== "export") throw new Error("usage: intentry checks export | selftest | backtest | rollout");
         const file = resolve(v.file ?? checksFileFor(gitRoot(cwd) ?? cwd));
         const f = exportChecks(loadStore(storePath).items);
         writeChecksFile(file, f);
@@ -384,7 +457,12 @@ export async function run(argv: string[], io: IO = { out: (s) => console.log(s),
         if (!v["no-record"] && fromStore.length) {
           for (const r of results) {
             const it = store.items.find((i) => i.id === r.id);
-            if (it && r.status !== "skipped") updateItem(store, it.id, verifyPatch(it, r.status as "pass" | "violation" | "error"));
+            if (!it) continue;
+            if (r.status === "warn" && it.rollout?.mode === "shadow") {
+              // a shadow violation is evidence for the promotion decision, not a strike against the rule
+              const { rollout, added } = addHits(it.rollout, [{ key: shadowHitKey(r.details), source: "shadow", at: new Date().toISOString(), details: r.details.filter((d) => !d.startsWith("(shadow mode")) }]);
+              if (added) updateItem(store, it.id, { rollout });
+            } else if (r.status !== "skipped" && r.status !== "warn") updateItem(store, it.id, verifyPatch(it, r.status));
           }
           saveStore(storePath, store);
         }

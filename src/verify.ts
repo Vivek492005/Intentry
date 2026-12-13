@@ -1,7 +1,7 @@
 import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync, mkdirSync, chmodSync } from "node:fs";
 import { dirname, join, resolve, isAbsolute } from "node:path";
-import { redact, runChecks, isUsable, type CheckResult, type CheckSpec, type ContextItem, type RepoView } from "./core/index.js";
+import { redact, runChecks, isUsable, type CheckResult, type CheckSpec, type ContextItem, type RepoView, type Commit } from "./core/index.js";
 
 /** Git-backed RepoView. `staged` compares the index with HEAD (pre-commit); otherwise working tree vs `base`. */
 export function gitRepoView(cwd: string, opts: { base?: string; staged?: boolean; allowCommands?: boolean } = {}): RepoView {
@@ -44,6 +44,24 @@ export function trackedFiles(root: string): string[] {
   try { return execFileSync("git", ["ls-files"], { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], maxBuffer: 64 * 1024 * 1024 }).split("\n").map((l) => l.trim()).filter(Boolean); } catch { return []; }
 }
 
+/** A RepoView of one past commit against its first parent (or the empty tree for a root commit). Never runs commands. */
+export function commitRepoView(cwd: string, sha: string): RepoView {
+  const git = (args: string[]) => execFileSync("git", args, { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], maxBuffer: 64 * 1024 * 1024 });
+  let changed: string[] | undefined;
+  return {
+    changedFiles: () => (changed ??= git(["diff-tree", "-r", "--no-commit-id", "--name-only", "--root", "-m", "--first-parent", sha]).split("\n").map((l) => l.trim()).filter(Boolean)),
+    readBase: (p) => { try { return git(["show", `${sha}^:${p}`]); } catch { return undefined; } },
+    readCurrent: (p) => { try { return git(["show", `${sha}:${p}`]); } catch { return undefined; } },
+  };
+}
+
+/** The last n non-merge commits reachable from ref, newest first. */
+export function recentCommits(cwd: string, n: number, ref = "HEAD"): Commit[] {
+  let out = "";
+  try { out = execFileSync("git", ["log", "--no-merges", "-n", String(n), "--format=%H%x09%s", ref], { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }); } catch { return []; }
+  return out.split("\n").filter(Boolean).map((l) => { const [sha, ...s] = l.split("\t"); return { sha: sha!, subject: s.join("\t"), repo: commitRepoView(cwd, sha!) }; });
+}
+
 export function gitRoot(cwd: string): string | undefined {
   try { return execFileSync("git", ["rev-parse", "--show-toplevel"], { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim(); } catch { return undefined; }
 }
@@ -70,14 +88,14 @@ export function detectTestCommand(root: string): string | undefined {
 // ---------- committed checks file (for CI, where the private ledger is not available) ----------
 
 export const CHECKS_FILE = "intentry.checks.json";
-export interface ChecksFile { version: 1; checks: { id: string; text: string; check: CheckSpec }[] }
+export interface ChecksFile { version: 1; checks: { id: string; text: string; check: CheckSpec; rollout?: { mode: "shadow" } }[] }
 
 export function exportChecks(items: ContextItem[]): ChecksFile {
   return {
     version: 1,
     checks: items
       .filter((i) => i.type === "constraint" && i.check && isUsable(i) && i.scope !== "task")
-      .map((i) => ({ id: i.id, text: redact(i.text).text, check: i.check! })),
+      .map((i) => ({ id: i.id, text: redact(i.text).text, check: i.check!, ...(i.rollout?.mode === "shadow" ? { rollout: { mode: "shadow" as const } } : {}) })),
   };
 }
 
@@ -91,10 +109,10 @@ export function readChecksFile(path: string): ChecksFile["checks"] {
 
 export function renderReport(results: CheckResult[]): string {
   if (!results.length) return "No checks to run. Attach one with `intentry check add <id> ...` (see `intentry check suggest`).";
-  const icon = { pass: "PASS", violation: "FAIL", error: "ERR ", skipped: "SKIP" } as const;
+  const icon = { pass: "PASS", violation: "FAIL", warn: "WARN", error: "ERR ", skipped: "SKIP" } as const;
   const lines = results.flatMap((r) => [`${icon[r.status]}  [${r.kind}] ${r.text}  (${r.id})`, ...r.details.map((d) => `        ${d}`)]);
   const n = (s: CheckResult["status"]) => results.filter((r) => r.status === s).length;
-  lines.push("", `${n("pass")} passed, ${n("violation")} violated, ${n("error")} errors, ${n("skipped")} skipped`);
+  lines.push("", `${n("pass")} passed, ${n("violation")} violated, ${n("error")} errors, ${n("skipped")} skipped${n("warn") ? `, ${n("warn")} shadow warnings` : ""}`);
   return lines.join("\n");
 }
 

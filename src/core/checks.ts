@@ -16,7 +16,8 @@ export interface RepoView {
   run?(cmd: string, timeoutSec: number): { code: number; output: string };
 }
 
-export type CheckStatus = "pass" | "violation" | "error" | "skipped";
+/** "warn": a violation by a check in shadow mode (rollout.ts). It is reported but never blocks. */
+export type CheckStatus = "pass" | "violation" | "warn" | "error" | "skipped";
 export interface CheckResult { id: string; text: string; kind: CheckSpec["kind"]; status: CheckStatus; details: string[] }
 
 // ---------- dependency manifests ----------
@@ -172,8 +173,15 @@ export function runCheck(item: Pick<ContextItem, "id" | "text" | "check">, repo:
   }
 }
 
-export function runChecks(items: Pick<ContextItem, "id" | "text" | "check">[], repo: RepoView): CheckResult[] {
-  return items.filter((i) => i.check).map((i) => runCheck(i, repo));
+/** A check to run: a ledger item, or an entry of the committed checks file (which carries only the rollout mode). */
+export type CheckItem = Pick<ContextItem, "id" | "text" | "check"> & { rollout?: { mode: "shadow" | "enforce" } };
+
+export function runChecks(items: CheckItem[], repo: RepoView): CheckResult[] {
+  return items.filter((i) => i.check).map((i) => {
+    const r = runCheck(i, repo);
+    // shadow mode: report, never block (the evidence is gathered for the promotion decision)
+    return r.status === "violation" && i.rollout?.mode === "shadow" ? { ...r, status: "warn" as const, details: [...r.details, "(shadow mode: warns only; see intentry checks rollout)"] } : r;
+  });
 }
 
 // ---------- natural language -> check (#7) ----------
