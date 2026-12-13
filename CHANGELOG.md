@@ -2,7 +2,7 @@
 
 All notable changes. Versions follow [semver](https://semver.org/); before 1.0, minor versions may break things.
 
-## Unreleased
+## 0.4.1 (2026-12-13)
 
 ### Fixed
 - `verify` crawled (minutes) in a repo with a large untracked folder such as an un-ignored `node_modules/`: it asked git for the base version of every untracked file, one process each. Untracked files now skip that, and `no-loosening` reads only source, CI, coverage and guard files.
