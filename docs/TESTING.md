@@ -4,6 +4,9 @@
 - **Pack smoke** (CI): `npm pack` -> install tarball in a clean dir -> `intentry doctor`, `intentry --version`.
 - **Check self-test**: `intentry checks selftest` runs every check on generated violating and near-miss diffs; `test/unit/selftest.test.ts` also plants a blind and a trigger-happy checker to prove the self-test notices both.
 - **Check rollout**: `test/unit/rollout.test.ts` covers labelling and promotion rules, the rise-only bar, shadow warnings in verify, the checks file and VS Code, a backtest over a real temporary git history (including a near-miss folder), and the agent refusals.
+- **Loosening**: `test/unit/loosening.test.ts` runs the check's own self-test (planted loosening plus near misses) and Python, Go, Java and CI cases.
+- **Outcomes, report, risk**: `test/unit/outcomes.test.ts`; the receipt test runs a real branch through verify (which writes outcomes), receipt and report.
+- **A/B test**: `test/unit/abtest.test.ts` checks Fisher exact against known values, Holm, that draws match the share (this caught a signed-int bug), eligibility, the pre-set analysis, the effect-aware ranking, hook withholding and logging, and the CLI consent rules.
 - **Renames**: `test/unit/renames.test.ts` covers anchor extraction (not URLs or "and/or"), folder-move inference, splits that must not be followed, chained moves, globs, rot, and a real `git mv` read back from history and applied through the CLI, with the agent refusal.
 - **Waivers**: `test/unit/waivers.test.ts` uses a fixed clock to cover granting rules, path and whole-check waivers in verify, the last-week warning, expiry and the 30-day reminder, revocation, hand-edited waivers that break the limits, the checks file, and the CLI refusals.
 - **Benchmark scorer** (CI): `npm run bench:selftest` scores six hand-made patches and checks each lands in the right outcome.

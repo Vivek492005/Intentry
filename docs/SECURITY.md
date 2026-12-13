@@ -14,7 +14,9 @@
 | Hook breaking the agent | never throws, exit 0, size caps | `e2e.test.ts` |
 | Config corruption | atomic writes, backup, refuse invalid JSON; never overwrite a git hook we did not write | `store-export-init-hook.test.ts`, `checks-verify.test.ts` |
 | Data exfiltration | no telemetry; network only to the LLM / embeddings endpoint you configure | code review invariant #7 |
-| Prompts kept on disk | session log stores a hash and length only; `INTENTRY_LOG=0` disables it | `extensions.test.ts` |
+| Prompts kept on disk | session log stores a hash and length only (plus rule ids, verify outcomes, repo paths and the agent session id, all local); `INTENTRY_LOG=0` disables it | `extensions.test.ts`, `outcomes.test.ts` |
+| **A/B test withholding a safety rule** | off by default; `ab enable` is human-only and needs `--yes-withhold-rules`; only checked, in-force, non-critical rules are eligible; `critical` exempts a rule and only a human can clear it; the share is capped at 50% and cannot change mid-test; anyone may `ab disable` | `abtest.test.ts` |
+| **Agent weakening tests, CI or coverage** | the `no-loosening` check (opt-in per rule) flags fewer assertions, added skips and suppressions, softened CI, lowered coverage thresholds and edits to guard config | `loosening.test.ts` |
 | Local file exposure | store, ledger and log mode 0600; `.intentry/` gitignored by `init` | tests + init |
 | Shell injection from the VS Code panel | CLI is run with `execFile` and an argument array, never a shell; `--` before free text | `vscode/src/extension.ts` (review) |
 

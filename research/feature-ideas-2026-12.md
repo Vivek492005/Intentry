@@ -50,39 +50,39 @@ Each idea gives: what it does, the closest existing work, what would be new, and
 - **New:** following the rename and proposing the fix. No tool found does this.
 - **Measure:** the share of path-bearing rules that point at something missing after 3 months, with and without the feature.
 
-### 5. Pre-task risk briefing
+### 5. Pre-task risk briefing *(built: risk lines in the hook, Dec 2026)*
 - **What:** when a task starts, look at which files it will probably touch and which rules have been broken in those files before, and add a short line to what the hook delivers ("in `src/db/`, the public-API rule was broken 3 times this month").
 - **Closest:** history hotspots for maintenance risk and review comments ([arXiv 2603.27524](https://arxiv.org/pdf/2603.27524)); repeated violations reported in [the Cursor forum](https://forum.cursor.com/t/cursor-agent-repeatedly-generates-python-code-that-violates-the-same-explicit-deterministic-repository-hard-rules/169954).
 - **New:** a forecast of *rule* violations, delivered *before* the agent starts.
 - **Measure:** violation rate on tasks with and without the briefing (needs randomization, see idea 9).
 
-### 6. Per-agent compliance report on your own repo
+### 6. Per-agent compliance report on your own repo *(built: `intentry report agents`, Dec 2026)*
 - **What:** Intentry knows which agent each session came from (the hook reports it) and what `verify` found afterwards. Show a table: rule × agent × compliance rate, on this repo's real work.
 - **Closest:** one-off blog comparisons ([umans.ai](https://blog.pr-602.umans.ai/blog/agent-apply/)); no public per-rule leaderboard was found.
 - **New:** a continuous, local report built from your own sessions, not a benchmark.
 - **Measure:** whether teams change which agent they use for which kind of task because of it (needs user interviews).
 - **Caution:** tasks are not randomly assigned to agents, so the table shows association, not which agent is better. The report must say so.
 
-### 7. Delivery-to-check receipt on each pull request
+### 7. Delivery-to-check receipt on each pull request *(built: `intentry receipt`, Dec 2026)*
 - **What:** a PR comment listing each relevant rule with three facts: was it **delivered** to the agent (from the session log), was it **checked** mechanically, and did it **pass**. A rule that was relevant but neither delivered nor checked is a visible gap.
 - **Closest:** [AgentRules](https://github.com/R0SS94/agentrules) reports how many instruction lines compiled to checks; [CodeRabbit pre-merge checks](https://docs.coderabbit.ai/pr-reviews/pre-merge-checks).
 - **New:** joining "did the agent actually receive it" with "was it checked". Only a tool that logs delivery can do that.
 - **Measure:** how many relevant-but-undelivered rules show up; reviewer time per PR.
 
-### 8. Control-plane loosening detector
+### 8. Control-plane loosening detector *(built: `no-loosening` check, Dec 2026)*
 - **What:** a check kind that looks for changes that make the guards themselves weaker: deleted or loosened test assertions, added `skip`, lowered coverage thresholds, disabled CI jobs, edits to hook or check config. It flags them even when every other check passes.
 - **Closest:** protected paths and CODEOWNERS ([write-up](https://levelup.gitconnected.com/ai-coding-agents-ai-agent-monitoring-in-the-repo-control-plane-sandbox-codeowners-and-39352e2d1f1e)); an LLM monitor for sabotage in research ([arXiv 2610.26935](https://arxiv.org/pdf/2610.26935)).
 - **New:** a deterministic check that recognises *loosening*, not just any edit to a protected path. This is partial novelty: the idea is known, a packaged check for coding-agent rules was not found.
 - **Measure:** catch rate on planted loosening edits (idea 1 can generate them).
 
-### 9. Per-rule A/B test in real use (opt-in)
+### 9. Per-rule A/B test in real use (opt-in) *(built: `intentry ab`, Dec 2026)*
 - **What:** with the team's explicit consent, withhold each rule in a small random share of sessions and compare violation rates. This shows which rules change behaviour and which do nothing.
 - **Closest:** offline per-rule ablation ([arXiv 2604.11088](https://arxiv.org/html/2604.11088): random rules helped as much as curated ones); A/B tests of whole agent setups ([PagerDuty](https://www.pagerduty.com/eng/evidence-over-anecdotes-running-a-b-tests-on-ai-agent-tooling/)); [Unfinished-Bench](https://arxiv.org/pdf/2611.17460).
 - **New:** per-rule randomization inside a team's own repo, as a feature rather than a study.
 - **Risks:** withholding a safety rule can cause real harm, so rules marked critical must never be withheld. It needs many sessions to detect anything, and the analysis must be specified before the data comes in. The P0 study protocol is the template.
 - **Measure:** the share of rules with a detectable effect after N sessions.
 
-### 10. Effect-aware rule budget
+### 10. Effect-aware rule budget *(built: effect scores in selectContext, Dec 2026)*
 - **What:** use idea 9's measured effects to choose which rules to deliver when there is more relevant context than room. Rules with a measured effect come first; rules with none are dropped and flagged for review.
 - **Closest:** relevance or glob-based selection (Cursor rules, Intentry's own ranking). Selection by *measured effect* was not searched for specifically; it depends on idea 9 existing first.
 - **New:** a selection driven by evidence, not just similarity to the prompt.

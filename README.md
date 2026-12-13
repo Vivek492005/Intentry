@@ -48,6 +48,11 @@ Intentry's bet: as agents become more autonomous, the durable problem is not pro
 | **Capture** *(experimental)* | `intentry capture --git` / `--chat-file` / `--text-file` proposes rules. They wait in `intentry pending` until you `accept` them. |
 | **Executable checks** *(experimental)* | Attach a check to a constraint: `no-new-deps`, `protected-paths`, `public-api`, or a test `command` you approve. |
 | **Check rollout** *(experimental)* | A new check does not have to block on day one: `checks backtest` replays it over recent commits, `check shadow` makes it warn only, you label the hits real or false, and `check promote` lets it block once precision clears a bar you fixed in advance. |
+| **Loosening detector** *(experimental)* | `check add <id> --kind no-loosening` flags changes that weaken the guards: fewer test assertions, added `skip`, suppressions, CI steps allowed to fail, lowered coverage thresholds, edits to hook or check config. |
+| **Risk briefing** *(experimental)* | When a prompt names files where a rule was broken in the last 30 days, the hook says so before the agent starts. |
+| **Per-agent report** *(experimental)* | `intentry report agents`: rule x agent compliance on your own `verify` runs (association, not a ranking). |
+| **PR receipt** *(experimental)* | `intentry receipt --base origin/main`: for each relevant rule, was it delivered to the agent, checked, and did it pass? Markdown for the PR; gaps marked. |
+| **Per-rule A/B test** *(experimental, opt-in)* | With your consent, withhold each non-critical checked rule in a small random share of sessions and measure which rules change behaviour (`intentry ab`). Rules shown to help are then delivered first. |
 | **Rules that follow renames** *(experimental)* | When git shows `migrations/` moved to `db/migrations/`, `intentry renames` proposes the same rule with the new path (text, check and waivers) instead of letting it silently guard nothing. It also lists paths that point at nothing. `renames apply` is human-only. |
 | **Waivers** *(experimental)* | A human can switch a check off for some paths for up to 90 days, with a reason: `check waive <id> --until 2027-01-31 --reason "..." --paths tools/`. `verify` honours it, warns as it ends, and enforces again after, saying so. Agents cannot grant one. |
 | **Check self-test** *(experimental)* | `intentry checks selftest` proves each check catches what it claims: it runs the check on generated diffs that break the rule and on near misses, and reports misses, false alarms and known limitations. |
@@ -117,6 +122,9 @@ intentry check waive <id> --until 2027-01-31 --reason "tools migration" --paths 
 intentry checks waivers               # active exceptions and when they end
 intentry renames                      # rules whose paths git has moved, and paths that point at nothing
 intentry renames apply --all          # follow the moves (human-only)
+intentry receipt --base origin/main   # delivered? checked? passed? per relevant rule (markdown)
+intentry report agents                # compliance by agent on your own verify runs
+intentry ab enable --share 0.1 --yes-withhold-rules   # opt-in per-rule A/B test; intentry critical <id> to exempt a rule
 
 intentry log · intentry map --query "billing" · intentry doctor --live · intentry --version
 ```
@@ -157,7 +165,7 @@ There is deliberately **no default model**: model IDs go stale. Without a provid
 - No telemetry. The only network calls go to the LLM or embeddings endpoint you configure.
 - Captured and imported text is treated as untrusted data, and captured rules need your confirmation before agents see them.
 - A `command` check runs a shell command, so only a human can approve one: the CLI refuses when it is called by an agent, MCP has no tool for it, and verify in the VS Code panel and in CI does not run them by default.
-- The session log never stores prompt text. `INTENTRY_LOG=0` turns it off.
+- The session log never stores prompt text. It does store rule ids, verify outcomes and the repo paths they concern, locally. `INTENTRY_LOG=0` turns it off.
 - Redaction misses new secret formats and natural-language secrets ("my password is ..."). Use scoped, revocable keys.
 
 See [docs/SECURITY.md](docs/SECURITY.md).
