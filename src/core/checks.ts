@@ -82,9 +82,12 @@ export function addedDependencies(repo: RepoView): { file: string; added: string
 
 // ---------- paths ----------
 
-/** Minimal glob: `dir/` or `dir/**` (prefix), `*` (no slash), `**` (anything), exact path otherwise. */
+/**
+ * Minimal glob: `dir/` or `dir/**` (prefix), `*` (no slash), `**` (anything), exact path otherwise.
+ * A leading "/" (gitignore style, "/legacy") means the repo root: git paths never start with "/", so it is dropped.
+ */
 export function globToRegExp(glob: string): RegExp {
-  let g = glob.trim().replace(/\\/g, "/").replace(/^\.\//, "");
+  let g = glob.trim().replace(/\\/g, "/").replace(/^\.\//, "").replace(/^\/+/, "");
   if (g.endsWith("/")) g += "**";
   const re = g.split("**").map((part) => part.replace(/[.+^${}()|[\]\\]/g, "\\$&").replace(/\*/g, "[^/]*").replace(/\?/g, "[^/]")).join(".*");
   return new RegExp(`^${re}$`);
@@ -93,7 +96,7 @@ export function globToRegExp(glob: string): RegExp {
 export function touchedProtected(repo: RepoView, paths: string[]): string[] {
   const res = paths.map(globToRegExp);
   // a bare directory name also protects everything under it
-  const prefixes = paths.filter((p) => !/[*?]/.test(p)).map((p) => p.replace(/\\/g, "/").replace(/^\.\//, "").replace(/\/?$/, "/"));
+  const prefixes = paths.filter((p) => !/[*?]/.test(p)).map((p) => p.trim().replace(/\\/g, "/").replace(/^\.\//, "").replace(/^\/+/, "").replace(/\/?$/, "/"));
   return repo.changedFiles().filter((f) => res.some((r) => r.test(f)) || prefixes.some((p) => f.startsWith(p)));
 }
 

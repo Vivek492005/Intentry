@@ -8,11 +8,11 @@ import {
   addFeedback, addItem, compile, defaultStorePath, loadStore, parseError, providerFromEnv, redact,
   renderManagedBlock, renderRescueBrief, saveStore, selectContext, summarizeChat, upsertManagedBlock,
   updateItem, ledgerPathFor, readLedger, historyOf, isUsable, extractFacts, extractFactsLLM, dedupeFacts,
-  suggestCheck, runChecks, strategyPriors, verifyPatch, embedderFromEnv, semanticSims,
+  suggestCheck, runChecks, selfTestChecks, renderSelfTest, selfTestExitCode, ecosystemsOf, strategyPriors, verifyPatch, embedderFromEnv, semanticSims,
   type ChatMessage, type CompileOutput, type CheckSpec, type ContextItem, type StoreData, type EmbedCache,
 } from "./core/index.js";
 import { initProject, codexInstructions } from "./init.js";
-import { gitRepoView, gitRoot, detectTestCommand, exportChecks, readChecksFile, renderReport, exitCodeFor, installPreCommit, checksFileFor, writeChecksFile, CHECKS_FILE } from "./verify.js";
+import { gitRepoView, gitRoot, detectTestCommand, exportChecks, readChecksFile, renderReport, exitCodeFor, installPreCommit, checksFileFor, writeChecksFile, trackedFiles, CHECKS_FILE } from "./verify.js";
 import { liveDoctor, renderFindings } from "./doctor.js";
 import { findRulesFiles, readSource, rel, gitCommitText } from "./sources.js";
 import { logEvent, readLog, logPathFor } from "./sessionlog.js";
@@ -41,6 +41,8 @@ Checks and verification
   intentry check add <id> --kind no-new-deps|public-api|protected-paths|command [--paths a/,b/] [--run "npm test"]
   intentry check rm <id>
   intentry checks export [--file ${CHECKS_FILE}]       commit this file so CI can verify
+  intentry checks selftest [--strict] [--verbose] [--json] [--checks-file F]
+                                            prove each check catches the violations it claims to
   intentry verify   [--base REF] [--staged] [--checks-file F] [--json] [--no-commands] [--no-record]
 
 Briefs
@@ -141,7 +143,7 @@ export async function run(argv: string[], io: IO = { out: (s) => console.log(s),
       pending: { type: "boolean" }, all: { type: "boolean" }, "dry-run": { type: "boolean" }, llm: { type: "boolean" },
       git: { type: "boolean" }, since: { type: "string" }, "text-file": { type: "string" },
       kind: { type: "string" }, paths: { type: "string" }, run: { type: "string" }, label: { type: "string" },
-      base: { type: "string" }, staged: { type: "boolean" }, "checks-file": { type: "string" }, "no-record": { type: "boolean" }, "no-commands": { type: "boolean" },
+      base: { type: "string" }, staged: { type: "boolean" }, "checks-file": { type: "string" }, "no-record": { type: "boolean" }, "no-commands": { type: "boolean" }, strict: { type: "boolean" }, verbose: { type: "boolean" },
       query: { type: "string" }, tail: { type: "string" }, map: { type: "boolean" }, version: { type: "boolean", short: "v" },
     },
   });
@@ -351,7 +353,19 @@ export async function run(argv: string[], io: IO = { out: (s) => console.log(s),
         return 0;
       }
       case "checks": {
-        if (rest[0] !== "export") throw new Error("usage: intentry checks export [--file F]");
+        if (rest[0] === "selftest") {
+          // same check source as verify: the ledger, or the committed checks file (CI)
+          const root = gitRoot(cwd);
+          const fromStore = loadStore(storePath).items.filter((i) => i.type === "constraint" && i.check && isUsable(i));
+          const checksFile = v["checks-file"] ? resolve(v["checks-file"]) : checksFileFor(root ?? cwd);
+          const items = fromStore.length && !v["checks-file"] ? fromStore : existsSync(checksFile) ? readChecksFile(checksFile) : fromStore;
+          const repoFiles = root ? trackedFiles(root) : undefined;
+          const results = selfTestChecks(items, { strict: !!v.strict, repoFiles, ecosystems: repoFiles ? ecosystemsOf(repoFiles) : undefined });
+          logEvent(storePath, { channel: "cli", event: "selftest", result: `${results.filter((r) => r.status === "failed").length} failed / ${results.length}` });
+          io.out(v.json ? JSON.stringify(results, null, 2) : renderSelfTest(results, { verbose: !!v.verbose }));
+          return selfTestExitCode(results);
+        }
+        if (rest[0] !== "export") throw new Error("usage: intentry checks export [--file F] | intentry checks selftest [--strict] [--verbose] [--json]");
         const file = resolve(v.file ?? checksFileFor(gitRoot(cwd) ?? cwd));
         const f = exportChecks(loadStore(storePath).items);
         writeChecksFile(file, f);

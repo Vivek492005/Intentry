@@ -18,6 +18,7 @@
                                store.json          (snapshot, rebuilt from the ledger)
 
    checks           core/checks.ts: runChecks(items, RepoView)   pure; RepoView is an interface
+   check self-test  core/selftest.ts: generated diffs per check, in-memory RepoView, no git
                     verify.ts: gitRepoView (working tree | --staged | --base REF), pre-commit hook,
                                intentry.checks.json (for CI and the GitHub Action)
 ```

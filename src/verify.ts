@@ -39,6 +39,11 @@ export function gitRepoView(cwd: string, opts: { base?: string; staged?: boolean
   };
 }
 
+/** Tracked files of the repo at root (repo-relative, forward slashes); empty if git cannot list them. */
+export function trackedFiles(root: string): string[] {
+  try { return execFileSync("git", ["ls-files"], { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], maxBuffer: 64 * 1024 * 1024 }).split("\n").map((l) => l.trim()).filter(Boolean); } catch { return []; }
+}
+
 export function gitRoot(cwd: string): string | undefined {
   try { return execFileSync("git", ["rev-parse", "--show-toplevel"], { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim(); } catch { return undefined; }
 }

@@ -2,6 +2,14 @@
 
 All notable changes. Versions follow [semver](https://semver.org/); before 1.0, minor versions may break things.
 
+## Unreleased
+
+### Added
+- **Check self-test** (experimental): `intentry checks selftest` builds small diffs from each check's own settings, some that break the rule and some near misses that do not, runs the real check on them, and reports misses and false alarms. Documented limitations (`export *`, `module.exports = {...}`, setup.py, Gemfile) are always listed and fail only with `--strict`. Protected paths that match no tracked file get a note. Command checks are never run. `--json`, `--verbose`; exit 1 on a surprise.
+
+### Fixed
+- A protected path written with a leading slash (`/legacy`, as in .gitignore) matched nothing, so its check silently passed every change. It now means the folder at the repo root. Found by the new self-test.
+
 ## 0.2.0 (2026-12-12)
 
 Everything marked **experimental** ships before the P0 study's GO gate (see `research/p0-study/`). Expect changes.
