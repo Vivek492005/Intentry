@@ -11,7 +11,7 @@ import { dirname, join } from "node:path";
 export interface LogEntry {
   at: string;
   channel: "hook" | "mcp" | "cli";
-  event: "inject" | "brief" | "verify" | "search" | "selftest";
+  event: "inject" | "brief" | "verify" | "search" | "selftest" | "outcome";
   actor?: string;
   promptHash?: string;
   promptChars?: number;
@@ -19,6 +19,17 @@ export interface LogEntry {
   chars?: number;
   redactions?: number;
   result?: string;
+  /** hook: the agent session (Claude Code session_id, else the prompt hash) and rules withheld by an A/B test (#9) */
+  session?: string;
+  withheld?: string[];
+  /** outcome (one per check result of a recorded verify): the rule, its status, the files, and who it is attributed to */
+  item?: string;
+  status?: string;
+  files?: string[];
+  agent?: string;
+  attribution?: "env" | "recent-inject" | "none";
+  delivered?: boolean;
+  withheldThisSession?: boolean;
 }
 
 const MAX_BYTES = 5 * 1024 * 1024;
@@ -38,6 +49,20 @@ export function logEvent(storePath: string, e: Omit<LogEntry, "at"> & { at?: str
     if (existsSync(p) && statSync(p).size > MAX_BYTES) renameSync(p, `${p}.1`); // keep one rotated file
     appendFileSync(p, JSON.stringify({ at: new Date().toISOString(), ...e }) + "\n", { mode: 0o600 });
   } catch { /* ignore */ }
+}
+
+/** Every entry, the rotated file first, for reports. */
+export function readAllLog(storePath: string): LogEntry[] {
+  const p = logPathFor(storePath);
+  const out: LogEntry[] = [];
+  for (const f of [`${p}.1`, p]) {
+    if (!existsSync(f)) continue;
+    for (const line of readFileSync(f, "utf8").split("\n")) {
+      if (!line.trim()) continue;
+      try { out.push(JSON.parse(line)); } catch { /* skip */ }
+    }
+  }
+  return out;
 }
 
 export function readLog(storePath: string, limit = 50): LogEntry[] {

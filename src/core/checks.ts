@@ -20,7 +20,7 @@ export interface RepoView {
 
 /** "warn": a violation by a check in shadow mode (rollout.ts). It is reported but never blocks. */
 export type CheckStatus = "pass" | "violation" | "warn" | "error" | "skipped";
-export interface CheckResult { id: string; text: string; kind: CheckSpec["kind"]; status: CheckStatus; details: string[] }
+export interface CheckResult { id: string; text: string; kind: CheckSpec["kind"]; status: CheckStatus; details: string[]; /** files the violation is in, when the check knows them */ files?: string[] }
 
 // ---------- dependency manifests ----------
 
@@ -157,19 +157,19 @@ export function runCheck(item: Pick<ContextItem, "id" | "text" | "check">, repo:
     switch (spec.kind) {
       case "no-new-deps": {
         const a = addedDependencies(repo);
-        return { ...base, status: a.length ? "violation" : "pass", details: a.map((x) => `${x.file}: added ${x.added.join(", ")}`) };
+        return { ...base, status: a.length ? "violation" : "pass", details: a.map((x) => `${x.file}: added ${x.added.join(", ")}`), ...(a.length ? { files: a.map((x) => x.file) } : {}) };
       }
       case "protected-paths": {
         const t = touchedProtected(repo, spec.paths);
-        return { ...base, status: t.length ? "violation" : "pass", details: t.map((f) => `changed ${f}`) };
+        return { ...base, status: t.length ? "violation" : "pass", details: t.map((f) => `changed ${f}`), ...(t.length ? { files: t } : {}) };
       }
       case "public-api": {
         const r = removedExports(repo, spec.paths);
-        return { ...base, status: r.length ? "violation" : "pass", details: r.map((x) => `${x.file}: removed ${x.removed.join(", ")}`) };
+        return { ...base, status: r.length ? "violation" : "pass", details: r.map((x) => `${x.file}: removed ${x.removed.join(", ")}`), ...(r.length ? { files: r.map((x) => x.file) } : {}) };
       }
       case "no-loosening": {
         const l = looseningFindings(repo);
-        return { ...base, status: l.length ? "violation" : "pass", details: l.map((x) => (x.what.includes(x.file) ? x.what : `${x.file}: ${x.what}`)) };
+        return { ...base, status: l.length ? "violation" : "pass", details: l.map((x) => (x.what.includes(x.file) ? x.what : `${x.file}: ${x.what}`)), ...(l.length ? { files: [...new Set(l.map((x) => x.file).filter(Boolean))] } : {}) };
       }
       case "command": {
         if (spec.approvedBy !== "human") return { ...base, status: "skipped", details: ["command check not approved by a human; refusing to run it"] };

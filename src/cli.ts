@@ -9,14 +9,14 @@ import {
   renderManagedBlock, renderRescueBrief, saveStore, selectContext, summarizeChat, upsertManagedBlock,
   updateItem, ledgerPathFor, readLedger, historyOf, isUsable, extractFacts, extractFactsLLM, dedupeFacts,
   suggestCheck, runChecks, selfTestChecks, renderSelfTest, selfTestExitCode, ecosystemsOf,
-  startShadow, addHits, labelHit, promotionDecision, promote, rolloutSummary, renderRollout, backtest, backtestHitsToRollout, shadowHitKey, DEFAULT_MIN_PRECISION, makeWaiver, revokeWaiver, renderWaivers, waiverState, proposeRenames, renderRenames, strategyPriors, verifyPatch, embedderFromEnv, semanticSims,
+  startShadow, addHits, labelHit, promotionDecision, promote, rolloutSummary, renderRollout, backtest, backtestHitsToRollout, shadowHitKey, DEFAULT_MIN_PRECISION, makeWaiver, revokeWaiver, renderWaivers, waiverState, proposeRenames, renderRenames, attribute, outcomeEntries, agentReport, renderAgentReport, strategyPriors, verifyPatch, embedderFromEnv, semanticSims,
   type ChatMessage, type CompileOutput, type CheckSpec, type ContextItem, type StoreData, type EmbedCache,
 } from "./core/index.js";
 import { initProject, codexInstructions } from "./init.js";
 import { gitRepoView, gitRoot, detectTestCommand, exportChecks, readChecksFile, renderReport, exitCodeFor, installPreCommit, checksFileFor, writeChecksFile, trackedFiles, recentCommits, fileRenames, CHECKS_FILE } from "./verify.js";
 import { liveDoctor, renderFindings } from "./doctor.js";
 import { findRulesFiles, readSource, rel, gitCommitText } from "./sources.js";
-import { logEvent, readLog, logPathFor } from "./sessionlog.js";
+import { logEvent, readLog, logPathFor, readAllLog } from "./sessionlog.js";
 import { buildRepoMap, renderRepoMap } from "./repomap.js";
 
 const HELP = `intentry: records what you want from AI coding agents, and checks whether they did it
@@ -27,6 +27,7 @@ Context
   intentry remember --type constraint|decision|doc "text" [--task] [--ttl 4h] [--with-check]
   intentry list     [--type T] [--pending] [--all] [--json]
   intentry history  <id>                    every change to one item, with who made it
+  intentry report agents [--days 90] [--json]   rule compliance by agent on your own verify runs (association, not a ranking)
   intentry renames  [--commits 500] [--json]   rules naming paths git has since moved, and paths that point at nothing
   intentry renames apply <id...>|--all      update those rules to the new paths (human-only)
   intentry retire   <id>                    mark a decision/constraint as no longer true
@@ -160,7 +161,7 @@ export async function run(argv: string[], io: IO = { out: (s) => console.log(s),
       git: { type: "boolean" }, since: { type: "string" }, "text-file": { type: "string" },
       kind: { type: "string" }, paths: { type: "string" }, run: { type: "string" }, label: { type: "string" },
       base: { type: "string" }, staged: { type: "boolean" }, "checks-file": { type: "string" }, "no-record": { type: "boolean" }, "no-commands": { type: "boolean" }, strict: { type: "boolean" }, verbose: { type: "boolean" },
-      until: { type: "string" }, reason: { type: "string" }, "all-files": { type: "boolean" }, shadow: { type: "boolean" }, "min-precision": { type: "string" }, force: { type: "boolean" }, commits: { type: "string" }, id: { type: "string" },
+      until: { type: "string" }, days: { type: "string" }, reason: { type: "string" }, "all-files": { type: "boolean" }, shadow: { type: "boolean" }, "min-precision": { type: "string" }, force: { type: "boolean" }, commits: { type: "string" }, id: { type: "string" },
       query: { type: "string" }, tail: { type: "string" }, map: { type: "boolean" }, version: { type: "boolean", short: "v" },
     },
   });
@@ -236,6 +237,14 @@ export async function run(argv: string[], io: IO = { out: (s) => console.log(s),
         else if (!v.all) items = items.filter((i) => isUsable(i));
         if (v.type) items = items.filter((i) => i.type === v.type);
         io.out(v.json ? JSON.stringify(items, null, 2) : items.length ? items.map(fmtItem).join("\n") : "(nothing stored)");
+        return 0;
+      }
+      case "report": {
+        if (rest[0] !== "agents") throw new Error("usage: intentry report agents [--days 90] [--json]");
+        const days = v.days ? Number(v.days) : 90;
+        if (!(days > 0)) throw new Error("--days must be a positive number");
+        const rows = agentReport(readAllLog(storePath), loadStore(storePath).items, { days });
+        io.out(v.json ? JSON.stringify(rows, null, 2) : renderAgentReport(rows, { days }));
         return 0;
       }
       case "renames": {
@@ -538,6 +547,11 @@ export async function run(argv: string[], io: IO = { out: (s) => console.log(s),
           saveStore(storePath, store);
         }
         logEvent(storePath, { channel: "cli", event: "verify", result: `${results.filter((r) => r.status === "violation").length} violations / ${results.length}` });
+        if (!v["no-record"]) {
+          // one outcome line per rule: which agent session it follows, and whether the rule was delivered there (#5, #6, #7, #9)
+          const a = attribute(readAllLog(storePath), new Date(), process.env.INTENTRY_AGENT || undefined);
+          for (const e of outcomeEntries(results, a)) logEvent(storePath, e as any);
+        }
         io.out(v.json ? JSON.stringify(results, null, 2) : renderReport(results));
         return exitCodeFor(results);
       }

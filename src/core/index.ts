@@ -20,6 +20,7 @@ export * from "./rollout.js";
 export * from "./waivers.js";
 export * from "./renames.js";
 export * from "./loosening.js";
+export * from "./outcomes.js";
 export * from "./extract.js";
 export * from "./learn.js";
 export * from "./embed.js";

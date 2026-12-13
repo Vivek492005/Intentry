@@ -1,6 +1,6 @@
 import { isMain } from "./ismain.js";
-import { loadStore, defaultStorePath, parseError, redact, selectContext, truncateToTokens, emphasis } from "./core/index.js";
-import { logEvent, hashPrompt } from "./sessionlog.js";
+import { loadStore, defaultStorePath, parseError, redact, selectContext, truncateToTokens, emphasis, promptPathHints, riskBriefing, renderRisk } from "./core/index.js";
+import { logEvent, hashPrompt, readAllLog } from "./sessionlog.js";
 
 /**
  * Claude Code UserPromptSubmit hook.
@@ -9,7 +9,7 @@ import { logEvent, hashPrompt } from "./sessionlog.js";
  * on stdout with exit 0. It can ADD context but cannot rewrite the user's prompt.
  * Safety rules: never block, never throw, never print anything but the JSON, hard size cap.
  */
-export function buildHookOutput(input: { prompt?: string; cwd?: string }, env: NodeJS.ProcessEnv = process.env): string {
+export function buildHookOutput(input: { prompt?: string; cwd?: string; session_id?: string }, env: NodeJS.ProcessEnv = process.env): string {
   if (env.INTENTRY_HOOK_DISABLE === "1") return "";
   const prompt = String(input.prompt ?? "");
   if (!prompt.trim()) return "";
@@ -29,11 +29,18 @@ export function buildHookOutput(input: { prompt?: string; cwd?: string }, env: N
     lines.push("Project context to respect (from Intentry):");
     for (const s of sel) lines.push(`- [${s.item.type}] ${s.item.text}${emphasis(s.item)}`);
   }
+  // pre-task risk briefing (#5): rules recently broken in the files this prompt points at
+  let risks: ReturnType<typeof riskBriefing> = [];
+  try {
+    const hints = [...promptPathHints(prompt), ...(err?.frames ?? []).map((f) => f.file).filter((f): f is string => !!f)];
+    risks = riskBriefing(readAllLog(storePath), store.items, hints);
+    for (const r of risks) lines.push(renderRisk(r));
+  } catch { /* a briefing must never break the hook */ }
   if (!lines.length) return "";
   const additionalContext = truncateToTokens(redact(lines.join("\n")).text, 600);
   logEvent(storePath, {
     channel: "hook", event: "inject", actor: env.INTENTRY_AGENT || "claude-code",
-    promptHash: hashPrompt(prompt), promptChars: prompt.length, itemIds: sel.map((s) => s.item.id), chars: additionalContext.length,
+    session: typeof input.session_id === "string" && input.session_id ? input.session_id.slice(0, 64) : hashPrompt(prompt), promptHash: hashPrompt(prompt), promptChars: prompt.length, itemIds: [...new Set([...sel.map((s) => s.item.id), ...risks.map((r) => r.item)])], chars: additionalContext.length,
   }, env);
   return JSON.stringify({ hookSpecificOutput: { hookEventName: "UserPromptSubmit", additionalContext } });
 }
