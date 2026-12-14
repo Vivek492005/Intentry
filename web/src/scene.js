@@ -208,8 +208,10 @@ export function createScene(canvas, { reducedMotion = false } = {}) {
   /** a pencil line: the main pass plus a faint second pass from another variant */
   function sketch(v, boil, ox, oy, f, color, w, alpha, dash = false) {
     ctx.strokeStyle = color; ctx.lineWidth = w;
-    ctx.globalAlpha = alpha; polyline(v[boil % VARIANTS], ox, oy, f, dash);
-    ctx.globalAlpha = alpha * 0.3; polyline(v[(boil + 1) % VARIANTS], ox + 0.7, oy + 0.5, f, dash);
+    // boil comes from time, which can be negative or NaN on the first frame: wrap it into 0..VARIANTS-1
+    const b = Number.isFinite(boil) ? ((Math.floor(boil) % VARIANTS) + VARIANTS) % VARIANTS : 0;
+    ctx.globalAlpha = alpha; polyline(v[b], ox, oy, f, dash);
+    ctx.globalAlpha = alpha * 0.3; polyline(v[(b + 1) % VARIANTS], ox + 0.7, oy + 0.5, f, dash);
   }
 
   function draw() {
@@ -340,7 +342,7 @@ export function createScene(canvas, { reducedMotion = false } = {}) {
   function frame(now) {
     raf = 0;
     const real = Math.min(0.25, (now - last) / 1000);
-    last = now; time += Math.min(0.05, real);
+    last = now; time += Math.max(0, Math.min(0.05, real)); // a rAF timestamp can be older than performance.now(): never step back
     update(real, false); // layout and stage ease on wall-clock time, so slow machines settle quickly too
     draw();
     if (active && !document.hidden) raf = requestAnimationFrame(frame);
