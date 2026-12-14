@@ -1,6 +1,6 @@
 // Intentry landing page. The 3D scene (assets/scene.js) and smooth scrolling (assets/smooth.js) are built from web/src
 // and loaded after the page is readable. Every effect has a still fallback: small screens, reduced motion, no WebGL.
-import { playIntro } from "./intro.js?v=20261214c";
+import { playIntro } from "./intro.js?v=20261214d";
 
 const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 const wide = window.matchMedia("(min-width: 901px)");
@@ -93,7 +93,7 @@ copy.addEventListener("click", async () => {
 });
 
 /* ---------- reveals ---------- */
-const revealTargets = [".band .demo > *", "#features .num", "#features .oneliner", "#research .research > div > *:not(.lines)", ".final .cta"];
+const revealTargets = [".band .demo > *", "#features .num", "#features .oneliner", "#research .research > div > *:not(.lines)", ".final .cta", ".head-sub", "#try .pg", "#start .steps > li", "#start .prc", "#compare .cmp-scroll", "#compare .cmp-note"];
 for (const sel of revealTargets) $$(sel).forEach((el, i) => { el.classList.add("reveal"); el.style.setProperty("--d", String(i % 6)); });
 const io = new IntersectionObserver((entries) => {
   for (const e of entries) if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); }
@@ -383,7 +383,7 @@ document.fonts?.ready.then(layoutAll);
 async function loadSmooth() {
   if (!motion() || !finePointer) return;
   try {
-    const { Lenis } = await import("./assets/smooth.js?v=20261214c");
+    const { Lenis } = await import("./assets/smooth.js?v=20261214d");
     const lenis = new Lenis({ lerp: 0.09, wheelMultiplier: 1, anchors: true });
     const raf = (t) => { lenis.raf(t); requestAnimationFrame(raf); };
     requestAnimationFrame(raf);
@@ -396,7 +396,7 @@ loadSmooth();
 async function loadScene() {
   try {
     await Promise.race([document.fonts.ready, new Promise((r) => setTimeout(r, 1500))]); // the sketch draws its words with the page fonts
-    const { createScene } = await import("./assets/scene.js?v=20261214c");
+    const { createScene } = await import("./assets/scene.js?v=20261214d");
     const canvas = $("#stage");
     scene = createScene(canvas, { reducedMotion: reduce });
     onLayout();
@@ -443,3 +443,54 @@ async function play() {
   }
 }
 new IntersectionObserver(([e], obs) => { if (e.isIntersecting) { obs.disconnect(); play(); } }, { threshold: 0.3 }).observe(term);
+
+/* ---------- playground: the real check engine, loaded when the section comes near ---------- */
+const pgRoot = $("#pg");
+if (pgRoot) {
+  new IntersectionObserver(async ([e], obs) => {
+    if (!e.isIntersecting) return;
+    obs.disconnect();
+    try {
+      const { mountPlayground } = await import("./assets/playground.js?v=20261214d");
+      mountPlayground(pgRoot, { reducedMotion: reduce });
+    } catch (err) { console.warn("playground unavailable:", err); }
+  }, { rootMargin: "400px 0px" }).observe(pgRoot);
+}
+
+/* ---------- quickstart: one init command per agent ---------- */
+const initCmd = $("#init-cmd"), initHint = $("#init-hint");
+const agentTabs = [...document.querySelectorAll(".agent-tabs button")];
+for (const b of agentTabs) {
+  b.addEventListener("click", () => {
+    for (const x of agentTabs) x.setAttribute("aria-pressed", String(x === b));
+    initCmd.textContent = b.dataset.cmd;
+    initCmd.classList.remove("swap"); void initCmd.offsetWidth; initCmd.classList.add("swap");
+    initHint.innerHTML = b.dataset.cmd.includes("--codex")
+      ? "Prints the block to paste into <code>~/.codex/config.toml</code>. Intentry never edits files in your home folder."
+      : "Then restart the agent and run <code>intentry doctor --live</code>.";
+  });
+}
+
+/* ---------- study tracker: counts only, read from the repo; no results are shown before the analysis ---------- */
+const tracker = $("#tracker");
+/** One CSV row into cells; handles quoted cells with commas and doubled quotes. */
+const csvCells = (row) => { const out = []; let cur = "", q = false; for (let i = 0; i < row.length; i++) { const c = row[i]; if (q) { if (c === '"' && row[i + 1] === '"') { cur += '"'; i++; } else if (c === '"') q = false; else cur += c; } else if (c === '"') q = true; else if (c === ",") { out.push(cur); cur = ""; } else cur += c; } out.push(cur); return out; };
+if (tracker) {
+  // list the data folder first, so a study with no sessions yet costs no failed (404) request
+  fetch("https://api.github.com/repos/Vivek492005/Intentry/contents/research/p0-study/data?ref=main")
+    .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
+    .then((list) => (Array.isArray(list) && list.some((x) => x.name === "runs.csv")
+      ? fetch("https://raw.githubusercontent.com/Vivek492005/Intentry/main/research/p0-study/data/runs.csv", { cache: "no-store" }).then((r) => (r.ok ? r.text() : ""))
+      : ""))
+    .then((csv) => {
+      const [head, ...rows] = csv.trim().split(/\r?\n/).filter(Boolean);
+      const gi = head ? csvCells(head).indexOf("grader") : -1;
+      const runs = rows.length;
+      const graded = gi < 0 ? 0 : rows.filter((r) => { const g = csvCells(r)[gi] ?? ""; return g && !g.startsWith("pending:"); }).length;
+      tracker.querySelector('[data-k="runs"]').textContent = String(runs);
+      tracker.querySelector('[data-k="graded"]').textContent = String(graded);
+      tracker.style.setProperty("--p", String(runs / 75));
+      tracker.hidden = false;
+    })
+    .catch(() => { /* offline or rate-limited: keep the static list */ });
+}

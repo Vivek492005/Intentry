@@ -4,7 +4,7 @@
   "description": "Build for the landing page's 3D scene. The page itself is static and lives in ../site.",
   "type": "module",
   "scripts": {
-    "build": "esbuild src/scene.js src/smooth.js --bundle --minify --format=esm --target=es2020 --legal-comments=linked --outdir=../site/assets && node -e \"const f=require('fs');f.copyFileSync('node_modules/lenis/LICENSE','../site/assets/smooth.js.LICENSE.txt');f.copyFileSync('node_modules/@fontsource/big-shoulders-display/files/big-shoulders-display-latin-900-normal.woff2','../site/fonts/BigShoulders-900.woff2');f.copyFileSync('node_modules/@fontsource/big-shoulders-display/LICENSE','../site/fonts/BigShoulders-OFL.txt')\""
+    "build": "esbuild src/scene.js src/smooth.js src/playground.js --bundle --minify --format=esm --target=es2020 --legal-comments=linked --outdir=../site/assets && node -e \"const f=require('fs');f.copyFileSync('node_modules/lenis/LICENSE','../site/assets/smooth.js.LICENSE.txt');f.copyFileSync('node_modules/@fontsource/big-shoulders-display/files/big-shoulders-display-latin-900-normal.woff2','../site/fonts/BigShoulders-900.woff2');f.copyFileSync('node_modules/@fontsource/big-shoulders-display/LICENSE','../site/fonts/BigShoulders-OFL.txt')\""
   },
   "devDependencies": {
     "@fontsource/big-shoulders-display": "5.3.1",

@@ -21,11 +21,18 @@
 <meta property="og:title" content="Intentry">
 <meta property="og:description" content="Write the rule once. Check every diff against it. Open-source research prototype for Claude Code, Cursor, VS Code, Codex and any MCP client.">
 <meta property="og:type" content="website">
+<meta property="og:url" content="https://vivek492005.github.io/Intentry/">
+<meta property="og:image" content="https://vivek492005.github.io/Intentry/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Intentry: write the rule once, check every diff against it. A terminal shows intentry verify failing because left-pad was added.">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="https://vivek492005.github.io/Intentry/">
 <meta name="theme-color" content="#f3ecdd">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="preload" href="fonts/Geist-Variable.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/BigShoulders-900.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css?v=20261214c">
+<link rel="stylesheet" href="style.css?v=20261214d">
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -42,6 +49,7 @@
     <a class="dot-link" style="--dot:#e0743c" href="#how">How it works</a>
     <a class="dot-link" style="--dot:#7d8a6a" href="#works">Works with</a>
     <a class="dot-link" style="--dot:#9a86b0" href="#features">Features</a>
+    <a class="dot-link" style="--dot:#2f7d4a" href="#try">Try it</a>
     <a class="dot-link" style="--dot:#c9bfae" href="#research">Research</a>
     <a class="pill" href="https://github.com/Vivek492005/Intentry"><span>GitHub</span><i></i></a>
   </nav>
@@ -279,6 +287,58 @@
   </div>
 </section>
 
+<!-- playground: the real check engine, in the browser -->
+<section class="section try" id="try">
+  <div class="wrap">
+    <div class="head">
+      <p class="num">Try it, right here</p>
+      <h2 class="lines">Pick what the agent did. <em>Watch the rules catch it.</em></h2>
+      <p class="head-sub">This runs Intentry's real check code, the same <code>src/core</code> the CLI ships, on a tiny shop repo. Nothing leaves your browser. Switch rules off, or edit the agent's version of a file and see the verdict change.</p>
+    </div>
+    <div class="pg" id="pg"><p class="pg-fallback">The playground needs JavaScript. The same checks run with <code>intentry verify</code>.</p></div>
+  </div>
+</section>
+
+<!-- quickstart: three steps, and a replay of a real terminal session -->
+<section class="section start" id="start">
+  <div class="wrap start-grid">
+    <div>
+      <p class="num">Quickstart</p>
+      <h2 class="lines">Three commands. <em>Then forget it's there.</em></h2>
+      <ol class="steps">
+        <li><span class="step-n">1</span><div><h3>Install</h3><p>Node 22 or newer. Everything stays on your machine.</p><code class="cmdline">npm install -g intentry</code></div></li>
+        <li><span class="step-n">2</span><div><h3>Connect your agents</h3><p>Writes the MCP config and hooks, backs up once, never touches invalid JSON.</p>
+          <div class="agent-tabs" role="group" aria-label="Agent">
+            <button type="button" aria-pressed="true" data-cmd="intentry init --claude --pre-commit">Claude Code</button>
+            <button type="button" aria-pressed="false" data-cmd="intentry init --cursor --pre-commit">Cursor</button>
+            <button type="button" aria-pressed="false" data-cmd="intentry init --vscode --pre-commit">VS Code</button>
+            <button type="button" aria-pressed="false" data-cmd="intentry init --codex">Codex</button>
+          </div>
+          <code class="cmdline" id="init-cmd">intentry init --claude --pre-commit</code>
+          <p class="step-hint" id="init-hint">Then restart the agent and run <code>intentry doctor --live</code>.</p></div></li>
+        <li><span class="step-n">3</span><div><h3>Say a rule once</h3><p>Or import the ones in your <code>CLAUDE.md</code>, <code>AGENTS.md</code> or <code>.cursorrules</code> with <code>intentry import</code>.</p><code class="cmdline">intentry remember "Do not add new dependencies" --with-check</code></div></li>
+      </ol>
+    </div>
+    <figure class="prc" aria-label="Example pull request comment from the Intentry GitHub Action">
+      <div class="prc-head"><span class="prc-av" aria-hidden="true"></span><b>intentry</b><span>commented on this pull request · updated on each push</span></div>
+      <div class="prc-body">
+        <p class="prc-title">Intentry verify: 1 rule violated</p>
+        <table>
+          <thead><tr><th></th><th>Rule</th><th>Check</th><th>Details</th></tr></thead>
+          <tbody>
+            <tr class="bad"><td><span class="prc-st">fail</span></td><td>Do not add new dependencies</td><td><code>no-new-deps</code></td><td>package.json: added left-pad</td></tr>
+            <tr><td><span class="prc-st ok">pass</span></td><td>Leave legacy/ alone</td><td><code>protected-paths</code></td><td></td></tr>
+            <tr><td><span class="prc-st ok">pass</span></td><td>Keep the public API stable</td><td><code>public-api</code></td><td></td></tr>
+          </tbody>
+        </table>
+        <p class="prc-foot">2 passed · 1 violated · against <code>origin/main</code></p>
+        <p class="prc-small">Checks come from the base branch, so this change cannot weaken the checks that judge it.</p>
+      </div>
+      <figcaption>The GitHub Action writes this to the job summary, and with <code>comment: "true"</code> to one PR comment. Same table as <code>intentry verify --markdown</code>.</figcaption>
+    </figure>
+  </div>
+</section>
+
 <!-- dark: a counted list of releases, and the logo extruded in 3D, turning as you scroll -->
 <section class="releases" id="releases">
   <div class="wrap">
@@ -306,6 +366,32 @@
   </div>
 </section>
 
+<!-- an honest comparison: what each approach does today, and what nobody knows yet -->
+<section class="section compare" id="compare">
+  <div class="wrap">
+    <div class="head">
+      <p class="num">Compared, honestly</p>
+      <h2 class="lines">Why not just a <code>CLAUDE.md</code>?</h2>
+      <p class="head-sub">A rules file is free, built in, and often enough. Intentry adds two things a file can't: picking the rules that matter for this prompt, and checking the diff. Whether that changes what agents do is what the study below measures.</p>
+    </div>
+    <div class="cmp-scroll">
+    <table class="cmp">
+      <thead><tr><th scope="col"><span class="sr-only">Question</span></th><th scope="col"><code>CLAUDE.md</code> / <code>AGENTS.md</code></th><th scope="col">Cursor rules</th><th scope="col" class="cmp-us">Intentry</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">Setup</th><td class="y">None, built in</td><td class="y">None, built in</td><td class="m">Install, then <code>intentry init</code></td></tr>
+        <tr><th scope="row">Which agents read it</th><td class="m">Claude Code reads <code>CLAUDE.md</code>; Codex and others read <code>AGENTS.md</code></td><td class="m">Cursor</td><td class="y">Any MCP client, plus a Claude Code hook</td></tr>
+        <tr><th scope="row">What goes into the context</th><td class="m">The whole file, every session</td><td class="y">Always-on rules, plus rules matched by file globs or picked by the agent</td><td class="y">The rules ranked relevant to this prompt, within a token budget</td></tr>
+        <tr><th scope="row">Checks the diff</th><td class="n">No (unless you write your own hook or CI)</td><td class="n">No</td><td class="y">Yes, for checkable rules: dependencies, paths, public API, weakened tests, approved commands</td></tr>
+        <tr><th scope="row">A PR can weaken its own checks</th><td class="na">n/a</td><td class="na">n/a</td><td class="y">No: CI reads the checks from the base branch</td></tr>
+        <tr><th scope="row">Rules that go stale</th><td class="n">Stay until someone edits the file</td><td class="n">Stay until someone edits the file</td><td class="m">Task rules expire; <code>intentry renames</code> flags moved paths</td></tr>
+        <tr><th scope="row">Proven to change agent behaviour</th><td class="q">Not measured here</td><td class="q">Not measured here</td><td class="q">Being measured (P0 study)</td></tr>
+      </tbody>
+    </table>
+    </div>
+    <p class="cmp-note">Based on each tool's public docs as of December 2026. Corrections welcome on GitHub.</p>
+  </div>
+</section>
+
 <section class="section" id="research">
   <div class="wrap research">
     <div>
@@ -326,7 +412,7 @@
         <li class="done">Live check in a real Claude Code session</li>
         <li class="done">Task selection</li>
         <li class="done">Protocol frozen (tag p0-prereg)</li>
-        <li class="now">Sessions, blind grading and census labels</li>
+        <li class="now">Sessions, blind grading and census labels <span class="tracker" id="tracker" hidden><b data-k="runs">0</b>/75 sessions recorded &middot; <b data-k="graded">0</b> graded</span></li>
         <li>Result, published either way</li>
       </ol>
     </div>
@@ -356,6 +442,6 @@
   <div class="foot-mark" aria-hidden="true"><span>I</span><span>N</span><span>T</span><span>E</span><span>N</span><span>T</span><span>R</span><span>Y</span></div>
 </footer>
 
-<script type="module" src="main.js?v=20261214c"></script>
+<script type="module" src="main.js?v=20261214d"></script>
 </body>
 </html>
