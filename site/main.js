@@ -1,6 +1,6 @@
 // Intentry landing page. The 3D scene (assets/scene.js) and smooth scrolling (assets/smooth.js) are built from web/src
 // and loaded after the page is readable. Every effect has a still fallback: small screens, reduced motion, no WebGL.
-import { playIntro } from "./intro.js?v=20261214d";
+import { playIntro } from "./intro.js?v=20261214e";
 
 const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 const wide = window.matchMedia("(min-width: 901px)");
@@ -383,7 +383,7 @@ document.fonts?.ready.then(layoutAll);
 async function loadSmooth() {
   if (!motion() || !finePointer) return;
   try {
-    const { Lenis } = await import("./assets/smooth.js?v=20261214d");
+    const { Lenis } = await import("./assets/smooth.js?v=20261214e");
     const lenis = new Lenis({ lerp: 0.09, wheelMultiplier: 1, anchors: true });
     const raf = (t) => { lenis.raf(t); requestAnimationFrame(raf); };
     requestAnimationFrame(raf);
@@ -396,7 +396,7 @@ loadSmooth();
 async function loadScene() {
   try {
     await Promise.race([document.fonts.ready, new Promise((r) => setTimeout(r, 1500))]); // the sketch draws its words with the page fonts
-    const { createScene } = await import("./assets/scene.js?v=20261214d");
+    const { createScene } = await import("./assets/scene.js?v=20261214e");
     const canvas = $("#stage");
     scene = createScene(canvas, { reducedMotion: reduce });
     onLayout();
@@ -451,7 +451,7 @@ if (pgRoot) {
     if (!e.isIntersecting) return;
     obs.disconnect();
     try {
-      const { mountPlayground } = await import("./assets/playground.js?v=20261214d");
+      const { mountPlayground } = await import("./assets/playground.js?v=20261214e");
       mountPlayground(pgRoot, { reducedMotion: reduce });
     } catch (err) { console.warn("playground unavailable:", err); }
   }, { rootMargin: "400px 0px" }).observe(pgRoot);

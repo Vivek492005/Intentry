@@ -2,7 +2,7 @@
 
 All notable changes. Versions follow [semver](https://semver.org/); before 1.0, minor versions may break things.
 
-## Unreleased
+## 0.5.0 (2026-12-14)
 
 ### Added
 - Experimental, like all checks: `no-new-deps` reads Maven `pom.xml`, Gradle `build.gradle` / `build.gradle.kts` and `Pipfile`.
