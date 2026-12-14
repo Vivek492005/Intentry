@@ -153,6 +153,35 @@ export function renderReport(results: CheckResult[]): string {
   return lines.join("\n");
 }
 
+/** Marks Intentry's own PR comment, so CI updates it instead of adding a new one on every push. */
+export const PR_COMMENT_MARK = "<!-- intentry-verify -->";
+
+const cell = (t: string) => t.replace(/\r?\n/g, " ").replace(/\|/g, "\\|").replace(/</g, "&lt;");
+
+/** The verify result as GitHub-flavoured markdown: a PR comment or a job summary. */
+export function renderMarkdown(results: CheckResult[], opts: { base?: string; maxDetails?: number } = {}): string {
+  const max = opts.maxDetails ?? 5;
+  const n = (s: CheckResult["status"]) => results.filter((r) => r.status === s).length;
+  const head = !results.length ? "no checks to run"
+    : n("violation") ? `${n("violation")} rule${n("violation") === 1 ? "" : "s"} violated`
+    : n("error") ? `${n("error")} check${n("error") === 1 ? "" : "s"} could not run`
+    : `all ${n("pass")} check${n("pass") === 1 ? "" : "s"} passed`;
+  const icon = { pass: "✅ pass", violation: "❌ **fail**", warn: "⚠️ warn", error: "⛔ error", skipped: "➖ skip" } as const;
+  const order = { violation: 0, error: 1, warn: 2, pass: 3, skipped: 4 } as const;
+  const lines = [PR_COMMENT_MARK, `### Intentry verify: ${head}`, ""];
+  if (results.length) {
+    lines.push("| | Rule | Check | Details |", "|---|---|---|---|");
+    for (const r of [...results].sort((x, y) => order[x.status] - order[y.status])) {
+      const d = r.details.slice(0, max).map(cell);
+      if (r.details.length > max) d.push(`… and ${r.details.length - max} more`);
+      lines.push(`| ${icon[r.status]} | ${cell(r.text)} | \`${r.kind}\` | ${d.join("<br>") || " "} |`);
+    }
+    lines.push("", `${n("pass")} passed · ${n("violation")} violated · ${n("error")} errors · ${n("skipped")} skipped${n("warn") ? ` · ${n("warn")} shadow warnings` : ""}${opts.base ? ` · against \`${cell(opts.base)}\`` : ""}`);
+  } else lines.push("Attach a check with `intentry check add <id> ...` and commit `intentry.checks.json`.");
+  lines.push("", "<sub>Checks come from the base branch, so this change cannot weaken the checks that judge it. A pass means the check found nothing, not that the rule was fully respected.</sub>");
+  return lines.join("\n");
+}
+
 export function exitCodeFor(results: CheckResult[]): number {
   if (results.some((r) => r.status === "violation")) return 1;
   if (results.some((r) => r.status === "error")) return 2;

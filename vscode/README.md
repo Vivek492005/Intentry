@@ -6,7 +6,8 @@ A sidebar panel for the rules Intentry gives your AI coding agents.
   how often verify caught a violation, and which agent wrote a rule. Right-click to retire,
   accept or reject.
 - **Remember…** adds a rule (with conflict warnings).
-- **Verify changes** checks the working tree or staged changes. Command checks are not run
+- **Verify changes** checks the working tree or staged changes. Violations show in the Problems panel
+  (on the file they are in) and in the status bar; click the status bar item to verify again. Command checks are not run
   from the panel; use `intentry verify` in a terminal for those.
 - Refreshes when the hook, the MCP server or the CLI writes the ledger.
 

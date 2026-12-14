@@ -144,7 +144,10 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - uses: Vivek492005/Intentry@main   # pin to a release tag once one exists
+        with: { comment: "true" }          # optional: one PR comment, updated on each push
 ```
+
+Every run writes a table of the results to the job summary. With `comment: "true"` the same table is posted as a single pull request comment that later runs edit in place; the job needs `permissions: { pull-requests: write }`. On pull requests from forks the token is read-only, so the comment is skipped with a notice and the summary still has the result. `intentry verify --markdown out.md` writes the same table locally.
 
 The action reads the checks from the **base branch**, so a pull request cannot weaken the checks that judge it. Command checks stay off unless you set `allow-commands: "true"`; leave them off for pull requests from forks.
 

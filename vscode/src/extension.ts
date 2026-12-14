@@ -1,11 +1,31 @@
 import * as vscode from "vscode";
 import { execFile } from "node:child_process";
-import { groupItems, describe, summarize, resolveCli, shortId, type Item, type Group, type CheckResult } from "./model";
+import { groupItems, describe, summarize, resolveCli, shortId, problemsByFile, statusText, type Item, type Group, type CheckResult } from "./model";
 
 type Node = { kind: "group"; group: Group } | { kind: "item"; item: Item };
 interface CliResult { code: number; stdout: string; stderr: string }
 
 const out = vscode.window.createOutputChannel("Intentry");
+const problems = vscode.languages.createDiagnosticCollection("intentry");
+const status = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Left, 50);
+
+/** Put violations in the Problems panel (on the first line of each file: checks know files, not lines) and update the status bar. */
+function showResults(results: CheckResult[]): void {
+  const root = vscode.workspace.workspaceFolders?.[0]?.uri;
+  problems.clear();
+  if (root) {
+    for (const [file, list] of problemsByFile(results)) {
+      problems.set(vscode.Uri.joinPath(root, ...file.split("/")), list.map((p) => {
+        const d = new vscode.Diagnostic(new vscode.Range(0, 0, 0, 0), p.message, p.severity === "error" ? vscode.DiagnosticSeverity.Error : vscode.DiagnosticSeverity.Warning);
+        d.source = "intentry";
+        return d;
+      }));
+    }
+  }
+  status.text = statusText(results);
+  status.tooltip = summarize(results).message + "\nClick to verify again.";
+  status.show();
+}
 
 function workspace(): string | undefined {
   return vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
@@ -130,6 +150,7 @@ export function activate(ctx: vscode.ExtensionContext): void {
       let results: CheckResult[];
       try { results = JSON.parse(r.stdout) as CheckResult[]; }
       catch { void vscode.window.showErrorMessage(`Intentry: ${firstLine(r.stderr || r.stdout)}`); return; }
+      showResults(results);
       out.appendLine(`$ intentry verify ${mode.args.join(" ")}`);
       for (const x of results) out.appendLine(`${x.status.toUpperCase().padEnd(9)} [${x.kind}] ${x.text}${x.details.map((d) => `\n          ${d}`).join("")}`);
       const s = summarize(results);
@@ -142,6 +163,11 @@ export function activate(ctx: vscode.ExtensionContext): void {
   // Hook, MCP server and CLI all write the ledger; refresh when any of them does.
   const watcher = vscode.workspace.createFileSystemWatcher("**/.intentry/store.ledger.jsonl");
   ctx.subscriptions.push(watcher, watcher.onDidChange(() => rules.refresh()), watcher.onDidCreate(() => rules.refresh()));
+  status.command = "intentry.verify";
+  status.text = statusText([]);
+  status.tooltip = "Intentry: verify changes against your recorded rules";
+  status.show();
+  ctx.subscriptions.push(problems, status);
   void rules.refresh();
 }
 

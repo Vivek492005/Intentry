@@ -46,9 +46,9 @@ The hook, the MCP server and the CLI can write at the same time. `saveStore` dif
 
 | kind | how it is checked |
 |---|---|
-| `no-new-deps` | parses package.json, composer.json, requirements*.txt, pyproject.toml, Cargo.toml, go.mod at base vs now |
+| `no-new-deps` | parses package.json, composer.json, requirements*.txt, pyproject.toml, Pipfile, Cargo.toml, go.mod, pom.xml, build.gradle(.kts) at base vs now (Maven and Gradle as `group:artifact`; version bumps are not new dependencies) |
 | `protected-paths` | glob match over changed files, including untracked new files |
-| `public-api` | exported symbols at base vs now (pattern-based; new files and tests ignored) |
+| `public-api` | exported symbols at base vs now (pattern-based; new files and tests ignored). JS/TS exports, Python `__all__` or public names, Java `public` types and their public methods and fields as `Type.member` |
 | `command` | runs a human-approved command; skipped with `--no-commands` |
 
 A pass means "this check found nothing", not "the constraint was respected": checks are partial.

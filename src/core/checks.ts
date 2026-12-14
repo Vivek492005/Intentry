@@ -24,7 +24,10 @@ export interface CheckResult { id: string; text: string; kind: CheckSpec["kind"]
 
 // ---------- dependency manifests ----------
 
-const MANIFESTS = /(^|\/)(package\.json|composer\.json|requirements[^/]*\.txt|pyproject\.toml|Cargo\.toml|go\.mod)$/;
+const MANIFESTS = /(^|\/)(package\.json|composer\.json|requirements[^/]*\.txt|pyproject\.toml|Pipfile|Cargo\.toml|go\.mod|pom\.xml|build\.gradle(\.kts)?)$/;
+
+/** Gradle dependency configurations whose coordinates count as dependencies. */
+const GRADLE_CONF = /^\s*(implementation|api|compileOnly|runtimeOnly|testImplementation|testCompileOnly|testRuntimeOnly|annotationProcessor|kapt|ksp|compile|testCompile)\s*\(?\s*(?:platform\s*\(\s*)?["']([^"':\s]+):([^"':\s]+)(?::[^"']*)?["']/gm;
 
 function depsOf(path: string, text: string): Set<string> {
   const out = new Set<string>();
@@ -47,6 +50,16 @@ function depsOf(path: string, text: string): Set<string> {
         for (const q of arr[1]!.matchAll(/["']\s*([A-Za-z0-9][A-Za-z0-9._-]*)/g)) out.add(q[1]!.toLowerCase().replace(/_/g, "-"));
       }
       tomlTableKeys(text, /^\[tool\.poetry\.(?:dev-)?dependencies\]|^\[tool\.poetry\.group\.[^\]]+\.dependencies\]/).forEach((k) => k !== "python" && out.add(k.toLowerCase()));
+    } else if (name === "Pipfile") {
+      tomlTableKeys(text, /^\[(?:dev-)?packages\]/).forEach((k) => out.add(k.toLowerCase().replace(/_/g, "-")));
+    } else if (name === "pom.xml") {
+      // every <dependency> with a groupId and artifactId, wherever it sits (dependencies, dependencyManagement, plugins)
+      for (const d of text.replace(/<!--[\s\S]*?-->/g, "").matchAll(/<dependency>([\s\S]*?)<\/dependency>/g)) {
+        const g = /<groupId>\s*([^<\s]+)\s*<\/groupId>/.exec(d[1]!)?.[1], a = /<artifactId>\s*([^<\s]+)\s*<\/artifactId>/.exec(d[1]!)?.[1];
+        if (g && a) out.add(`${g}:${a}`);
+      }
+    } else if (name === "build.gradle" || name === "build.gradle.kts") {
+      for (const m of text.replace(/\/\/.*$/gm, "").matchAll(GRADLE_CONF)) out.add(`${m[2]}:${m[3]}`);
     } else if (name === "Cargo.toml") {
       tomlTableKeys(text, /^\[(?:dev-|build-)?dependencies\]|^\[target\.[^\]]+\.(?:dev-)?dependencies\]/).forEach((k) => out.add(k));
       for (const m of text.matchAll(/^\[(?:dev-|build-)?dependencies\.([A-Za-z0-9_-]+)\]/gm)) out.add(m[1]!);
@@ -114,10 +127,23 @@ export function touchedProtected(repo: RepoView, paths: string[]): string[] {
 
 // ---------- public API ----------
 
-const API_FILE = /\.(ts|tsx|mts|cts|js|jsx|mjs|cjs|py)$/;
+const API_FILE = /\.(ts|tsx|mts|cts|js|jsx|mjs|cjs|py|java)$/;
+
+const JAVA_MODS = "(?:(?:static|final|abstract|sealed|non-sealed|strictfp|synchronized|native|default)\\s+)*";
 
 export function exportedSymbols(path: string, text: string): Set<string> {
   const out = new Set<string>();
+  if (path.endsWith(".java")) {
+    // public types, and public methods and fields as Type.member (overloads share a name)
+    const src = text.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/.*$/gm, "");
+    const type = new RegExp(`^\\s*public\\s+${JAVA_MODS}(?:class|interface|enum|record|@interface)\\s+([A-Za-z_]\\w*)`, "m").exec(src)?.[1] ?? path.split("/").pop()!.replace(/\.java$/, "");
+    for (const m of src.matchAll(new RegExp(`^\\s*public\\s+${JAVA_MODS}(?:class|interface|enum|record|@interface)\\s+([A-Za-z_]\\w*)`, "gm"))) out.add(m[1]!);
+    for (const m of src.matchAll(new RegExp(`^\\s*public\\s+${JAVA_MODS}(?:<[^>]+>\\s+)?(?:[\\w.$]+(?:<[^;{}()]*>)?(?:\\[\\])*\\s+)?([A-Za-z_]\\w*)\\s*(\\(|=|;)`, "gm"))) {
+      if (/^(class|interface|enum|record)$/.test(m[1]!)) continue;
+      out.add(`${type}.${m[1]}${m[2] === "(" ? "()" : ""}`);
+    }
+    return out;
+  }
   if (path.endsWith(".py")) {
     const all = /^__all__\s*=\s*[[(]([\s\S]*?)[\])]/m.exec(text);
     if (all) { for (const m of all[1]!.matchAll(/["']([A-Za-z_]\w*)["']/g)) out.add(m[1]!); return out; }

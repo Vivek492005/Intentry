@@ -10,6 +10,14 @@ inputs:
     description: Also run human-approved `command` checks. Off by default; only enable on trusted (non-fork) events.
     required: false
     default: "false"
+  comment:
+    description: Post the result as one pull request comment, updated on each push. Needs "pull-requests write" permission; on forks it is skipped with a notice. The job summary is always written.
+    required: false
+    default: "false"
+  github-token:
+    description: Token used to post the comment.
+    required: false
+    default: ${{ github.token }}
 runs:
   using: composite
   steps:
@@ -20,6 +28,7 @@ runs:
         npm ci --ignore-scripts --no-audit --no-fund
         npm run build
     - name: Verify
+      id: verify
       shell: bash
       env:
         INPUT_BASE: ${{ inputs.base }}
@@ -37,4 +46,30 @@ runs:
         fi
         flags=(--base "$base" --checks-file "$checks" --no-record)
         [ "$INPUT_ALLOW_COMMANDS" = "true" ] || flags+=(--no-commands)
+        md="$RUNNER_TEMP/intentry-verify.md"
+        flags+=(--markdown "$md")
+        set +e
         node "$GITHUB_ACTION_PATH/dist/cli.js" verify "${flags[@]}"
+        code=$?
+        set -e
+        [ -f "$md" ] && cat "$md" >> "$GITHUB_STEP_SUMMARY" && echo "markdown=$md" >> "$GITHUB_OUTPUT"
+        echo "code=$code" >> "$GITHUB_OUTPUT"
+    - name: Comment on the pull request
+      if: always() && inputs.comment == 'true' && github.event.pull_request.number && steps.verify.outputs.markdown
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.github-token }}
+        PR: ${{ github.event.pull_request.number }}
+        REPO: ${{ github.repository }}
+        MD: ${{ steps.verify.outputs.markdown }}
+      run: |
+        # one comment per PR: find ours by its hidden marker and edit it, else create it
+        id=$(gh api "repos/$REPO/issues/$PR/comments" --paginate --jq '.[] | select(.body | startswith("<!-- intentry-verify -->")) | .id' 2>/dev/null | head -n1) || id=""
+        body=$(jq -Rs '{body: .}' < "$MD")
+        if [ -n "$id" ]; then ok=$(echo "$body" | gh api -X PATCH "repos/$REPO/issues/comments/$id" --input - >/dev/null 2>&1 && echo y || true)
+        else ok=$(echo "$body" | gh api -X POST "repos/$REPO/issues/$PR/comments" --input - >/dev/null 2>&1 && echo y || true); fi
+        [ "$ok" = y ] || echo "::notice::Could not post the Intentry comment (fork PR or missing 'pull-requests: write'). The job summary has the result."
+    - name: Result
+      if: always() && steps.verify.outputs.code
+      shell: bash
+      run: exit ${{ steps.verify.outputs.code }}

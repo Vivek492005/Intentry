@@ -2,6 +2,14 @@
 
 All notable changes. Versions follow [semver](https://semver.org/); before 1.0, minor versions may break things.
 
+## Unreleased
+
+### Added
+- `no-new-deps` reads Maven `pom.xml`, Gradle `build.gradle` / `build.gradle.kts` and `Pipfile`.
+- `public-api` covers Java: public types, and their public methods and fields.
+- `intentry verify --markdown FILE` writes the result as a markdown table.
+- GitHub Action: the table goes to the job summary on every run, and with `comment: "true"` to one pull request comment that later runs update.
+
 ## 0.4.1 (2026-12-13)
 
 ### Fixed

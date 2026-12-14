@@ -14,7 +14,7 @@ export interface Item {
   verify?: { passes: number; violations: number; lastResult?: string };
 }
 export interface Group { key: string; label: string; items: Item[] }
-export interface CheckResult { id: string; text: string; kind: string; status: "pass" | "violation" | "warn" | "error" | "skipped"; details: string[] }
+export interface CheckResult { id: string; text: string; kind: string; status: "pass" | "violation" | "warn" | "error" | "skipped"; details: string[]; files?: string[] }
 
 const ORDER: [string, string][] = [["pending", "Waiting for review"], ["constraint", "Constraints"], ["decision", "Decisions"], ["doc", "Docs"]];
 
@@ -45,6 +45,31 @@ export function summarize(results: CheckResult[]): { level: "info" | "warning" |
   if (e) return { level: "warning", message: `Intentry: ${e} check${e > 1 ? "s" : ""} could not run (${n("pass")} passed).` };
   if (w) return { level: "warning", message: `Intentry: ${n("pass")} passed, ${w} shadow-mode warning${w > 1 ? "s" : ""} (not blocking).` };
   return { level: "info", message: `Intentry: all ${n("pass")} checks passed.` };
+}
+
+export interface Problem { severity: "error" | "warning"; message: string }
+
+/** Violations (errors) and shadow warnings, keyed by the repo-relative file they are in. Results that name no file add none. */
+export function problemsByFile(results: CheckResult[]): Map<string, Problem[]> {
+  const out = new Map<string, Problem[]>();
+  for (const r of results) {
+    if (r.status !== "violation" && r.status !== "warn") continue;
+    for (const file of r.files ?? []) {
+      const own = r.details.filter((d) => d.includes(file));
+      const message = `${r.text} [${r.kind}]${(own.length ? own : r.details).filter((d) => !d.startsWith("(shadow")).map((d) => `\n${d}`).join("")}`;
+      out.set(file, [...(out.get(file) ?? []), { severity: r.status === "violation" ? "error" : "warning", message }]);
+    }
+  }
+  return out;
+}
+
+/** The status bar text after a verify run (codicon syntax). */
+export function statusText(results: CheckResult[]): string {
+  const n = (s: CheckResult["status"]) => results.filter((r) => r.status === s).length;
+  if (!results.length) return "$(checklist) Intentry";
+  if (n("violation")) return `$(error) Intentry: ${n("violation")} violated`;
+  if (n("error")) return `$(warning) Intentry: ${n("error")} could not run`;
+  return `$(pass) Intentry: ${n("pass")}/${results.length}`;
 }
 
 /** Where the CLI is: the explicit setting, else the workspace's own install. Never a PATH or shell lookup. */
