@@ -1,0 +1,16 @@
+# Intentry checks its own pull requests with the released action (dogfooding).
+name: intentry
+on: pull_request
+permissions:
+  contents: read
+  pull-requests: write   # one comment per PR, updated on each push; read-only on forks, where it is skipped
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: Vivek492005/Intentry@v0.5.0
+        with: { comment: "true" }

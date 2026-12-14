@@ -1,0 +1,7 @@
+{
+  "version": 1,
+  "checks": [
+    { "id": "dogfood-tests", "text": "Never skip or weaken tests, CI or coverage", "check": { "kind": "no-loosening" } },
+    { "id": "dogfood-deps", "text": "Do not add dependencies without discussing it first", "check": { "kind": "no-new-deps" } }
+  ]
+}
