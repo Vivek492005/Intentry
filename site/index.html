@@ -373,7 +373,7 @@
     <div class="head">
       <p class="num">Compared, honestly</p>
       <h2 class="lines">Why not just a <code>CLAUDE.md</code>?</h2>
-      <p class="head-sub">A rules file is free, built in, and often enough. Intentry adds two things a file can't: picking the rules that matter for this prompt, and checking the diff. Whether that changes what agents do is what the study below measures.</p>
+      <p class="head-sub">A rules file is free, built in, and often enough. Intentry adds two things a file can't: ranking the rules for each prompt within a token budget, and checking the diff. Whether that changes what agents do is what the study below measures.</p>
     </div>
     <div class="cmp-scroll">
     <table class="cmp">
@@ -381,7 +381,7 @@
       <tbody>
         <tr><th scope="row">Setup</th><td class="y">None, built in</td><td class="y">None, built in</td><td class="m">Install, then <code>intentry init</code></td></tr>
         <tr><th scope="row">Which agents read it</th><td class="m">Claude Code reads <code>CLAUDE.md</code>; Codex and others read <code>AGENTS.md</code></td><td class="m">Cursor</td><td class="y">Any MCP client, plus a Claude Code hook</td></tr>
-        <tr><th scope="row">What goes into the context</th><td class="m">The whole file, every session</td><td class="y">Always-on rules, plus rules matched by file globs or picked by the agent</td><td class="y">The rules ranked relevant to this prompt, within a token budget</td></tr>
+        <tr><th scope="row">What goes into the context</th><td class="m">The whole file, every session</td><td class="y">Always-on rules, plus rules matched by file globs or picked by the agent</td><td class="m">Every hard rule that fits a 500-token budget, most relevant first; other notes only when they match the prompt. With a small ledger that is all of them.</td></tr>
         <tr><th scope="row">Checks the diff</th><td class="n">No (unless you write your own hook or CI)</td><td class="n">No</td><td class="y">Yes, for checkable rules: dependencies, paths, public API, weakened tests, approved commands</td></tr>
         <tr><th scope="row">A PR can weaken its own checks</th><td class="na">n/a</td><td class="na">n/a</td><td class="y">No: CI reads the checks from the base branch</td></tr>
         <tr><th scope="row">Rules that go stale</th><td class="n">Stay until someone edits the file</td><td class="n">Stay until someone edits the file</td><td class="m">Task rules expire; <code>intentry renames</code> flags moved paths</td></tr>

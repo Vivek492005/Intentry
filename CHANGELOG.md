@@ -2,6 +2,11 @@
 
 All notable changes. Versions follow [semver](https://semver.org/); before 1.0, minor versions may break things.
 
+## Unreleased
+
+### Fixed
+- `import` (found by running Intentry on its own repo): a list item stays one rule across sentences; no split at "e.g."; `snake_case` and `INTENTRY_AGENT` keep their underscores; no markdown residue; backlog, roadmap and changelog sections and "AC:" lines are skipped; items under a rules or invariants heading count as constraints.
+
 ## 0.5.0 (2026-12-14)
 
 ### Added

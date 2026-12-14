@@ -31,7 +31,8 @@ export type FactKind = "constraint" | "decision";
 /** Split free text into candidate sentences (bullets, lines, sentence ends). */
 export function sentences(text: string, min = 8, max = 300): string[] {
   return text
-    .split(/(?<=[.!?।])\s+|\n+/)
+    // not after common abbreviations ("e.g. ~/.codex" is one sentence)
+    .split(/(?<!\b(?:e\.g|i\.e|etc|vs|cf|incl|approx|Mr|Ms|Dr)\.)(?<=[.!?।])\s+|\n+/)
     .map((s) => s.replace(/^\s*(?:[-*+•]|\d+[.)])\s+/, "").replace(/\s+/g, " ").trim())
     .filter((s) => s.length >= min && s.length <= max);
 }
