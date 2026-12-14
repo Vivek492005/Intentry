@@ -1,8 +1,8 @@
 # Proposal: running the P0 sessions with a scripted orchestrator
 
-**Status: proposal, NOT adopted.** Nothing here changes the frozen protocol (tag `p0-prereg`).
-It becomes a deviation only if the study owner approves it, and then it is logged in
-PROTOCOL.md §12 with the date, *before* any automated session runs.
+**Status: withdrawn 14 Dec 2026** after the first pilot run: the app adds framing text to every started session (see PROTOCOL.md §12). Kept as a record.
+It was approved by the study owner and logged in
+PROTOCOL.md §12 with the date, before any automated session ran.
 
 Drafted 14 Dec 2026.
 
