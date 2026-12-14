@@ -120,8 +120,8 @@ const countIO = new IntersectionObserver((entries) => {
 $$("[data-count]").forEach((el) => countIO.observe(el));
 
 /* ---------- works with: pinned, one integration per screen, the section takes its colour ---------- */
-const wwSection = $("#works"), wwSpace = $(".ww-space"), wwItems = $$(".ww-items li"), wwFrame = $(".ww-frame"), wwCount = $(".ww-count");
-const wwSnips = wwItems.map((li) => { const s = li.querySelector(".ww-snip").cloneNode(true); wwFrame.append(s); return s; });
+const wwSection = $("#works"), wwSpace = $(".ww-space"), wwItems = $$(".ww-items > li"), wwFrame = $(".ww-frame"), wwCount = $(".ww-count");
+const wwSnips = wwItems.map((li) => { const s = li.querySelector(".ww-shot").cloneNode(true); wwFrame.append(s); return s; });
 let wwIndex = -1;
 function setWorks(i) {
   if (i === wwIndex) return;
@@ -147,7 +147,10 @@ function updateWorks() {
 setWorks(0);
 
 /* ---------- features: pinned horizontal gallery on wide screens; a native swipe list otherwise ---------- */
-const pinSpace = $(".pin-space"), track = $(".feats.track"), panels = $$(".feats.track li"), cardArt = $$(".feats.track .card-media pre");
+const pinSpace = $(".pin-space"), track = $(".feats.track"), panels = $$(".feats.track > li"), cardArt = $$(".feats.track .card-media .mk");
+/* mockups play their rows in when they come into view (the pinned Works-with screen is switched by setWorks) */
+const mockIO = new IntersectionObserver((entries) => { for (const e of entries) if (e.isIntersecting) { e.target.classList.add("on"); mockIO.unobserve(e.target); } }, { threshold: 0.3 });
+$$(".card-media, .ww-items .ww-shot").forEach((el) => mockIO.observe(el));
 const galBar = $(".gal-bar"), galCount = $(".gal-count");
 let pinDist = 0;
 function setGalleryProgress(p) {
@@ -206,12 +209,15 @@ if (finePointer) {
 }
 const logo3d = $(".logo3d"), logoSpin = $(".logo3d-spin");
 const LOGO = '<path d="M3 15.5 12 20l9-4.5M3 11.5 12 16l9-4.5M12 3 3 7.5 12 12l9-4.5z" fill="none" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"/>';
-const LAYERS = 18;
-for (let k = 0; k < LAYERS; k++) {
-  // back layers darker, the front face in the accent: a solid, extruded mark from flat copies
-  const shade = k === LAYERS - 1 ? "#6f93ff" : `hsl(36 10% ${12 + (k / LAYERS) * 34}%)`;
-  logoSpin.insertAdjacentHTML("beforeend", `<svg viewBox="0 0 24 24" style="transform:translateZ(${(k - LAYERS / 2) * 1.6}px)" stroke="${shade}">${LOGO}</svg>`);
-}
+// one crisp mark: a gradient stroke with a soft glow, a glint that runs along its lines, and sparkles around it
+logoSpin.innerHTML = `<svg class="logo-mark" viewBox="-2 -2 28 28">
+  <defs><linearGradient id="lg-mark" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#9db6ff"/><stop offset=".55" stop-color="#6f93ff"/><stop offset="1" stop-color="#b48cff"/></linearGradient></defs>
+  <g stroke="url(#lg-mark)" class="logo-base">${LOGO}</g>
+  <g stroke="#fff" class="logo-glint">${LOGO.replace('stroke-width="1.7"', 'stroke-width="1.1" pathLength="100"')}</g>
+</svg>`;
+const SPARKS = [[8, 14, 1], [86, 10, 0.7], [94, 58, 1.1], [12, 78, 0.8], [50, -4, 0.6], [70, 92, 0.9], [-4, 40, 0.7], [62, 30, 0.5], [30, 50, 0.45]];
+SPARKS.forEach(([x, y, s], i) => logoSpin.insertAdjacentHTML("beforeend",
+  `<i class="spark" style="left:${x}%;top:${y}%;--s:${s};animation-delay:${(i * 0.37) % 2.4}s"></i>`));
 let tiltX = 0, tiltY = 0;
 if (finePointer && !reduce) releases.addEventListener("pointermove", (e) => {
   tiltY = (e.clientX / window.innerWidth - 0.5) * 24; tiltX = (e.clientY / window.innerHeight - 0.5) * -16;
@@ -219,21 +225,105 @@ if (finePointer && !reduce) releases.addEventListener("pointermove", (e) => {
 function updateReleases() {
   const r = releases.getBoundingClientRect();
   const p = clamp((window.innerHeight - r.top) / (r.height + window.innerHeight));
-  const travel = Math.max(0, r.height - logo3d.offsetHeight);
+  const travel = Math.max(0, r.height - logo3d.offsetHeight - logo3d.offsetTop - 60) * 0.7;
   logo3d.style.transform = `translate3d(0,${(travel * clamp(p * 1.25 - 0.1)).toFixed(1)}px,0)`;
-  logoSpin.style.transform = reduce ? "rotateX(14deg) rotateY(-28deg)" : `rotateX(${(16 - p * 34 + tiltX).toFixed(2)}deg) rotateY(${(-120 + p * 300 + tiltY).toFixed(2)}deg)`;
+  logoSpin.style.transform = reduce ? "rotateX(14deg) rotateY(-28deg)" : `rotateX(${(18 - p * 30 + tiltX).toFixed(2)}deg) rotateY(${(-26 + p * 52 + tiltY).toFixed(2)}deg) rotateZ(${(Math.sin(p * Math.PI * 2) * 4).toFixed(2)}deg)`;
+}
+
+/* ---------- manifesto: words darken as you read down, a rule line fills, the icon plays ---------- */
+const mfRows = $$(".mf-row");
+const mfWords = mfRows.map((row) => $$(".mf-text .w > span", row));
+const mfIO = new IntersectionObserver((entries) => { for (const e of entries) e.target.classList.toggle("on", e.isIntersecting); }, { threshold: 0.35 });
+mfRows.forEach((row) => mfIO.observe(row));
+function updateManifesto() {
+  if (reduce) return;
+  const vh = window.innerHeight;
+  mfRows.forEach((row, k) => {
+    const r = row.getBoundingClientRect();
+    if (r.bottom < -50 || r.top > vh + 50) return;
+    const p = clamp((vh * 0.88 - r.top) / (vh * 0.55));
+    row.style.setProperty("--p", p.toFixed(3));
+    const ws = mfWords[k], n = ws.length;
+    ws.forEach((w, j) => { w.style.opacity = (0.16 + 0.84 * clamp(p * (n + 4) - j)).toFixed(2); });
+  });
 }
 
 /* ---------- footer: the wordmark climbs out of the bottom edge as you arrive ---------- */
 const foot = $(".foot"), footLetters = $$(".foot-mark span");
 function updateFoot() {
   if (reduce) return;
-  const r = foot.getBoundingClientRect();
-  const p = clamp((window.innerHeight - r.top) / r.height);
+  // measured from the bottom of the page, so the letters are fully up when you can't scroll any further
+  const doc = document.documentElement, left = doc.scrollHeight - (window.scrollY + window.innerHeight);
+  const p = clamp(1 - left / (window.innerHeight * 0.7));
   footLetters.forEach((s, i) => {
-    const t = easeOut(clamp(p * 1.5 - 0.35 - i * 0.045));
+    const t = easeOut(clamp(p * 1.55 - i * 0.06 - 0.12));
     s.style.setProperty("--y", `${((1 - t) * 70).toFixed(1)}%`);
   });
+}
+
+/* ---------- footer companion: Inty hops along the wordmark, follows the pointer and dances when it stops ---------- */
+const pet = document.createElement("div");
+pet.className = "pet"; pet.setAttribute("aria-hidden", "true");
+pet.innerHTML = `<span class="pet-say">hi! I check every diff</span><svg viewBox="0 0 64 74">
+  <path class="pet-ant" d="M32 15V6"/><path class="pet-star" d="M32 0l1.6 3.4L37 5l-3.4 1.6L32 10l-1.6-3.4L27 5l3.4-1.6z"/>
+  <path class="arm arm-l" d="M10 40c-6-1-9-6-8-11"/><path class="arm arm-r" d="M54 40c6-1 9-6 8-11"/>
+  <rect class="pet-body" x="8" y="15" width="48" height="46" rx="17"/>
+  <rect class="pet-visor" x="15" y="24" width="34" height="21" rx="10"/>
+  <ellipse class="eye" cx="25" cy="34" rx="3.2" ry="4"/><ellipse class="eye" cx="39" cy="34" rx="3.2" ry="4"/>
+  <circle class="cheek" cx="20" cy="41" r="2.4"/><circle class="cheek" cx="44" cy="41" r="2.4"/>
+  <path class="mouth" d="M28.5 40.5q3.5 3 7 0"/>
+  <rect class="pet-book" x="25" y="49" width="14" height="8" rx="1.6"/><path class="pet-line" d="M28 52h8M28 54.5h5"/>
+  <ellipse class="foot-l" cx="22" cy="65" rx="6.5" ry="3.6"/><ellipse class="foot-r" cx="42" cy="65" rx="6.5" ry="3.6"/>
+</svg>`;
+foot.append(pet);
+const petState = { x: null, target: null, phase: 0, face: 1, letter: -1, raf: 0, last: 0, on: false };
+foot.addEventListener("pointermove", (e) => { petState.target = e.clientX - foot.getBoundingClientRect().left; });
+foot.addEventListener("pointerleave", () => { petState.target = null; });
+pet.addEventListener("click", () => { pet.classList.remove("flip"); void pet.offsetWidth; pet.classList.add("flip"); });
+pet.addEventListener("animationend", (e) => { if (e.animationName === "pet-flip") pet.classList.remove("flip"); });
+function petGround(x, fr) {
+  // the top of the letter under x (letters move while they climb, so measure every frame)
+  let best = null, bestD = 1e9, idx = -1;
+  footLetters.forEach((s, i) => {
+    const r = s.getBoundingClientRect(), cx = r.left - fr.left + r.width / 2, d = Math.abs(cx - x);
+    if (d < bestD) { bestD = d; best = r; idx = i; }
+  });
+  return { top: best.top - fr.top + best.height * 0.1, idx };
+}
+function petFrame(now) {
+  petState.raf = 0;
+  const dt = Math.min(0.05, (now - (petState.last || now)) / 1000); petState.last = now;
+  const fr = foot.getBoundingClientRect(), w = pet.offsetWidth, h = pet.offsetHeight;
+  const minX = w, maxX = fr.width - w;
+  if (petState.x === null) petState.x = minX + 40;
+  const wander = minX + (Math.sin(now / 5200) * 0.5 + 0.5) * (maxX - minX);
+  const target = clamp(petState.target ?? wander, minX, maxX);
+  const dx = target - petState.x, speed = Math.max(-380, Math.min(380, dx * 3.2));
+  const moving = Math.abs(speed) > 26;
+  petState.x += speed * dt;
+  if (moving) petState.face = speed > 0 ? 1 : -1;
+  const prev = Math.sin(petState.phase * Math.PI);
+  if (moving) petState.phase += dt * Math.abs(speed) / 70; else petState.phase = 0;
+  const hop = moving ? -Math.abs(Math.sin(petState.phase * Math.PI)) * 22 : 0;
+  const g = petGround(petState.x, fr);
+  // landing on a letter makes it dip
+  if (moving && prev > 0 && Math.sin(petState.phase * Math.PI) <= 0 || g.idx !== petState.letter) {
+    const s = footLetters[g.idx]; s.classList.add("bump"); setTimeout(() => s.classList.remove("bump"), 180);
+    petState.letter = g.idx;
+  }
+  pet.classList.toggle("dance", !moving);
+  pet.classList.toggle("walk", moving);
+  pet.style.setProperty("--face", String(petState.face));
+  pet.style.transform = `translate3d(${(petState.x - w / 2).toFixed(1)}px,${(g.top - h + 6 + hop).toFixed(1)}px,0)`;
+  if (petState.on) petState.raf = requestAnimationFrame(petFrame);
+}
+if (!reduce) {
+  new IntersectionObserver(([e]) => {
+    petState.on = e.isIntersecting;
+    if (petState.on && !petState.raf) { petState.last = 0; petState.raf = requestAnimationFrame(petFrame); }
+  }).observe(foot);
+} else {
+  requestAnimationFrame(() => { const fr = foot.getBoundingClientRect(); petState.x = pet.offsetWidth * 1.4; const g = petGround(petState.x, fr); pet.style.transform = `translate3d(${petState.x - pet.offsetWidth / 2}px,${g.top - pet.offsetHeight + 6}px,0)`; });
 }
 
 /* ---------- scroll -> stage ---------- */
@@ -257,6 +347,7 @@ function onScroll() {
   updateGallery();
   updateReleases();
   updateFoot();
+  updateManifesto();
   const p = stageNow();
   rail.classList.toggle("on", p > 0.6 && p < 3.6);
   railFill.parentElement.style.setProperty("--p", String(clamp((p - 1) / 2)));

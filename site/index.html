@@ -142,33 +142,54 @@
               <h3>Claude Code</h3>
               <p class="ww-tags"><span>Prompt hook</span><span>MCP server</span><span>Risk briefing</span><span>Agent attribution</span></p>
               <a class="pill" href="https://github.com/Vivek492005/Intentry#quick-start"><span>Set it up</span><i></i></a>
-              <pre class="ww-snip"><code><span class="c-p">$</span> intentry init --claude
-<span class="c-dim">wrote .mcp.json
-wrote .claude/settings.json (hook)</span></code></pre>
+              <div class="ww-shot"><div class="mk mk-agent"><div class="mk-bar"><i></i><i></i><i></i><span>agent session · ~/shop-api</span><em>Claude Code</em></div><div class="mk-body">
+<div class="mk-msg you r" style="--d:0"><b>you</b><p>add retries to the payment client</p></div>
+<div class="mk-hook r" style="--d:1"><span>◆ intentry hook · 3 rules added to context</span><ul>
+<li><span class="bd c">constraint</span>no new dependencies</li>
+<li><span class="bd d">decision</span>http calls go through src/http</li>
+<li><span class="bd e">error</span>ECONNRESET on retry → back off</li></ul></div>
+<div class="mk-msg agent r" style="--d:2"><b>agent</b><p>I'll add exponential backoff to the existing fetch wrapper, without a new package.<span class="mk-caret"></span></p></div>
+<div class="mk-tool r" style="--d:3"><span>Edit</span>src/http/client.ts <em class="add">+18</em> <em class="del">−3</em></div>
+<div class="mk-check ok r" style="--d:4">✓ intentry verify · PASS · 4 checks</div></div><div class="mk-input">Ask the agent…</div></div></div>
             </li>
             <li data-tone="#dcccd9">
               <h3>Cursor &amp; VS Code</h3>
               <p class="ww-tags"><span>MCP server</span><span>VS Code panel</span><span>Verify from the sidebar</span></p>
               <a class="pill" href="https://github.com/Vivek492005/Intentry#quick-start"><span>Set it up</span><i></i></a>
-              <pre class="ww-snip"><code><span class="c-p">$</span> intentry init --cursor --vscode
-<span class="c-dim">wrote .cursor/mcp.json
-wrote .vscode/mcp.json</span></code></pre>
+              <div class="ww-shot"><div class="mk mk-editor"><div class="mk-bar"><i></i><i></i><i></i><span>client.ts · shop-api</span><em>VS Code · Cursor</em></div><div class="mk-split">
+<div class="mk-code"><div><span class="k">import</span> { request } <span class="k">from</span> <span class="s">"./http"</span>;</div>
+<div class="add r" style="--d:0"><span class="k">import</span> pRetry <span class="k">from</span> <span class="s">"p-retry"</span>;</div>
+<div> </div><div><span class="k">export async function</span> charge(order) {</div>
+<div>  <span class="k">return</span> pRetry(() =&gt; request(<span class="s">"/charge"</span>, order));</div><div>}</div></div>
+<div class="mk-side"><h6>INTENTRY</h6>
+<div class="mk-row r" style="--d:1"><span>constraints</span><b>12</b></div><div class="mk-row r" style="--d:2"><span>decisions</span><b>5</b></div>
+<div class="mk-row r" style="--d:3"><span>broken (30d)</span><b style="color:#c23b22">3</b></div>
+<span class="mk-btn r" style="--d:4">Verify</span>
+<div class="mk-row hl-no r" style="--d:5"><span class="bd no">fail</span>no-new-deps · p-retry</div></div></div></div></div>
             </li>
             <li data-tone="#d6dde8">
               <h3>Codex &amp; any MCP client</h3>
               <p class="ww-tags"><span>MCP tools</span><span>Briefs</span><span>Rescue</span><span>Repo map</span></p>
               <a class="pill" href="https://github.com/Vivek492005/Intentry#quick-start"><span>Set it up</span><i></i></a>
-              <pre class="ww-snip"><code><span class="c-p">$</span> intentry init --codex
-<span class="c-dim"># prints the block for ~/.codex/config.toml
-# Intentry never edits your home folder</span></code></pre>
+              <div class="ww-shot"><div class="mk mk-agent"><div class="mk-bar"><i></i><i></i><i></i><span>agent session · any MCP client</span><em>Codex · MCP</em></div><div class="mk-body">
+<div class="mk-msg you r" style="--d:0"><b>you</b><p>the slug test fails on accented input</p></div>
+<div class="mk-tool r" style="--d:1"><span>tool</span>intentry_brief({ task: "fix slug" })</div>
+<div class="mk-hook r" style="--d:2"><span>◆ brief</span><ul>
+<li><span class="bd e">seen 2×</span>TypeError in slugify on "é"</li>
+<li><span class="bd c">constraint</span>never weaken a failing test</li>
+<li><span class="bd t">map</span>src/text/slug.ts · test/slug.test.ts</li></ul></div>
+<div class="mk-msg agent r" style="--d:3"><b>agent</b><p>Same bug as last week. Fixing slugify; the test stays as it is.<span class="mk-caret"></span></p></div></div></div></div>
             </li>
             <li data-tone="#eadfc4">
               <h3>Git &amp; GitHub Actions</h3>
               <p class="ww-tags"><span>Pre-commit hook</span><span>Base-branch checks</span><span>No commands from forks</span></p>
               <a class="pill" href="https://github.com/Vivek492005/Intentry#verify-in-ci-experimental"><span>See the Action</span><i></i></a>
-              <pre class="ww-snip"><code><span class="c-dim">- uses: actions/checkout@v4
-  with: { fetch-depth: 0 }</span>
-- uses: Vivek492005/Intentry@main</code></pre>
+              <div class="ww-shot"><div class="mk mk-pr"><div class="mk-bar"><i></i><i></i><i></i><span>pull request #42 · add retry to payment client</span><em>GitHub Actions</em></div><div class="mk-body">
+<div class="mk-ci r" style="--d:0"><i class="ok">✓</i>build<small>1m 12s</small></div>
+<div class="mk-ci r" style="--d:1"><i class="ok">✓</i>unit tests<small>2m 40s</small></div>
+<div class="mk-ci r" style="--d:2"><i class="no">✕</i>intentry / verify<small>no-new-deps</small></div>
+<div class="mk-bot r" style="--d:3"><b>intentry</b>1 rule broken: <code>package.json</code> adds <code>left-pad</code>. Checks are read from <code>main</code>, so this branch can't relax them.</div>
+<div class="mk-merge r" style="--d:4">Merging is blocked</div></div></div></div>
             </li>
           </ol>
         </div>
@@ -187,52 +208,62 @@ wrote .vscode/mcp.json</span></code></pre>
       <h2 class="lines">Small, local, and honest about what is finished.</h2>
     </div>
     <ul class="feats track" aria-label="Features">
-      <li><div class="card-media"><pre>TypeError: x is
-  not a function
-<b>&rarr; direct fix
-&rarr; diagnose first
-&rarr; test first</b></pre></div><div class="card-meta"><span class="tag">stable</span><span>Briefs</span></div><h3>Error-aware briefs</h3><p>Parses errors from Python, JS/TS, Java, Rust, Go, C/C++, npm, pip and SQL, then writes a direct-fix, diagnose-first or test-first brief.</p></li>
-      <li><div class="card-media"><pre>goal
-decisions
-constraints
-failed attempts
-<b>open question</b></pre></div><div class="card-meta"><span class="tag">stable</span><span>Rescue</span></div><h3>Rescue a derailed chat</h3><p>Turns a long conversation into its goal, decisions, constraints, failed attempts and the open question, so you can restart clean.</p></li>
-      <li><div class="card-media"><pre>token = "sk-<b>&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;</b>"
-jwt   = "<b>&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;</b>"
-<b>[REDACTED]</b></pre></div><div class="card-meta"><span class="tag">stable</span><span>Privacy</span></div><h3>Secret redaction</h3><p>Keys, tokens, JWTs, private keys and high-entropy strings are removed before anything is stored or sent. Defence in depth, not a guarantee.</p></li>
-      <li><div class="card-media"><pre>store.ledger.jsonl
-+ add   human
-+ add   claude-code
-<b>! contradicts ci_9a41</b></pre></div><div class="card-meta"><span class="tag">stable</span><span>Ledger</span></div><h3>Append-only ledger</h3><p>Every change is an event with an author and a time, and contradicting rules get a warning instead of a silent overwrite. Rules captured from commits or chats wait for your consent.</p></li>
-      <li><div class="card-media"><pre>no-new-deps
-protected-paths
-public-api
-<b>no-loosening</b></pre></div><div class="card-meta"><span class="tag exp">experimental</span><span>Checks</span></div><h3>Executable checks</h3><p>No new dependencies, protected paths, a stable public API, a human-approved test command, and <code>no-loosening</code>: fewer assertions, added skips, softened CI or lower coverage. On every commit and in CI.</p></li>
-      <li><div class="card-media"><pre><span>$</span> intentry checks selftest
-<b>OK</b>  catches 3/3 violations
-<b>OK</b>  passes 3/3 near misses</pre></div><div class="card-meta"><span class="tag exp">new &middot; experimental</span><span>Trust</span></div><h3>Checks that prove themselves</h3><p><code>checks selftest</code> plants violations and near misses to show a check catches what it claims. A new check can run warn-only, replay over past commits, and block only once labelled hits clear a bar you set first.</p></li>
-      <li><div class="card-media"><pre>INTENTRY_AGENT=claude-code
-<span>$</span> intentry check rm ci_7337
-<b>refused: only a human can
-loosen a check</b></pre></div><div class="card-meta"><span class="tag exp">new &middot; experimental</span><span>Guards</span></div><h3>Agents can&rsquo;t loosen the guards</h3><p>An agent may add a check, never remove, retire, replace or waive one. Exceptions are a human&rsquo;s call, need a reason, and expire within 90 days; <code>verify</code> says when they end.</p></li>
-      <li><div class="card-media"><pre><span>$</span> git mv migrations db/migrations
-<span>$</span> intentry renames
-<b>migrations/ &rarr; db/migrations/</b></pre></div><div class="card-meta"><span class="tag exp">new &middot; experimental</span><span>Upkeep</span></div><h3>Rules that follow renames</h3><p>When git shows <code>migrations/</code> moved to <code>db/migrations/</code>, Intentry proposes the same rule with the new path instead of letting it guard nothing. Paths that point at nothing are listed.</p></li>
-      <li><div class="card-media"><pre>heads-up before you start:
-<b>broken 3 times this month
-in db/</b></pre></div><div class="card-meta"><span class="tag exp">new &middot; experimental</span><span>Hook</span></div><h3>Risk briefing</h3><p>Before the agent starts, the hook names rules broken recently in the files your prompt points at: &ldquo;broken 3 times this month in <code>db/</code>&rdquo;.</p></li>
-      <li><div class="card-media"><pre>rule          sent  checked
-no-new-deps    yes   pass
-public-api     yes   pass
-<b>no-loosening   no    gap</b></pre></div><div class="card-meta"><span class="tag exp">new &middot; experimental</span><span>Review</span></div><h3>Receipt for every PR</h3><p>For each relevant rule: was it delivered to the agent, was it checked, did it pass? Rules that were neither delivered nor checked show up as gaps.</p></li>
-      <li><div class="card-media"><pre><span>$</span> intentry ab report
-withheld  vs  delivered
-<b>fixed in advance:
-Fisher exact, Holm</b></pre></div><div class="card-meta"><span class="tag exp">new &middot; experimental</span><span>Evidence</span></div><h3>Measure which rules work</h3><p>Compliance by rule and agent on your own repo, and an opt-in A/B test that withholds non-critical rules in a few sessions, with the analysis fixed in advance. Rules that help are delivered first.</p></li>
-      <li><div class="card-media"><pre>INTENTRY
-&#9500; constraints  12
-&#9500; decisions     4
-<b>&#9492; broken (30d)  3</b></pre></div><div class="card-meta"><span class="tag exp">experimental</span><span>Editor</span></div><h3>VS Code panel</h3><p>Every rule, who wrote it and how often it was broken. Add rules and verify changes from the sidebar.</p></li>
+      <li><div class="card-media"><div class="mk mk-sm"><div class="mk-bar"><i></i><i></i><i></i><span>brief · from your error</span></div><div class="mk-body">
+<div class="mk-err r" style="--d:0">TypeError: x is undefined<small>at cart.ts:41</small></div>
+<div class="mk-row r" style="--d:1"><span class="bd e">seen 3×</span>null cart after retry</div>
+<div class="mk-row r" style="--d:2"><span class="bd c">constraint</span>never weaken a failing test</div>
+<div class="mk-row hl-ok r" style="--d:3">→ write the failing test first</div></div></div></div><div class="card-meta"><span class="tag">stable</span><span>Briefs</span></div><h3>Error-aware briefs</h3><p>Parses errors from Python, JS/TS, Java, Rust, Go, C/C++, npm, pip and SQL, then writes a direct-fix, diagnose-first or test-first brief.</p></li>
+      <li><div class="card-media"><div class="mk mk-sm"><div class="mk-bar"><i></i><i></i><i></i><span>rescue · 212 messages → 1 page</span></div><div class="mk-body">
+<div class="mk-kv r" style="--d:0"><b>goal</b>CSV export for orders</div>
+<div class="mk-kv r" style="--d:1"><b>decided</b>stream rows, no temp file</div>
+<div class="mk-kv r" style="--d:2"><b>decided</b>UTF-8 with BOM for Excel</div>
+<div class="mk-kv warn r" style="--d:3"><b>open</b>which timezone for dates?</div></div></div></div><div class="card-meta"><span class="tag">stable</span><span>Rescue</span></div><h3>Rescue a derailed chat</h3><p>Turns a long conversation into its goal, decisions, constraints, failed attempts and the open question, so you can restart clean.</p></li>
+      <li><div class="card-media"><div class="mk mk-sm"><div class="mk-bar"><i></i><i></i><i></i><span>captured text → ledger</span></div><div class="mk-body">
+<div class="mk-codeln r" style="--d:0">token = "sk-<span class="mk-redact"></span>"</div>
+<div class="mk-codeln r" style="--d:1">DATABASE_URL = "postgres://<span class="mk-redact s"></span>"</div>
+<div class="mk-row hl-ok r" style="--d:2"><span class="bd ok">redacted</span>2 secrets before storing</div></div></div></div><div class="card-meta"><span class="tag">stable</span><span>Privacy</span></div><h3>Secret redaction</h3><p>Keys, tokens, JWTs, private keys and high-entropy strings are removed before anything is stored or sent. Defence in depth, not a guarantee.</p></li>
+      <li><div class="card-media"><div class="mk mk-sm"><div class="mk-bar"><i></i><i></i><i></i><span>store.ledger.jsonl · append-only</span></div><div class="mk-body">
+<div class="mk-ev r" style="--d:0"><time>10:02</time><span class="bd c">+ constraint</span>no new deps<em>you</em></div>
+<div class="mk-ev r" style="--d:1"><time>10:14</time><span class="bd d">+ decision</span>postgres<em>agent</em></div>
+<div class="mk-ev r" style="--d:2"><time>10:31</time><span class="bd c">+ constraint</span>allow new deps<em>agent</em></div>
+<div class="mk-ev warn r" style="--d:3"><time></time>! contradicts ci_9a41 · both kept, flagged</div></div></div></div><div class="card-meta"><span class="tag">stable</span><span>Ledger</span></div><h3>Append-only ledger</h3><p>Every change is an event with an author and a time, and contradicting rules get a warning instead of a silent overwrite. Rules captured from commits or chats wait for your consent.</p></li>
+      <li><div class="card-media"><div class="mk mk-sm"><div class="mk-bar"><i></i><i></i><i></i><span>intentry verify --staged</span></div><div class="mk-body">
+<div class="mk-chk r" style="--d:0"><span>no-new-deps</span><b class="ok">pass</b></div>
+<div class="mk-chk r" style="--d:1"><span>protected-paths</span><b class="ok">pass</b></div>
+<div class="mk-chk r" style="--d:2"><span>public-api</span><b class="ok">pass</b></div>
+<div class="mk-chk no r" style="--d:3"><span>no-loosening · it.skip added</span><b class="no">fail</b></div></div></div></div><div class="card-meta"><span class="tag exp">experimental</span><span>Checks</span></div><h3>Executable checks</h3><p>No new dependencies, protected paths, a stable public API, a human-approved test command, and <code>no-loosening</code>: fewer assertions, added skips, softened CI or lower coverage. On every commit and in CI.</p></li>
+      <li><div class="card-media"><div class="mk mk-sm"><div class="mk-bar"><i></i><i></i><i></i><span>intentry checks selftest</span></div><div class="mk-body">
+<div class="mk-meter r" style="--d:0"><span>violations caught</span><div><i style="--w:100%"></i></div><b>3/3</b></div>
+<div class="mk-meter r" style="--d:1"><span>near misses passed</span><div><i style="--w:100%"></i></div><b>3/3</b></div>
+<div class="mk-row hl-ok r" style="--d:2"><span class="bd ok">trusted</span>no-new-deps may block</div></div></div></div><div class="card-meta"><span class="tag exp">new &middot; experimental</span><span>Trust</span></div><h3>Checks that prove themselves</h3><p><code>checks selftest</code> plants violations and near misses to show a check catches what it claims. A new check can run warn-only, replay over past commits, and block only once labelled hits clear a bar you set first.</p></li>
+      <li><div class="card-media"><div class="mk mk-sm"><div class="mk-bar"><i></i><i></i><i></i><span>agent session · INTENTRY_AGENT=claude-code</span></div><div class="mk-body">
+<div class="mk-cmd r" style="--d:0">$ intentry check rm no-new-deps</div>
+<div class="mk-row hl-no r" style="--d:1"><span class="bd no">refused</span>agents can't loosen a check</div>
+<div class="mk-cmd r" style="--d:2">$ intentry check add … --kind protected-paths</div>
+<div class="mk-row hl-ok r" style="--d:3"><span class="bd ok">added</span>tightening is allowed</div></div></div></div><div class="card-meta"><span class="tag exp">new &middot; experimental</span><span>Guards</span></div><h3>Agents can&rsquo;t loosen the guards</h3><p>An agent may add a check, never remove, retire, replace or waive one. Exceptions are a human&rsquo;s call, need a reason, and expire within 90 days; <code>verify</code> says when they end.</p></li>
+      <li><div class="card-media"><div class="mk mk-sm"><div class="mk-bar"><i></i><i></i><i></i><span>intentry renames</span></div><div class="mk-body">
+<div class="mk-cmd r" style="--d:0">$ git mv migrations db/migrations</div>
+<div class="mk-tree r" style="--d:1"><s>migrations/</s> → <b>db/migrations/</b></div>
+<div class="mk-row r" style="--d:2"><span class="bd c">rule</span>Never edit db/migrations/</div>
+<div class="mk-row hl-ok r" style="--d:3"><span class="bd ok">check</span>guards the new path</div></div></div></div><div class="card-meta"><span class="tag exp">new &middot; experimental</span><span>Upkeep</span></div><h3>Rules that follow renames</h3><p>When git shows <code>migrations/</code> moved to <code>db/migrations/</code>, Intentry proposes the same rule with the new path instead of letting it guard nothing. Paths that point at nothing are listed.</p></li>
+      <li><div class="card-media"><div class="mk mk-sm"><div class="mk-bar"><i></i><i></i><i></i><span>agent session</span></div><div class="mk-body">
+<div class="mk-msg you r" style="--d:0"><b>you</b><p>tidy up the db layer</p></div>
+<div class="mk-hook warn r" style="--d:1"><span>⚠ heads-up before you start</span><ul>
+<li>don't edit migrations/ · broken 3× in 30 days</li><li>keep the public API stable · broken 1×</li></ul></div></div></div></div><div class="card-meta"><span class="tag exp">new &middot; experimental</span><span>Hook</span></div><h3>Risk briefing</h3><p>Before the agent starts, the hook names rules broken recently in the files your prompt points at: &ldquo;broken 3 times this month in <code>db/</code>&rdquo;.</p></li>
+      <li><div class="card-media"><div class="mk mk-sm"><div class="mk-bar"><i></i><i></i><i></i><span>PR #42 · intentry receipt</span></div><div class="mk-body">
+<table class="mk-tbl r" style="--d:0"><tr><th>rule</th><th>sent</th><th>checked</th></tr>
+<tr><td>no-new-deps</td><td>✓</td><td class="ok">pass</td></tr>
+<tr><td>public-api</td><td>✓</td><td class="ok">pass</td></tr>
+<tr><td>no-loosening</td><td>–</td><td class="no">gap</td></tr></table></div></div></div><div class="card-meta"><span class="tag exp">new &middot; experimental</span><span>Review</span></div><h3>Receipt for every PR</h3><p>For each relevant rule: was it delivered to the agent, was it checked, did it pass? Rules that were neither delivered nor checked show up as gaps.</p></li>
+      <li><div class="card-media"><div class="mk mk-sm"><div class="mk-bar"><i></i><i></i><i></i><span>intentry ab report · example data</span></div><div class="mk-body">
+<div class="mk-ab r" style="--d:0"><span>no-new-deps</span><div><i class="a" style="--w:92%"></i><i class="b" style="--w:70%"></i></div></div>
+<div class="mk-ab r" style="--d:1"><span>public-api</span><div><i class="a" style="--w:84%"></i><i class="b" style="--w:80%"></i></div></div>
+<div class="mk-ab r" style="--d:2"><span>migrations/</span><div><i class="a" style="--w:96%"></i><i class="b" style="--w:66%"></i></div></div>
+<div class="mk-foot r" style="--d:3"><span>sent</span><span class="b">withheld</span>Fisher exact · Holm</div></div></div></div><div class="card-meta"><span class="tag exp">new &middot; experimental</span><span>Evidence</span></div><h3>Measure which rules work</h3><p>Compliance by rule and agent on your own repo, and an opt-in A/B test that withholds non-critical rules in a few sessions, with the analysis fixed in advance. Rules that help are delivered first.</p></li>
+      <li><div class="card-media"><div class="mk mk-sm mk-editor"><div class="mk-bar"><i></i><i></i><i></i><span>VS Code · Intentry panel</span></div><div class="mk-side solo"><h6>INTENTRY</h6>
+<div class="mk-row r" style="--d:0"><span>▾ constraints</span><b>12</b></div><div class="mk-row r" style="--d:1"><span>▾ decisions</span><b>5</b></div>
+<div class="mk-row r" style="--d:2"><span>▸ errors</span><b>3</b></div><div class="mk-row hl-no r" style="--d:3"><span>└ broken (30d)</span><b>3</b></div>
+<span class="mk-btn r" style="--d:4">Verify staged changes</span></div></div></div><div class="card-meta"><span class="tag exp">experimental</span><span>Editor</span></div><h3>VS Code panel</h3><p>Every rule, who wrote it and how often it was broken. Add rules and verify changes from the sidebar.</p></li>
     </ul>
     <div class="wrap gal-foot" aria-hidden="true"><span class="gal-count">01 / 12</span><span class="gal-bar"><i></i></span><span class="gal-hint">Scroll &rarr;</span></div>
   </div>
@@ -264,9 +295,9 @@ Fisher exact, Holm</b></pre></div><div class="card-meta"><span class="tag exp">n
 
 <section class="manifesto" aria-label="Principles">
   <div class="wrap">
-    <div class="mf-row"><p class="mf-key">Local first</p><p class="mf-text lines">No telemetry, and no network calls except the endpoints you configure. The ledger lives in your repository, next to the code it describes.</p></div>
-    <div class="mf-row"><p class="mf-key">Agents tighten, people loosen</p><p class="mf-text lines">An agent may add a check. Removing, retiring, replacing or waiving one is a person's decision, with a reason and an end date.</p></div>
-    <div class="mf-row"><p class="mf-key">Measured, not claimed</p><p class="mf-text lines">Features stay marked experimental until a pre-registered study says whether they beat a plain rules file. The result gets published either way.</p></div>
+    <div class="mf-row"><div class="mf-side"><span class="mf-num">01</span><p class="mf-key">Local first</p><svg class="mf-art" viewBox="0 0 64 64" aria-hidden="true"><circle class="spin" cx="32" cy="34" r="28" stroke-dasharray="2 6"/><path class="d" pathLength="1" d="M17 24h30v18H17z"/><path class="d" pathLength="1" d="M10 46h44l-4 5H14z"/><path class="d" pathLength="1" d="M22 30h12M22 35h18"/><circle class="dot" cx="42" cy="30" r="2.4"/></svg></div><p class="mf-text lines">No telemetry, and no network calls except the endpoints you configure. The ledger lives in your repository, next to the code it describes.</p></div>
+    <div class="mf-row"><div class="mf-side"><span class="mf-num">02</span><p class="mf-key">Agents tighten, people loosen</p><svg class="mf-art" viewBox="0 0 64 64" aria-hidden="true"><path class="d" pathLength="1" d="M18 32h28v22H18z"/><path class="shackle" d="M24 32v-7a8 8 0 0 1 16 0v7"/><path class="d" pathLength="1" d="M32 40v6"/><circle class="dot" cx="32" cy="40" r="2.4"/><path class="plus" d="M8 14h9M12.5 9.5v9"/></svg></div><p class="mf-text lines">An agent may add a check. Removing, retiring, replacing or waiving one is a person's decision, with a reason and an end date.</p></div>
+    <div class="mf-row"><div class="mf-side"><span class="mf-num">03</span><p class="mf-key">Measured, not claimed</p><svg class="mf-art" viewBox="0 0 64 64" aria-hidden="true"><path class="d" pathLength="1" d="M8 54h48"/><path class="bar" d="M17 52V38"/><path class="bar b2" d="M30 52V27"/><path class="bar b3" d="M43 52V18"/><path class="tick" pathLength="1" d="M45 9l4 4 8-9"/></svg></div><p class="mf-text lines">Features stay marked experimental until a pre-registered study says whether they beat a plain rules file. The result gets published either way.</p></div>
   </div>
 </section>
 
