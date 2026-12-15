@@ -1,13 +1,13 @@
 import { VERSION } from "./version.js";
 import { isMain } from "./ismain.js";
 import { parseArgs } from "node:util";
-import { existsSync, readFileSync, writeFileSync, accessSync, constants, mkdirSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync, accessSync, constants, mkdirSync, readdirSync, unlinkSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import {
   addFeedback, addItem, compile, defaultStorePath, loadStore, parseError, providerFromEnv, redact,
-  renderManagedBlock, EXPORT_TARGETS, CHECK_PRESETS, parseLearnings, ruleFileWarnings, isRuleFile, type Audience, renderRescueBrief, saveStore, selectContext, summarizeChat, upsertManagedBlock,
+  renderManagedBlock, EXPORT_TARGETS, CHECK_PRESETS, PATH_TARGETS, PATH_RULES_MARK, pathGroups, renderPathRules, type PathTarget, parseLearnings, ruleFileWarnings, isRuleFile, type Audience, renderRescueBrief, saveStore, selectContext, summarizeChat, upsertManagedBlock,
   updateItem, ledgerPathFor, readLedger, itemsAt, staleItems, historyOf, isUsable, extractFacts, extractFactsLLM, dedupeFacts,
   suggestCheck, runChecks, selfTestChecks, renderSelfTest, selfTestExitCode, ecosystemsOf,
   startShadow, addHits, labelHit, promotionDecision, promote, rolloutSummary, renderRollout, backtest, backtestHitsToRollout, shadowHitKey, DEFAULT_MIN_PRECISION, makeWaiver, revokeWaiver, renderWaivers, waiverState, proposeRenames, renderRenames, attribute, outcomeEntries, agentReport, renderAgentReport, buildReceipt, renderReceipt, abConfig, abResults, renderAbReport, abEligible, strategyPriors, verifyPatch, embedderFromEnv, semanticSims,
@@ -40,8 +40,9 @@ Context
   intentry renames apply <id...>|--all      update those rules to the new paths (human-only)
   intentry retire   <id>                    mark a decision/constraint as no longer true
   intentry search   "query" [--budget 800]
-  intentry export   [--file AGENTS.md | --to agents,claude,copilot,review,bugbot]
-                                            write/update the managed rules block (review/bugbot: as rules for a PR reviewer)
+  intentry export   [--file AGENTS.md | --to agents,claude,copilot,review,bugbot,claude-rules,cursor-rules,copilot-paths]
+                                            write/update the managed rules block (review/bugbot: as rules for a PR reviewer;
+                                            *-rules/copilot-paths: one path-scoped file per group of rules that name a path)
 
 Getting rules in
   intentry import   [files...] [--dry-run] [--llm]     AGENTS.md, CLAUDE.md, .cursor/rules, ...
@@ -415,8 +416,21 @@ export async function run(argv: string[], io: IO = { out: (s) => console.log(s),
         if (v.to) {
           if (v.file) throw new Error("use --to or --file, not both");
           for (const t of v.to.split(",").map((x) => x.trim()).filter(Boolean)) {
+            if (t in PATH_TARGETS) {
+              // one file per path group in the agent's own path-scoped rules folder; our old files there are replaced
+              const dir = join(root, PATH_TARGETS[t as PathTarget].dir);
+              const files = renderPathRules(t as PathTarget, pathGroups(items));
+              const keep = new Set(files.map((x) => join(root, x.path)));
+              if (existsSync(dir)) for (const name of readdirSync(dir)) {
+                const p = join(dir, name);
+                if (name.startsWith("intentry-") && !keep.has(p) && readFileSync(p, "utf8").includes(PATH_RULES_MARK)) { unlinkSync(p); io.out(`removed ${p} (no longer matches a rule)`); }
+              }
+              for (const x of files) { const p = join(root, x.path); mkdirSync(dirname(p), { recursive: true }); writeFileSync(p, x.content); io.out(`updated ${p}`); }
+              if (!files.length) io.out(`${t}: no rule names a path, so there is nothing to scope (rules without a path belong in AGENTS.md)`);
+              continue;
+            }
             const spec = (EXPORT_TARGETS as Record<string, { file: string; audience: Audience }>)[t];
-            if (!spec) throw new Error(`--to must be a comma list of: ${Object.keys(EXPORT_TARGETS).join(", ")}`);
+            if (!spec) throw new Error(`--to must be a comma list of: ${[...Object.keys(EXPORT_TARGETS), ...Object.keys(PATH_TARGETS)].join(", ")}`);
             targets.push({ file: join(root, spec.file), audience: spec.audience });
           }
         } else targets.push({ file: resolve(v.file ?? "AGENTS.md"), audience: "agent" });
