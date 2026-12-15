@@ -56,7 +56,7 @@ public final class Money {
     const after = before.replace(/  public Money plus[^\n]*\n/, "").replace(/  void internal\(\) \{\}\n/, "");
     const r = repo({ "src/main/java/a/Money.java": before, "src/test/java/a/MoneyTest.java": "public class MoneyTest { public void t() {} }" },
       { "src/main/java/a/Money.java": after, "src/test/java/a/MoneyTest.java": "public class MoneyTest {}" });
-    expect(removedExports(r)).toEqual([{ file: "src/main/java/a/Money.java", removed: ["Money.plus()"] }]);
+    expect(removedExports(r)).toEqual([{ file: "src/main/java/a/Money.java", removed: ["Money.plus()"], changed: [] }]);
   });
 });
 

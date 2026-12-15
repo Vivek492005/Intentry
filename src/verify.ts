@@ -2,6 +2,9 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync, mkdirSync, chmodSync } from "node:fs";
 import { dirname, join, resolve, isAbsolute } from "node:path";
 import { redact, runChecks, isUsable, waiverState, REMIND_AFTER_DAYS, type Waiver, type CheckResult, type CheckSpec, type ContextItem, type RepoView, type Commit, type FileRename } from "./core/index.js";
+import { installAst } from "./ast.js";
+
+installAst(); // syntax-tree checks; INTENTRY_NO_AST=1 keeps the regex readings
 
 /** Git-backed RepoView. `staged` compares the index with HEAD (pre-commit); otherwise working tree vs `base`. */
 export function gitRepoView(cwd: string, opts: { base?: string; staged?: boolean; allowCommands?: boolean } = {}): RepoView {

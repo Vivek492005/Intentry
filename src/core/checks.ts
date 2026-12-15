@@ -221,18 +221,45 @@ export function exportedSymbols(path: string, text: string): Set<string> {
   return out;
 }
 
-export function removedExports(repo: RepoView, only?: string[]): { file: string; removed: string[] }[] {
+export interface Signature { params: { optional: boolean; rest: boolean; type: string }[]; ret: string }
+/** Exported name -> signature, or null when only the name is known (types, classes, overloads). */
+export type ApiSymbols = Map<string, Signature | null>;
+type ApiExtractor = (path: string, text: string, read: (p: string) => string | undefined) => ApiSymbols | undefined;
+let apiExtractor: ApiExtractor | undefined;
+/** Plug in a syntax-tree reader (src/ast.ts); without one, exports are read with regexes and signatures are not compared. */
+export function setApiExtractor(fn: ApiExtractor | undefined): void { apiExtractor = fn; }
+
+/** Why a signature change can break a caller, or undefined when it cannot (or when it is unknown). */
+export function breakingChange(was: Signature | null | undefined, now: Signature | null | undefined): string | undefined {
+  if (!was || !now) return undefined;
+  const req = (s: Signature) => s.params.filter((p) => !p.optional && !p.rest).length;
+  if (req(now) > req(was)) return `needs ${req(now)} argument(s), was ${req(was)}`;
+  const fixed = (s: Signature) => s.params.filter((p) => !p.rest).length;
+  if (fixed(now) < fixed(was) && !now.params.some((p) => p.rest)) return `takes ${fixed(now)} parameter(s), was ${fixed(was)}`;
+  for (let i = 0; i < Math.min(was.params.length, now.params.length); i++) {
+    const a = was.params[i]!.type, b = now.params[i]!.type;
+    if (a && b && a !== b) return `parameter ${i + 1} is ${b}, was ${a}`;
+  }
+  if (was.ret && now.ret && was.ret !== now.ret) return `returns ${now.ret}, was ${was.ret}`;
+  return undefined;
+}
+
+export function removedExports(repo: RepoView, only?: string[]): { file: string; removed: string[]; changed: string[] }[] {
   const scope = only?.length ? only.map(globToRegExp) : undefined;
-  const out: { file: string; removed: string[] }[] = [];
+  const out: { file: string; removed: string[]; changed: string[] }[] = [];
   for (const f of repo.changedFiles().filter((p) => API_FILE.test(p) && !isVendored(p) && !/(^|\/)(test|tests|__tests__)\/|\.(test|spec)\./.test(p))) {
     if (scope && !scope.some((r) => r.test(f))) continue;
     const before = repo.readBase(f);
     if (before === undefined) continue; // new file cannot remove API
-    const was = exportedSymbols(f, before);
     const cur = repo.readCurrent(f);
-    const now = cur === undefined ? new Set<string>() : exportedSymbols(f, cur);
-    const removed = [...was].filter((s) => !now.has(s));
-    if (removed.length) out.push({ file: f, removed });
+    const regex = (t: string): ApiSymbols => new Map([...exportedSymbols(f, t)].map((n) => [n, null]));
+    // use the syntax tree only when both sides parse, so the two readings are never mixed
+    const aWas = apiExtractor?.(f, before, (p) => repo.readBase(p));
+    const aNow = cur === undefined ? new Map() : aWas && apiExtractor?.(f, cur, (p) => repo.readCurrent(p));
+    const [was, now] = aWas && aNow ? [aWas, aNow] : [regex(before), cur === undefined ? new Map() : regex(cur)];
+    const removed = [...was.keys()].filter((s) => !now.has(s));
+    const changed = [...was.keys()].flatMap((s) => { const why = breakingChange(was.get(s), now.get(s)); return why ? [`${s} (${why})`] : []; });
+    if (removed.length || changed.length) out.push({ file: f, removed, changed });
   }
   return out;
 }
@@ -258,7 +285,7 @@ export function runCheck(item: Pick<ContextItem, "id" | "text" | "check">, repo:
       }
       case "public-api": {
         const r = removedExports(repo, spec.paths);
-        return { ...base, status: r.length ? "violation" : "pass", details: r.map((x) => `${x.file}: removed ${x.removed.join(", ")}`), ...(r.length ? { files: r.map((x) => x.file) } : {}) };
+        return { ...base, status: r.length ? "violation" : "pass", details: r.map((x) => `${x.file}: ${[x.removed.length ? `removed ${x.removed.join(", ")}` : "", x.changed.length ? `changed signature of ${x.changed.join(", ")}` : ""].filter(Boolean).join("; ")}`), ...(r.length ? { files: r.map((x) => x.file) } : {}) };
       }
       case "no-loosening": {
         const l = looseningFindings(repo);

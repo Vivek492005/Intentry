@@ -193,7 +193,7 @@ The direction is **Intent Ledger + Verifier**. v0.2 built the first version of e
 
 1. **Study (next, not yet run).** Compare three setups on 20 to 30 real bugs: raw error paste, `CLAUDE.md` plus existing CI checks, and Intentry. Measure turns-to-fix and constraint violations, and count how many real-world constraints can be checked automatically. Protocol, templates and analysis: [research/p0-study](research/p0-study/).
 2. **Ledger.** Done as an append-only JSONL log (simpler than the SQLite plan; revisit if it gets slow).
-3. **Executable checks and verifier.** First version done. Next: better `public-api` detection (currently pattern-based), human-approved generated tests.
+3. **Executable checks and verifier.** First version done. `public-api` and `no-loosening` read syntax trees for JS/TS and Python (Java is still pattern-based). Next: human-approved generated tests.
 4. **Constraint-adherence benchmark.** Scaffold done. Needs a prior-art search, 20 to 50 reviewed tasks and an agent harness before any result is published.
 5. **Later:** code-graph retrieval, a hosted shared ledger for teams, browser extension ([extension/SPEC.md](extension/SPEC.md)).
 

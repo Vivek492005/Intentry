@@ -34,13 +34,15 @@
     "study:session": "node --experimental-strip-types research/p0-study/session.ts"
   },
   "dependencies": {
-    "zod": "^4.2.0",
+    "@ast-grep/lang-python": "^0.0.7",
+    "@ast-grep/napi": "^0.51.4",
+    "@modelcontextprotocol/client": "^2.5.0",
     "@modelcontextprotocol/server": "^2.5.0",
-    "@modelcontextprotocol/client": "^2.5.0"
+    "typescript": "^5.9.3",
+    "zod": "^4.2.0"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",
-    "typescript": "^5.9.3",
     "vitest": "^3.2.4"
   },
   "repository": {

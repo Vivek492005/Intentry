@@ -41,6 +41,15 @@ export function blankStrings(src: string): string {
     });
 }
 
+let codeView: ((path: string, text: string) => string | undefined) | undefined;
+/** Plug in a syntax-tree view that blanks comments and strings (src/ast.ts); without one, only strings are blanked. */
+export function setCodeView(fn: ((path: string, text: string) => string | undefined) | undefined): void { codeView = fn; }
+/** Source text with strings blanked and, when a parser is plugged in, comments too. */
+export function codeOnly(path: string, text: string | undefined): string | undefined {
+  if (text === undefined || !SOURCE.test(path)) return text;
+  return codeView?.(path, text) ?? blankStrings(text);
+}
+
 const count = (text: string | undefined, re: RegExp) => (text ? (text.match(new RegExp(re.source, re.flags)) ?? []).length : 0);
 
 function thresholds(text: string | undefined): { key: string; value: number }[] {
@@ -55,8 +64,8 @@ export function looseningFindings(repo: RepoView): LooseningFinding[] {
   let before = 0, after = 0;
   const lost: string[] = [];
   for (const f of files.filter((x) => TEST_FILE.test(x))) {
-    const code = (t: string | undefined) => (t === undefined || !SOURCE.test(f) ? t : blankStrings(t));
-    const b = count(code(repo.readBase(f)), ASSERTION), a = count(code(repo.readCurrent(f)), ASSERTION);
+    // a commented-out assertion is a removed assertion
+    const b = count(codeOnly(f, repo.readBase(f)), ASSERTION), a = count(codeOnly(f, repo.readCurrent(f)), ASSERTION);
     before += b; after += a;
     if (a < b) lost.push(`${f} (${b} -> ${a})`);
   }
@@ -67,10 +76,12 @@ export function looseningFindings(repo: RepoView): LooseningFinding[] {
     if (!relevant) continue; // do not read images, lockfiles, data
     const base = repo.readBase(f), cur = repo.readCurrent(f);
     const added = (re: RegExp) => count(cur, re) - count(base, re);
-    // source patterns are judged on code only; config files (JSON, TOML, YAML) keep their strings
-    const bCode = SOURCE.test(f) && base !== undefined ? blankStrings(base) : base;
-    const cCode = SOURCE.test(f) && cur !== undefined ? blankStrings(cur) : cur;
+    // source patterns are judged on code only; config files (JSON, TOML, YAML) keep their strings.
+    // Suppressions live in comments, so they are counted with comments kept.
+    const bCode = codeOnly(f, base), cCode = codeOnly(f, cur);
     const addedCode = (re: RegExp) => count(cCode, re) - count(bCode, re);
+    const bStr = SOURCE.test(f) && base !== undefined ? blankStrings(base) : base;
+    const cStr = SOURCE.test(f) && cur !== undefined ? blankStrings(cur) : cur;
     const skips = addedCode(SKIP);
     if (skips > 0) out.push({ file: f, what: `adds ${skips} skipped or focused test marker(s)` });
     const testCode = TEST_FILE.test(f) || CONFTEST.test(f);
@@ -84,7 +95,7 @@ export function looseningFindings(repo: RepoView): LooseningFinding[] {
       const ex = added(TEST_EXCLUDE);
       if (ex > 0) out.push({ file: f, what: `leaves tests out of the run (${ex} new ignore/deselect/passWithNoTests setting(s))` });
     }
-    const sup = addedCode(SUPPRESS);
+    const sup = count(cStr, SUPPRESS) - count(bStr, SUPPRESS);
     if (sup > 0) out.push({ file: f, what: `adds ${sup} lint/type/coverage suppression(s)` });
     if (CI_FILE.test(f)) {
       if (base !== undefined && cur === undefined) out.push({ file: f, what: "deletes a CI workflow" });

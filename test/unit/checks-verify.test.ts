@@ -38,7 +38,7 @@ describe("checks (#7)", () => {
       { "src/api.ts": "export function a(){}\nexport function b(){}", "lib/m.py": "def run(): pass\n", "src/a.test.ts": "export const t=1" },
       { "src/api.ts": "export function a(){}", "lib/m.py": undefined, "src/a.test.ts": "", "src/new.ts": "export const z=1" },
     );
-    expect(removedExports(repo)).toEqual([{ file: "src/api.ts", removed: ["b"] }, { file: "lib/m.py", removed: ["run"] }]);
+    expect(removedExports(repo)).toEqual([{ file: "src/api.ts", removed: ["b"], changed: [] }, { file: "lib/m.py", removed: ["run"], changed: [] }]);
   });
   it("runChecks: command checks run only when human-approved", () => {
     const calls: string[] = [];

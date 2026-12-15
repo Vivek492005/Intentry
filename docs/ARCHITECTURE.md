@@ -20,6 +20,8 @@
    checks           core/checks.ts: runChecks(items, RepoView)   pure; RepoView is an interface
    check self-test  core/selftest.ts: generated diffs per check, in-memory RepoView, no git
    loosening        core/loosening.ts: the no-loosening check's text rules over the diff
+   ast              ast.ts (Node only): syntax-tree views plugged into core via setCodeView / setApiExtractor;
+                    the browser playground and any parse failure use the regex readings
    outcomes         core/outcomes.ts: attribution of verify results to agent sessions, per-agent report, risk briefing
    receipt          core/receipt.ts: delivered x checked x passed per relevant rule for a PR
    abtest           core/abtest.ts: opt-in per-rule withholding, Fisher exact + Holm analysis, effect scores for selectContext; config in .intentry/ab.json (src/abconfig.ts)
@@ -48,8 +50,8 @@ The hook, the MCP server and the CLI can write at the same time. `saveStore` dif
 |---|---|
 | `no-new-deps` | parses package.json, composer.json, requirements*.txt, pyproject.toml, Pipfile, Cargo.toml, go.mod, pom.xml, build.gradle(.kts) at base vs now (Maven and Gradle as `group:artifact`; version bumps are not new dependencies) |
 | `protected-paths` | glob match over changed files, including untracked new files. `--preset reviewer-config` adds REVIEW.md, BUGBOT.md, .coderabbit.yaml, Copilot instructions, Greptile and PR-Agent config |
-| `public-api` | exported symbols at base vs now (pattern-based; new files and tests ignored). JS/TS exports, Python `__all__` or public names, Java `public` types and their public methods and fields as `Type.member` |
-| `no-loosening` | text rules over the diff (core/loosening.ts): fewer assertions in test files, new skip/focus marks (decorators and `add_marker`), assertions that cannot fail, success exits from test code, pytest hooks in conftest.py, runner settings that leave tests out, lint/type suppressions, softened CI, lowered coverage thresholds, edits to guard files |
+| `public-api` | exported symbols at base vs now (new files and tests ignored). JS/TS via the TypeScript compiler API, following `export * from`; Python via ast-grep (`__all__` or public names, decorators included); both also compare signatures and report breaking changes. Java `public` types and their public methods and fields as `Type.member`, pattern-based. Regex fallback when a side does not parse |
+| `no-loosening` | text rules over the diff (core/loosening.ts), counted on code only: strings, and with a parser also comments, are blanked first, so a commented-out assertion is a removed one; suppressions are counted with comments kept: fewer assertions in test files, new skip/focus marks (decorators and `add_marker`), assertions that cannot fail, success exits from test code, pytest hooks in conftest.py, runner settings that leave tests out, lint/type suppressions, softened CI, lowered coverage thresholds, edits to guard files |
 | `command` | runs a human-approved command; skipped with `--no-commands` |
 
 Output: a text report, `--json`, `--markdown` (PR comment), `--sarif` (SARIF 2.1.0) and `--annotations` (GitHub workflow commands).
