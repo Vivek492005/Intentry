@@ -2,7 +2,7 @@
 
 All notable changes. Versions follow [semver](https://semver.org/); before 1.0, minor versions may break things.
 
-## Unreleased
+## 0.6.0 (2026-12-15)
 
 ### Added
 From the December 2026 comparison (`research/comparison-2026-12.md`), the items that change nothing the agent sees, so the P0 study is not affected:
