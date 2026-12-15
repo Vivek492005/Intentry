@@ -7,6 +7,8 @@ export interface InitOptions {
   targets: ("claude" | "cursor" | "vscode")[];
   mode: "node" | "npx";
   hook: boolean;
+  /** also log which rule files Claude Code loads (InstructionsLoaded, observe-only) */
+  logLoads?: boolean;
 }
 export interface InitResult { changed: string[]; unchanged: string[] }
 
@@ -61,6 +63,14 @@ export function initProject(o: InitOptions): InitResult {
         .filter((g) => g.hooks.length > 0);
       kept.push({ hooks: [{ type: "command", command: cmd, timeout: 10 }] });
       s.hooks.UserPromptSubmit = kept;
+      if (o.logLoads) {
+        const loads: any[] = Array.isArray(s.hooks.InstructionsLoaded) ? s.hooks.InstructionsLoaded : [];
+        const keptLoads = loads
+          .map((g) => ({ ...g, hooks: Array.isArray(g?.hooks) ? g.hooks.filter((h: any) => !isOurs(h)) : [] }))
+          .filter((g) => g.hooks.length > 0);
+        keptLoads.push({ hooks: [{ type: "command", command: cmd, timeout: 10 }] });
+        s.hooks.InstructionsLoaded = keptLoads;
+      }
       writeJsonIfChanged(sp, s, res);
     }
   }

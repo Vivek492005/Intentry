@@ -1,5 +1,5 @@
 import { isMain } from "./ismain.js";
-import { loadStore, defaultStorePath, parseError, redact, selectContext, truncateToTokens, emphasis, promptPathHints, riskBriefing, renderRisk, abResults, effectScores, abWithhold } from "./core/index.js";
+import { loadStore, defaultStorePath, parseError, redact, selectContext, truncateToTokens, emphasis, promptPathHints, riskBriefing, renderRisk, abResults, effectScores, abWithhold, loadRecord } from "./core/index.js";
 import { readAb } from "./abconfig.js";
 import { logEvent, hashPrompt, readAllLog } from "./sessionlog.js";
 
@@ -71,10 +71,23 @@ async function readStdin(): Promise<string> {
   return Buffer.concat(chunks).toString("utf8");
 }
 
+/** Claude Code InstructionsLoaded hook (observe-only, opt-in via init --log-loads): records which rule files the agent loaded and why. */
+export function recordInstructionsLoaded(input: Record<string, unknown>, env: NodeJS.ProcessEnv = process.env): void {
+  if (env.INTENTRY_HOOK_DISABLE === "1") return;
+  const cwd = typeof input.cwd === "string" && input.cwd ? input.cwd : process.cwd();
+  const r = loadRecord(input, cwd);
+  if (!r) return;
+  const storePath = env.INTENTRY_STORE ?? defaultStorePath(cwd);
+  const session = typeof input.session_id === "string" && input.session_id ? input.session_id.slice(0, 64) : undefined;
+  logEvent(storePath, { channel: "hook", event: "load", actor: env.INTENTRY_AGENT || "claude-code", files: [r.file], ...(session ? { session } : {}),
+    ...(r.reason ? { loadReason: r.reason } : {}), ...(r.memoryType ? { memoryType: r.memoryType } : {}), ...(r.trigger ? { trigger: r.trigger } : {}) }, env);
+}
+
 async function main() {
   try {
     const raw = await readStdin();
     const input = raw.trim() ? JSON.parse(raw) : {};
+    if (input?.hook_event_name === "InstructionsLoaded") { recordInstructionsLoaded(input); process.exit(0); }
     const out = buildHookOutput(input);
     if (out) process.stdout.write(out + "\n");
   } catch {

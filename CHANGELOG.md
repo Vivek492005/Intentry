@@ -8,6 +8,8 @@ All notable changes. Versions follow [semver](https://semver.org/); before 1.0, 
 - `check add <id> --kind no-new-deps --lockfiles`: also flags packages that are new to `package-lock.json`, `pnpm-lock.yaml`, `yarn.lock` (v1 and berry), `poetry.lock` or `Cargo.lock`, i.e. new transitive dependencies. Versions are ignored, so a bump is not a new package. Off by default because routine updates add transitive packages too.
 - `intentry list --at <date|git ref>`: the rules exactly as they stood then, replayed from the append-only ledger (expiry included), e.g. which rules applied when a commit was made.
 - `intentry stale [--days 90]`: rules not delivered in that many days (from this machine's session log), and rules whose path anchor matches no tracked file. It only reports; retiring stays a human decision.
+- `intentry doctor` warns when a rules file is past an agent's documented limit: a `CLAUDE.md` over 200 lines or 40,000 characters, `AGENTS.md` files over 32 KiB combined (Codex stops adding files there), a Windsurf rule over 12,000 characters. `export` warns about the file it just wrote.
+- `intentry init --claude --log-loads` (opt-in): an observe-only Claude Code `InstructionsLoaded` hook logs which rule files the agent loaded and why (`intentry log` shows them next to Intentry's own injections). Paths outside the project keep only the file name. The field names come from the hooks docs as summarised in Dec 2026; missing fields are skipped.
 
 ### Fixed
 - Path anchors in rule text skip home-folder and environment paths (`~/.codex/config.toml`, `$HOME/.npmrc`), which are not repository files. Affects `renames` and `stale`.

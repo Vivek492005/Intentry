@@ -27,3 +27,4 @@ export * from "./extract.js";
 export * from "./learn.js";
 export * from "./embed.js";
 export * from "./validity.js";
+export * from "./rulefiles.js";

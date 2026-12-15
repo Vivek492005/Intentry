@@ -7,7 +7,7 @@ import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import {
   addFeedback, addItem, compile, defaultStorePath, loadStore, parseError, providerFromEnv, redact,
-  renderManagedBlock, EXPORT_TARGETS, CHECK_PRESETS, type Audience, renderRescueBrief, saveStore, selectContext, summarizeChat, upsertManagedBlock,
+  renderManagedBlock, EXPORT_TARGETS, CHECK_PRESETS, ruleFileWarnings, isRuleFile, type Audience, renderRescueBrief, saveStore, selectContext, summarizeChat, upsertManagedBlock,
   updateItem, ledgerPathFor, readLedger, itemsAt, staleItems, historyOf, isUsable, extractFacts, extractFactsLLM, dedupeFacts,
   suggestCheck, runChecks, selfTestChecks, renderSelfTest, selfTestExitCode, ecosystemsOf,
   startShadow, addHits, labelHit, promotionDecision, promote, rolloutSummary, renderRollout, backtest, backtestHitsToRollout, shadowHitKey, DEFAULT_MIN_PRECISION, makeWaiver, revokeWaiver, renderWaivers, waiverState, proposeRenames, renderRenames, attribute, outcomeEntries, agentReport, renderAgentReport, buildReceipt, renderReceipt, abConfig, abResults, renderAbReport, abEligible, strategyPriors, verifyPatch, embedderFromEnv, semanticSims,
@@ -74,7 +74,7 @@ Briefs
   intentry map      [--query "..."] [--budget 800]
 
 Setup and diagnostics
-  intentry init     [--claude] [--cursor] [--vscode] [--codex] [--pre-commit] [--no-hook] [--npx]
+  intentry init     [--claude] [--cursor] [--vscode] [--codex] [--pre-commit] [--no-hook] [--npx] [--log-loads]
   intentry doctor   [--live]
   intentry log      [--tail 20]
 
@@ -168,7 +168,7 @@ export async function run(argv: string[], io: IO = { out: (s) => console.log(s),
       live: { type: "boolean" }, task: { type: "boolean" }, ttl: { type: "string" }, "with-check": { type: "boolean" },
       pending: { type: "boolean" }, all: { type: "boolean" }, "dry-run": { type: "boolean" }, llm: { type: "boolean" },
       git: { type: "boolean" }, since: { type: "string" }, "text-file": { type: "string" },
-      kind: { type: "string" }, paths: { type: "string" }, preset: { type: "string" }, lockfiles: { type: "boolean" }, at: { type: "string" }, to: { type: "string" }, sarif: { type: "string" }, annotations: { type: "boolean" }, run: { type: "string" }, label: { type: "string" },
+      kind: { type: "string" }, paths: { type: "string" }, preset: { type: "string" }, lockfiles: { type: "boolean" }, at: { type: "string" }, "log-loads": { type: "boolean" }, to: { type: "string" }, sarif: { type: "string" }, annotations: { type: "boolean" }, run: { type: "string" }, label: { type: "string" },
       base: { type: "string" }, staged: { type: "boolean" }, "checks-file": { type: "string" }, markdown: { type: "string" }, "no-record": { type: "boolean" }, "no-commands": { type: "boolean" }, strict: { type: "boolean" }, verbose: { type: "boolean" },
       until: { type: "string" }, share: { type: "string" }, "min-per-arm": { type: "string" }, "yes-withhold-rules": { type: "boolean" }, off: { type: "boolean" }, commands: { type: "boolean" }, days: { type: "string" }, reason: { type: "string" }, "all-files": { type: "boolean" }, shadow: { type: "boolean" }, "min-precision": { type: "string" }, force: { type: "boolean" }, commits: { type: "string" }, id: { type: "string" },
       query: { type: "string" }, tail: { type: "string" }, map: { type: "boolean" }, version: { type: "boolean", short: "v" },
@@ -424,6 +424,7 @@ export async function run(argv: string[], io: IO = { out: (s) => console.log(s),
           mkdirSync(dirname(t.file), { recursive: true });
           writeFileSync(t.file, upsertManagedBlock(existing, renderManagedBlock(items, t.audience)));
           io.out(`updated ${t.file}${t.audience === "reviewer" ? " (as rules for a PR reviewer)" : ""}`);
+          for (const x of ruleFileWarnings([{ path: t.file.replace(/\\/g, "/"), text: readFileSync(t.file, "utf8") }])) io.out(`  warning: ${x.what}`);
         }
         return 0;
       }
@@ -688,7 +689,9 @@ export async function run(argv: string[], io: IO = { out: (s) => console.log(s),
       case "log": {
         const n = v.tail ? Number(v.tail) : 20;
         const entries = readLog(storePath, n);
-        io.out(entries.length ? entries.map((e) => `${e.at}  ${e.channel.padEnd(4)} ${e.event.padEnd(7)} ${e.actor ?? ""} ${e.itemIds ? `${e.itemIds.length} items` : ""} ${e.chars ? `${e.chars} chars` : ""} ${e.result ?? ""}`.replace(/\s+$/, "")).join("\n") : `No log entries yet (${logPathFor(storePath)}).`);
+        io.out(entries.length ? entries.map((e) => (e.event === "load"
+          ? `${e.at}  ${e.channel.padEnd(4)} load    ${e.files?.[0] ?? ""} (${[e.loadReason, e.memoryType, e.trigger ? `for ${e.trigger}` : ""].filter(Boolean).join(", ")})`
+          : `${e.at}  ${e.channel.padEnd(4)} ${e.event.padEnd(7)} ${e.actor ?? ""} ${e.itemIds ? `${e.itemIds.length} items` : ""} ${e.chars ? `${e.chars} chars` : ""} ${e.result ?? ""}`).replace(/\s+$/, "")).join("\n") : `No log entries yet (${logPathFor(storePath)}).`);
         return 0;
       }
       case "init": {
@@ -698,7 +701,7 @@ export async function run(argv: string[], io: IO = { out: (s) => console.log(s),
         if (v.cursor) targets.push("cursor");
         if (v.vscode) targets.push("vscode");
         const mode = v.npx ? "npx" : "node";
-        const r = initProject({ cwd, distDir, targets, mode, hook: !v["no-hook"] });
+        const r = initProject({ cwd, distDir, targets, mode, hook: !v["no-hook"], logLoads: !!v["log-loads"] });
         for (const c of r.changed) io.out(`updated  ${c}`);
         for (const u of r.unchanged) io.out(`ok       ${u} (already up to date)`);
         if (v["pre-commit"]) {
@@ -730,6 +733,13 @@ export async function run(argv: string[], io: IO = { out: (s) => console.log(s),
         const lb = readLedger(ledgerPathFor(storePath)).badLines;
         checks.push(["ledger readable", true, lb ? `${lb} unreadable line(s) skipped` : ledgerPathFor(storePath)]);
         for (const [n, ok, d] of checks) io.out(`${ok ? "PASS" : "FAIL"}  ${n}  (${d})`);
+        const root = gitRoot(cwd);
+        if (root) {
+          const ruleFiles = trackedFiles(root).filter(isRuleFile).map((p) => ({ path: p, text: readFileSync(join(root, p), "utf8") }));
+          const w = ruleFileWarnings(ruleFiles);
+          io.out(`${w.length ? "WARN" : "PASS"}  rule file sizes  (${ruleFiles.length} rule file(s)${w.length ? "" : ", all within agent limits"})`);
+          for (const x of w) io.out(`      ${x.file}: ${x.what}`);
+        }
         io.out("\nFor an end-to-end check with your agent's real config: intentry doctor --live");
         return checks.every((c) => c[1]) ? 0 : 1;
       }

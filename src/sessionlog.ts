@@ -11,7 +11,7 @@ import { dirname, join } from "node:path";
 export interface LogEntry {
   at: string;
   channel: "hook" | "mcp" | "cli";
-  event: "inject" | "brief" | "verify" | "search" | "selftest" | "outcome";
+  event: "inject" | "brief" | "verify" | "search" | "selftest" | "outcome" | "load";
   actor?: string;
   promptHash?: string;
   promptChars?: number;
@@ -30,6 +30,10 @@ export interface LogEntry {
   attribution?: "env" | "recent-inject" | "none";
   delivered?: boolean;
   withheldThisSession?: boolean;
+  /** load (#11): an agent loaded a rules file itself (Claude Code InstructionsLoaded); paths outside the project keep only the file name */
+  loadReason?: string;
+  memoryType?: string;
+  trigger?: string;
 }
 
 const MAX_BYTES = 5 * 1024 * 1024;
