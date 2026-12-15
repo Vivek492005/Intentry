@@ -6,7 +6,7 @@ export type ContextType =
  * `command` checks run a shell command and may only be created by a human through the CLI.
  */
 export type CheckSpec =
-  | { kind: "no-new-deps" }
+  | { kind: "no-new-deps"; /** also count packages new to a lockfile (transitive dependencies) */ lockfiles?: boolean }
   | { kind: "protected-paths"; paths: string[] }
   | { kind: "public-api"; paths?: string[] }
   | { kind: "no-loosening" }

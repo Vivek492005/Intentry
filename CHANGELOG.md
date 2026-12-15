@@ -2,6 +2,11 @@
 
 All notable changes. Versions follow [semver](https://semver.org/); before 1.0, minor versions may break things.
 
+## Unreleased
+
+### Added
+- `check add <id> --kind no-new-deps --lockfiles`: also flags packages that are new to `package-lock.json`, `pnpm-lock.yaml`, `yarn.lock` (v1 and berry), `poetry.lock` or `Cargo.lock`, i.e. new transitive dependencies. Versions are ignored, so a bump is not a new package. Off by default because routine updates add transitive packages too.
+
 ## 0.6.0 (2026-12-15)
 
 ### Added

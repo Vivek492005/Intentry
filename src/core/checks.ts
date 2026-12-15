@@ -83,6 +83,58 @@ function tomlTableKeys(text: string, header: RegExp): string[] {
   return keys;
 }
 
+// ---------- lockfiles (transitive dependencies) ----------
+
+export const LOCKFILES = /(^|\/)(package-lock\.json|npm-shrinkwrap\.json|pnpm-lock\.yaml|yarn\.lock|poetry\.lock|Cargo\.lock)$/;
+
+/** Package names in a lockfile, versions ignored: a version bump is not a new package. */
+export function lockedPackages(path: string, text: string): Set<string> {
+  const out = new Set<string>();
+  const name = path.split("/").pop()!;
+  try {
+    if (name === "package-lock.json" || name === "npm-shrinkwrap.json") {
+      const j = JSON.parse(text);
+      for (const k of Object.keys(j?.packages ?? {})) {
+        const i = k.lastIndexOf("node_modules/");
+        if (i >= 0) out.add(k.slice(i + "node_modules/".length));
+      }
+      const walk = (deps: Record<string, any> | undefined) => { for (const [n, d] of Object.entries(deps ?? {})) { out.add(n); walk(d?.dependencies); } };
+      walk(j?.dependencies); // lockfile v1
+    } else if (name === "pnpm-lock.yaml") {
+      let inPackages = false;
+      for (const line of text.split("\n")) {
+        if (/^\S/.test(line)) { inPackages = /^(packages|snapshots):/.test(line); continue; }
+        const m = inPackages && /^ {2}['"]?\/?((?:@[^/\s'"]+\/)?[^@\s'"(/]+)@/.exec(line);
+        if (m) out.add(m[1]!);
+      }
+    } else if (name === "yarn.lock") {
+      for (const line of text.split("\n")) {
+        if (!line || /^[\s#]/.test(line) || !line.trimEnd().endsWith(":")) continue;
+        for (const spec of line.trimEnd().slice(0, -1).split(",")) {
+          const m = /^\s*"?((?:@[^/@"]+\/)?[^@"\s]+)@/.exec(spec);
+          if (m) out.add(m[1]!);
+        }
+      }
+    } else if (name === "poetry.lock" || name === "Cargo.lock") {
+      for (const m of text.matchAll(/^\[\[package\]\]\s*\n\s*name\s*=\s*"([^"]+)"/gm)) out.add(name === "poetry.lock" ? m[1]!.toLowerCase().replace(/_/g, "-") : m[1]!);
+    }
+  } catch { /* unparsable lockfile: no packages */ }
+  return out;
+}
+
+export function addedLockedPackages(repo: RepoView): { file: string; added: string[] }[] {
+  const out: { file: string; added: string[] }[] = [];
+  for (const f of repo.changedFiles().filter((p) => LOCKFILES.test(p) && !isVendored(p))) {
+    const cur = repo.readCurrent(f);
+    if (cur === undefined) continue;
+    const before = repo.readBase(f);
+    const was = before === undefined ? new Set<string>() : lockedPackages(f, before);
+    const added = [...lockedPackages(f, cur)].filter((d) => !was.has(d)).sort();
+    if (added.length) out.push({ file: f, added });
+  }
+  return out;
+}
+
 /** Installed or generated code (node_modules, vendor, dist, ...): not the project's own manifests, APIs or guards. */
 export const VENDORED = /(^|\/)(node_modules|vendor|dist|build|out|target|\.venv|venv|__pycache__|\.git|\.next|coverage)\//;
 export const isVendored = (p: string) => VENDORED.test(p);
@@ -194,7 +246,11 @@ export function runCheck(item: Pick<ContextItem, "id" | "text" | "check">, repo:
     switch (spec.kind) {
       case "no-new-deps": {
         const a = addedDependencies(repo);
-        return { ...base, status: a.length ? "violation" : "pass", details: a.map((x) => `${x.file}: added ${x.added.join(", ")}`), ...(a.length ? { files: a.map((x) => x.file) } : {}) };
+        const t = spec.lockfiles ? addedLockedPackages(repo) : [];
+        const shown = (xs: string[]) => (xs.length > 12 ? `${xs.slice(0, 12).join(", ")} and ${xs.length - 12} more` : xs.join(", "));
+        const details = [...a.map((x) => `${x.file}: added ${x.added.join(", ")}`), ...t.map((x) => `${x.file}: ${x.added.length} new package(s) in the lockfile: ${shown(x.added)}`)];
+        const files = [...a.map((x) => x.file), ...t.map((x) => x.file)];
+        return { ...base, status: files.length ? "violation" : "pass", details, ...(files.length ? { files } : {}) };
       }
       case "protected-paths": {
         const t = touchedProtected(repo, spec.paths);

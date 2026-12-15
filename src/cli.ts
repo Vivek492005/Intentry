@@ -49,7 +49,7 @@ Getting rules in
 
 Checks and verification
   intentry check suggest <id>
-  intentry check add <id> --kind no-new-deps|public-api|protected-paths|no-loosening|command [--paths a/,b/] [--preset reviewer-config] [--run "npm test"]
+  intentry check add <id> --kind no-new-deps|public-api|protected-paths|no-loosening|command [--paths a/,b/] [--preset reviewer-config] [--lockfiles] [--run "npm test"]
   intentry check rm <id>
   intentry check shadow <id> [--min-precision 0.9]   warn only until labelled evidence clears the bar (set now)
   intentry check label <id> <hit> real|false         intentry check promote <id> [--force]
@@ -166,7 +166,7 @@ export async function run(argv: string[], io: IO = { out: (s) => console.log(s),
       live: { type: "boolean" }, task: { type: "boolean" }, ttl: { type: "string" }, "with-check": { type: "boolean" },
       pending: { type: "boolean" }, all: { type: "boolean" }, "dry-run": { type: "boolean" }, llm: { type: "boolean" },
       git: { type: "boolean" }, since: { type: "string" }, "text-file": { type: "string" },
-      kind: { type: "string" }, paths: { type: "string" }, preset: { type: "string" }, to: { type: "string" }, sarif: { type: "string" }, annotations: { type: "boolean" }, run: { type: "string" }, label: { type: "string" },
+      kind: { type: "string" }, paths: { type: "string" }, preset: { type: "string" }, lockfiles: { type: "boolean" }, to: { type: "string" }, sarif: { type: "string" }, annotations: { type: "boolean" }, run: { type: "string" }, label: { type: "string" },
       base: { type: "string" }, staged: { type: "boolean" }, "checks-file": { type: "string" }, markdown: { type: "string" }, "no-record": { type: "boolean" }, "no-commands": { type: "boolean" }, strict: { type: "boolean" }, verbose: { type: "boolean" },
       until: { type: "string" }, share: { type: "string" }, "min-per-arm": { type: "string" }, "yes-withhold-rules": { type: "boolean" }, off: { type: "boolean" }, commands: { type: "boolean" }, days: { type: "string" }, reason: { type: "string" }, "all-files": { type: "boolean" }, shadow: { type: "boolean" }, "min-precision": { type: "string" }, force: { type: "boolean" }, commits: { type: "string" }, id: { type: "string" },
       query: { type: "string" }, tail: { type: "string" }, map: { type: "boolean" }, version: { type: "boolean", short: "v" },
@@ -510,7 +510,7 @@ export async function run(argv: string[], io: IO = { out: (s) => console.log(s),
         if (item!.type !== "constraint") throw new Error("checks can only be attached to constraints");
         let spec: CheckSpec;
         switch (v.kind) {
-          case "no-new-deps": spec = { kind: "no-new-deps" }; break;
+          case "no-new-deps": spec = { kind: "no-new-deps", ...(v.lockfiles ? { lockfiles: true } : {}) }; break;
           case "no-loosening": spec = { kind: "no-loosening" }; break;
           case "public-api": spec = { kind: "public-api", ...(v.paths ? { paths: v.paths.split(",").map((p) => p.trim()).filter(Boolean) } : {}) }; break;
           case "protected-paths": {
