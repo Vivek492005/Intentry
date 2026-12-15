@@ -4,6 +4,14 @@ All notable changes. Versions follow [semver](https://semver.org/); before 1.0, 
 
 ## Unreleased
 
+### Added
+From the December 2026 comparison (`research/comparison-2026-12.md`), the items that change nothing the agent sees, so the P0 study is not affected:
+- `intentry export --to review,bugbot,copilot`: write the rules into `REVIEW.md` (Claude Code Review), `.cursor/BUGBOT.md` (Cursor Bugbot) and `.github/copilot-instructions.md`. The reviewer files say "flag any change that breaks one of these rules". `--to agents,claude` also works.
+- `intentry check add <id> --kind protected-paths --preset reviewer-config`: protects the files other reviewers read their rules from (`REVIEW.md`, `.coderabbit.yaml`, `BUGBOT.md`, Copilot instructions, Greptile and PR-Agent config). Copilot code review reads its instructions from the PR branch, so without this a PR can change the rules that review it.
+- `no-loosening` catches documented reward hacks: a pytest hook in `conftest.py` (such as `pytest_collection_modifyitems`), skip marks added in code (`item.add_marker(pytest.mark.skip)`, `self.skipTest`), assertions that cannot fail (`assert True`, `expect(true).toBe(true)`, `assertEqual(x, x)`), success exits from test code (`sys.exit(0)`), and runner settings that leave tests out (`--deselect`, `--ignore`, `testPathIgnorePatterns`, `passWithNoTests`, `collect_ignore`).
+- `no-loosening` ignores patterns that appear only inside string literals in source files (test fixtures such as `"assert True\n"`), found when the pre-commit hook on Intentry's own repo blocked its own tests. An assertion turned into a string still counts as removed. Config files (JSON, TOML, YAML) keep their strings, since settings live there.
+- `verify --sarif out.sarif` (SARIF 2.1.0 for code scanning) and `verify --annotations` (GitHub workflow commands, so failures show on the PR's files). The Action now does both and has `sarif` and `code` outputs.
+
 ### Fixed
 - `import` (found by running Intentry on its own repo): a list item stays one rule across sentences; no split at "e.g."; `snake_case` and `INTENTRY_AGENT` keep their underscores; no markdown residue; backlog, roadmap and changelog sections and "AC:" lines are skipped; items under a rules or invariants heading count as constraints.
 

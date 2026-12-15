@@ -113,6 +113,13 @@ export function globToRegExp(glob: string): RegExp {
   return new RegExp(`^${re}$`);
 }
 
+/** Config files that steer other PR reviewers and agents; a PR that edits them can change what judges it. */
+export const REVIEWER_CONFIG_PATHS = [
+  "REVIEW.md", ".coderabbit.yaml", ".coderabbit.yml", ".coderabbit/", ".cursor/BUGBOT.md", "**/BUGBOT.md",
+  ".github/copilot-instructions.md", ".github/instructions/", "greptile.json", ".greptile/", ".pr_agent.toml",
+];
+export const CHECK_PRESETS: Record<string, string[]> = { "reviewer-config": REVIEWER_CONFIG_PATHS };
+
 /** A test for "is this repo path covered by these globs?"; a bare directory name covers everything under it. */
 export function pathMatcher(paths: string[]): (file: string) => boolean {
   const res = paths.map(globToRegExp);

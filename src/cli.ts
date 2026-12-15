@@ -6,14 +6,14 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   addFeedback, addItem, compile, defaultStorePath, loadStore, parseError, providerFromEnv, redact,
-  renderManagedBlock, renderRescueBrief, saveStore, selectContext, summarizeChat, upsertManagedBlock,
+  renderManagedBlock, EXPORT_TARGETS, CHECK_PRESETS, type Audience, renderRescueBrief, saveStore, selectContext, summarizeChat, upsertManagedBlock,
   updateItem, ledgerPathFor, readLedger, historyOf, isUsable, extractFacts, extractFactsLLM, dedupeFacts,
   suggestCheck, runChecks, selfTestChecks, renderSelfTest, selfTestExitCode, ecosystemsOf,
   startShadow, addHits, labelHit, promotionDecision, promote, rolloutSummary, renderRollout, backtest, backtestHitsToRollout, shadowHitKey, DEFAULT_MIN_PRECISION, makeWaiver, revokeWaiver, renderWaivers, waiverState, proposeRenames, renderRenames, attribute, outcomeEntries, agentReport, renderAgentReport, buildReceipt, renderReceipt, abConfig, abResults, renderAbReport, abEligible, strategyPriors, verifyPatch, embedderFromEnv, semanticSims,
   type ChatMessage, type CompileOutput, type CheckSpec, type ContextItem, type StoreData, type EmbedCache,
 } from "./core/index.js";
 import { initProject, codexInstructions } from "./init.js";
-import { gitRepoView, gitRoot, detectTestCommand, exportChecks, readChecksFile, renderReport, renderMarkdown, exitCodeFor, installPreCommit, checksFileFor, writeChecksFile, trackedFiles, recentCommits, fileRenames, branchInfo, CHECKS_FILE } from "./verify.js";
+import { gitRepoView, gitRoot, detectTestCommand, exportChecks, readChecksFile, renderReport, renderMarkdown, renderSarif, renderAnnotations, exitCodeFor, installPreCommit, checksFileFor, writeChecksFile, trackedFiles, recentCommits, fileRenames, branchInfo, CHECKS_FILE } from "./verify.js";
 import { liveDoctor, renderFindings } from "./doctor.js";
 import { findRulesFiles, readSource, rel, gitCommitText } from "./sources.js";
 import { logEvent, readLog, logPathFor, readAllLog } from "./sessionlog.js";
@@ -38,7 +38,8 @@ Context
   intentry renames apply <id...>|--all      update those rules to the new paths (human-only)
   intentry retire   <id>                    mark a decision/constraint as no longer true
   intentry search   "query" [--budget 800]
-  intentry export   [--file AGENTS.md]      write/update the managed rules block
+  intentry export   [--file AGENTS.md | --to agents,claude,copilot,review,bugbot]
+                                            write/update the managed rules block (review/bugbot: as rules for a PR reviewer)
 
 Getting rules in
   intentry import   [files...] [--dry-run] [--llm]     AGENTS.md, CLAUDE.md, .cursor/rules, ...
@@ -48,7 +49,7 @@ Getting rules in
 
 Checks and verification
   intentry check suggest <id>
-  intentry check add <id> --kind no-new-deps|public-api|protected-paths|no-loosening|command [--paths a/,b/] [--run "npm test"]
+  intentry check add <id> --kind no-new-deps|public-api|protected-paths|no-loosening|command [--paths a/,b/] [--preset reviewer-config] [--run "npm test"]
   intentry check rm <id>
   intentry check shadow <id> [--min-precision 0.9]   warn only until labelled evidence clears the bar (set now)
   intentry check label <id> <hit> real|false         intentry check promote <id> [--force]
@@ -61,7 +62,7 @@ Checks and verification
                                             prove each check catches the violations it claims to
   intentry checks backtest [--commits 50] [--id X] [--json]   replay checks over past commits; hits become evidence
   intentry checks rollout [--json]          checks in shadow mode, their hits and precision
-  intentry verify   [--base REF] [--staged] [--checks-file F] [--json] [--markdown F] [--no-commands] [--no-record]
+  intentry verify   [--base REF] [--staged] [--checks-file F] [--json] [--markdown F] [--sarif F] [--annotations] [--no-commands] [--no-record]
 
 Briefs
   intentry brief    [--draft "..."] [--error-file F | --error "..."] [--chat-file F.json] [--mode next|error|spec|rescue] [--map] [--json]
@@ -165,7 +166,7 @@ export async function run(argv: string[], io: IO = { out: (s) => console.log(s),
       live: { type: "boolean" }, task: { type: "boolean" }, ttl: { type: "string" }, "with-check": { type: "boolean" },
       pending: { type: "boolean" }, all: { type: "boolean" }, "dry-run": { type: "boolean" }, llm: { type: "boolean" },
       git: { type: "boolean" }, since: { type: "string" }, "text-file": { type: "string" },
-      kind: { type: "string" }, paths: { type: "string" }, run: { type: "string" }, label: { type: "string" },
+      kind: { type: "string" }, paths: { type: "string" }, preset: { type: "string" }, to: { type: "string" }, sarif: { type: "string" }, annotations: { type: "boolean" }, run: { type: "string" }, label: { type: "string" },
       base: { type: "string" }, staged: { type: "boolean" }, "checks-file": { type: "string" }, markdown: { type: "string" }, "no-record": { type: "boolean" }, "no-commands": { type: "boolean" }, strict: { type: "boolean" }, verbose: { type: "boolean" },
       until: { type: "string" }, share: { type: "string" }, "min-per-arm": { type: "string" }, "yes-withhold-rules": { type: "boolean" }, off: { type: "boolean" }, commands: { type: "boolean" }, days: { type: "string" }, reason: { type: "string" }, "all-files": { type: "boolean" }, shadow: { type: "boolean" }, "min-precision": { type: "string" }, force: { type: "boolean" }, commits: { type: "string" }, id: { type: "string" },
       query: { type: "string" }, tail: { type: "string" }, map: { type: "boolean" }, version: { type: "boolean", short: "v" },
@@ -375,10 +376,23 @@ export async function run(argv: string[], io: IO = { out: (s) => console.log(s),
         return 0;
       }
       case "export": {
-        const file = resolve(v.file ?? "AGENTS.md");
-        const existing = existsSync(file) ? readFileSync(file, "utf8") : "";
-        writeFileSync(file, upsertManagedBlock(existing, renderManagedBlock(loadStore(storePath).items)));
-        io.out(`updated ${file}`);
+        const items = loadStore(storePath).items;
+        const root = gitRoot(cwd) ?? cwd;
+        const targets: { file: string; audience: Audience }[] = [];
+        if (v.to) {
+          if (v.file) throw new Error("use --to or --file, not both");
+          for (const t of v.to.split(",").map((x) => x.trim()).filter(Boolean)) {
+            const spec = (EXPORT_TARGETS as Record<string, { file: string; audience: Audience }>)[t];
+            if (!spec) throw new Error(`--to must be a comma list of: ${Object.keys(EXPORT_TARGETS).join(", ")}`);
+            targets.push({ file: join(root, spec.file), audience: spec.audience });
+          }
+        } else targets.push({ file: resolve(v.file ?? "AGENTS.md"), audience: "agent" });
+        for (const t of targets) {
+          const existing = existsSync(t.file) ? readFileSync(t.file, "utf8") : "";
+          mkdirSync(dirname(t.file), { recursive: true });
+          writeFileSync(t.file, upsertManagedBlock(existing, renderManagedBlock(items, t.audience)));
+          io.out(`updated ${t.file}${t.audience === "reviewer" ? " (as rules for a PR reviewer)" : ""}`);
+        }
         return 0;
       }
       case "import": {
@@ -501,7 +515,12 @@ export async function run(argv: string[], io: IO = { out: (s) => console.log(s),
           case "public-api": spec = { kind: "public-api", ...(v.paths ? { paths: v.paths.split(",").map((p) => p.trim()).filter(Boolean) } : {}) }; break;
           case "protected-paths": {
             const paths = (v.paths ?? "").split(",").map((p) => p.trim()).filter(Boolean);
-            if (!paths.length) throw new Error("--paths is required for protected-paths (comma-separated globs)");
+            if (v.preset) {
+              const preset = CHECK_PRESETS[v.preset];
+              if (!preset) throw new Error(`--preset must be one of: ${Object.keys(CHECK_PRESETS).join(", ")}`);
+              paths.push(...preset.filter((p) => !paths.includes(p)));
+            }
+            if (!paths.length) throw new Error("--paths or --preset is required for protected-paths (comma-separated globs)");
             spec = { kind: "protected-paths", paths };
             break;
           }
@@ -613,6 +632,8 @@ export async function run(argv: string[], io: IO = { out: (s) => console.log(s),
           for (const e of outcomeEntries(results, a)) logEvent(storePath, e as any);
         }
         if (v.markdown) writeFileSync(resolve(v.markdown), renderMarkdown(results, { base: v.base }) + "\n");
+        if (v.sarif) writeFileSync(resolve(v.sarif), renderSarif(results, VERSION) + "\n");
+        if (v.annotations) for (const line of renderAnnotations(results)) io.out(line);
         io.out(v.json ? JSON.stringify(results, null, 2) : renderReport(results));
         return exitCodeFor(results);
       }

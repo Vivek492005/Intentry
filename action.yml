@@ -18,6 +18,13 @@ inputs:
     description: Token used to post the comment.
     required: false
     default: ${{ github.token }}
+outputs:
+  sarif:
+    description: Path of a SARIF 2.1.0 file with the failing checks. Upload it with github/codeql-action/upload-sarif to see results under Security > Code scanning.
+    value: ${{ steps.verify.outputs.sarif }}
+  code:
+    description: "verify's exit code: 0 pass, 1 a rule was violated, 2 a check could not run."
+    value: ${{ steps.verify.outputs.code }}
 runs:
   using: composite
   steps:
@@ -47,12 +54,14 @@ runs:
         flags=(--base "$base" --checks-file "$checks" --no-record)
         [ "$INPUT_ALLOW_COMMANDS" = "true" ] || flags+=(--no-commands)
         md="$RUNNER_TEMP/intentry-verify.md"
-        flags+=(--markdown "$md")
+        sarif="$RUNNER_TEMP/intentry.sarif"
+        flags+=(--markdown "$md" --sarif "$sarif" --annotations)
         set +e
         node "$GITHUB_ACTION_PATH/dist/cli.js" verify "${flags[@]}"
         code=$?
         set -e
         [ -f "$md" ] && cat "$md" >> "$GITHUB_STEP_SUMMARY" && echo "markdown=$md" >> "$GITHUB_OUTPUT"
+        [ -f "$sarif" ] && echo "sarif=$sarif" >> "$GITHUB_OUTPUT"
         echo "code=$code" >> "$GITHUB_OUTPUT"
     - name: Comment on the pull request
       if: always() && inputs.comment == 'true' && github.event.pull_request.number && steps.verify.outputs.markdown

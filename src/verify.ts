@@ -182,6 +182,56 @@ export function renderMarkdown(results: CheckResult[], opts: { base?: string; ma
   return lines.join("\n");
 }
 
+/** The details that name this file ("path: ..."), or all of them when none does. */
+function detailsFor(r: CheckResult, file: string | undefined): string[] {
+  if (!file) return r.details;
+  const own = r.details.filter((d) => d.startsWith(file + ":") || d.endsWith(" " + file));
+  return own.length ? own : r.details;
+}
+
+const KIND_HELP: Record<CheckResult["kind"], string> = {
+  "no-new-deps": "A dependency was added to a manifest without approval.",
+  "protected-paths": "A protected path was changed.",
+  "public-api": "An exported symbol was removed or renamed.",
+  "no-loosening": "Tests, CI, coverage or guard configuration were weakened.",
+  command: "A human-approved command check failed.",
+};
+
+/** SARIF 2.1.0 for code-scanning uploads: one result per failing file (or per check when it knows no file). */
+export function renderSarif(results: CheckResult[], version: string): string {
+  const failing = results.filter((r) => r.status === "violation" || r.status === "warn" || r.status === "error");
+  const kinds = [...new Set(results.map((r) => r.kind))];
+  const out = failing.flatMap((r) => {
+    const level = r.status === "violation" ? "error" : "warning";
+    const files = r.files?.length ? r.files : [undefined];
+    return files.map((file) => {
+      const base = { ruleId: r.kind, level, message: { text: `${r.text}: ${detailsFor(r, file).join("; ") || r.status}` }, properties: { constraintId: r.id, status: r.status } };
+      return file ? { ...base, locations: [{ physicalLocation: { artifactLocation: { uri: file.replace(/\\/g, "/") } } }] } : base;
+    });
+  });
+  return JSON.stringify({
+    $schema: "https://json.schemastore.org/sarif-2.1.0.json",
+    version: "2.1.0",
+    runs: [{
+      tool: { driver: { name: "intentry", version, informationUri: "https://github.com/Vivek492005/Intentry",
+        rules: kinds.map((k) => ({ id: k, shortDescription: { text: KIND_HELP[k] } })) } },
+      results: out,
+    }],
+  }, null, 2);
+}
+
+/** GitHub Actions workflow commands, so failures show as annotations on the PR's files. */
+export function renderAnnotations(results: CheckResult[]): string[] {
+  const data = (s: string) => s.replace(/%/g, "%25").replace(/\r/g, "%0D").replace(/\n/g, "%0A");
+  const prop = (s: string) => data(s).replace(/:/g, "%3A").replace(/,/g, "%2C");
+  return results.filter((r) => r.status === "violation" || r.status === "warn").flatMap((r) => {
+    const cmd = r.status === "violation" ? "error" : "warning";
+    const title = prop(`Intentry ${r.kind}`);
+    const files = r.files?.length ? r.files : [undefined];
+    return files.map((f) => `::${cmd} ${f ? `file=${prop(f)},` : ""}title=${title}::${data(`${r.text}: ${detailsFor(r, f).join("; ")}`)}`);
+  });
+}
+
 export function exitCodeFor(results: CheckResult[]): number {
   if (results.some((r) => r.status === "violation")) return 1;
   if (results.some((r) => r.status === "error")) return 2;

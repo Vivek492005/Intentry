@@ -149,6 +149,20 @@ jobs:
 
 Every run writes a table of the results to the job summary. With `comment: "true"` the same table is posted as a single pull request comment that later runs edit in place; the job needs `permissions: { pull-requests: write }`. On pull requests from forks the token is read-only, so the comment is skipped with a notice and the summary still has the result. `intentry verify --markdown out.md` writes the same table locally.
 
+Failing checks also show as annotations on the changed files. The Action writes a SARIF file too; to see the results under *Security → Code scanning*, add:
+
+```yaml
+      - id: intentry
+        uses: Vivek492005/Intentry@v0.5.0   # from the next release
+      - if: always() && steps.intentry.outputs.sarif
+        uses: github/codeql-action/upload-sarif@v3
+        with: { sarif_file: "${{ steps.intentry.outputs.sarif }}", category: intentry }
+```
+
+That step needs `permissions: { security-events: write }`.
+
+**Other reviewers.** `intentry export --to review,bugbot,copilot` writes your rules into the files Claude Code Review, Cursor Bugbot and Copilot read, so they flag the same rules. Protect those files with `intentry check add <id> --kind protected-paths --preset reviewer-config`, because some reviewers read their instructions from the PR's own branch.
+
 The action reads the checks from the **base branch**, so a pull request cannot weaken the checks that judge it. Command checks stay off unless you set `allow-commands: "true"`; leave them off for pull requests from forks.
 
 ### Optional LLM and embeddings

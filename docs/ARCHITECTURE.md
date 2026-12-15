@@ -47,9 +47,12 @@ The hook, the MCP server and the CLI can write at the same time. `saveStore` dif
 | kind | how it is checked |
 |---|---|
 | `no-new-deps` | parses package.json, composer.json, requirements*.txt, pyproject.toml, Pipfile, Cargo.toml, go.mod, pom.xml, build.gradle(.kts) at base vs now (Maven and Gradle as `group:artifact`; version bumps are not new dependencies) |
-| `protected-paths` | glob match over changed files, including untracked new files |
+| `protected-paths` | glob match over changed files, including untracked new files. `--preset reviewer-config` adds REVIEW.md, BUGBOT.md, .coderabbit.yaml, Copilot instructions, Greptile and PR-Agent config |
 | `public-api` | exported symbols at base vs now (pattern-based; new files and tests ignored). JS/TS exports, Python `__all__` or public names, Java `public` types and their public methods and fields as `Type.member` |
+| `no-loosening` | text rules over the diff (core/loosening.ts): fewer assertions in test files, new skip/focus marks (decorators and `add_marker`), assertions that cannot fail, success exits from test code, pytest hooks in conftest.py, runner settings that leave tests out, lint/type suppressions, softened CI, lowered coverage thresholds, edits to guard files |
 | `command` | runs a human-approved command; skipped with `--no-commands` |
+
+Output: a text report, `--json`, `--markdown` (PR comment), `--sarif` (SARIF 2.1.0) and `--annotations` (GitHub workflow commands).
 
 A pass means "this check found nothing", not "the constraint was respected": checks are partial.
 
