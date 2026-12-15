@@ -7,7 +7,7 @@ import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import {
   addFeedback, addItem, compile, defaultStorePath, loadStore, parseError, providerFromEnv, redact,
-  renderManagedBlock, EXPORT_TARGETS, CHECK_PRESETS, ruleFileWarnings, isRuleFile, type Audience, renderRescueBrief, saveStore, selectContext, summarizeChat, upsertManagedBlock,
+  renderManagedBlock, EXPORT_TARGETS, CHECK_PRESETS, parseLearnings, ruleFileWarnings, isRuleFile, type Audience, renderRescueBrief, saveStore, selectContext, summarizeChat, upsertManagedBlock,
   updateItem, ledgerPathFor, readLedger, itemsAt, staleItems, historyOf, isUsable, extractFacts, extractFactsLLM, dedupeFacts,
   suggestCheck, runChecks, selfTestChecks, renderSelfTest, selfTestExitCode, ecosystemsOf,
   startShadow, addHits, labelHit, promotionDecision, promote, rolloutSummary, renderRollout, backtest, backtestHitsToRollout, shadowHitKey, DEFAULT_MIN_PRECISION, makeWaiver, revokeWaiver, renderWaivers, waiverState, proposeRenames, renderRenames, attribute, outcomeEntries, agentReport, renderAgentReport, buildReceipt, renderReceipt, abConfig, abResults, renderAbReport, abEligible, strategyPriors, verifyPatch, embedderFromEnv, semanticSims,
@@ -45,6 +45,7 @@ Context
 
 Getting rules in
   intentry import   [files...] [--dry-run] [--llm]     AGENTS.md, CLAUDE.md, .cursor/rules, ...
+  intentry import   --learnings FILE [--dry-run]      rules another reviewer learned (CodeRabbit CSV, JSON, Bugbot list) as pending
   intentry capture  --git [--since "60 days ago"] | --chat-file F.json | --text-file F [--llm]
   intentry pending                          captured candidates waiting for you
   intentry accept   <id...> | --all         intentry reject <id...> | --all
@@ -168,7 +169,7 @@ export async function run(argv: string[], io: IO = { out: (s) => console.log(s),
       live: { type: "boolean" }, task: { type: "boolean" }, ttl: { type: "string" }, "with-check": { type: "boolean" },
       pending: { type: "boolean" }, all: { type: "boolean" }, "dry-run": { type: "boolean" }, llm: { type: "boolean" },
       git: { type: "boolean" }, since: { type: "string" }, "text-file": { type: "string" },
-      kind: { type: "string" }, paths: { type: "string" }, preset: { type: "string" }, lockfiles: { type: "boolean" }, at: { type: "string" }, "log-loads": { type: "boolean" }, to: { type: "string" }, sarif: { type: "string" }, annotations: { type: "boolean" }, run: { type: "string" }, label: { type: "string" },
+      kind: { type: "string" }, paths: { type: "string" }, preset: { type: "string" }, lockfiles: { type: "boolean" }, learnings: { type: "string" }, at: { type: "string" }, "log-loads": { type: "boolean" }, to: { type: "string" }, sarif: { type: "string" }, annotations: { type: "boolean" }, run: { type: "string" }, label: { type: "string" },
       base: { type: "string" }, staged: { type: "boolean" }, "checks-file": { type: "string" }, markdown: { type: "string" }, "no-record": { type: "boolean" }, "no-commands": { type: "boolean" }, strict: { type: "boolean" }, verbose: { type: "boolean" },
       until: { type: "string" }, share: { type: "string" }, "min-per-arm": { type: "string" }, "yes-withhold-rules": { type: "boolean" }, off: { type: "boolean" }, commands: { type: "boolean" }, days: { type: "string" }, reason: { type: "string" }, "all-files": { type: "boolean" }, shadow: { type: "boolean" }, "min-precision": { type: "string" }, force: { type: "boolean" }, commits: { type: "string" }, id: { type: "string" },
       query: { type: "string" }, tail: { type: "string" }, map: { type: "boolean" }, version: { type: "boolean", short: "v" },
@@ -430,6 +431,20 @@ export async function run(argv: string[], io: IO = { out: (s) => console.log(s),
       }
       case "import": {
         const root = gitRoot(cwd) ?? cwd;
+        if (v.learnings) {
+          // rules another reviewer learned: always pending, never active, so a human decides
+          const file = resolve(v.learnings);
+          const store = loadStore(storePath);
+          const facts = parseLearnings(file, readFileSync(file, "utf8"));
+          const fresh = dedupeFacts(facts, store.items);
+          io.out(`${rel(root, file)}: ${fresh.length} new learned rule(s) (${facts.length - fresh.length} already known)`);
+          for (const x of fresh) io.out(`  ? [${x.type}] ${x.text}`);
+          if (v["dry-run"]) { io.out(`\n(dry run) would add ${fresh.length} pending item(s).`); return 0; }
+          saveFacts(store, fresh, `learnings:${rel(root, file)}`, "pending");
+          saveStore(storePath, store);
+          io.out(`\nadded ${fresh.length} as pending. Review: intentry list --pending · keep: intentry accept <id> · then a check starts warn-only: intentry check add <id> --kind ... --shadow`);
+          return 0;
+        }
         const files = rest.length ? rest.map((f) => resolve(f)) : findRulesFiles(root);
         if (!files.length) { io.out("No rules files found (looked for AGENTS.md, CLAUDE.md, GEMINI.md, .cursorrules, .cursor/rules/*, .github/copilot-instructions.md)."); return 0; }
         const store = loadStore(storePath);
