@@ -30,7 +30,7 @@ const segs = (p: string) => p.split("/").filter(Boolean);
 /** Path-like words in a rule's text: contain a slash, are not URLs, and end in "/", a file extension or a glob. */
 export function textAnchors(text: string): string[] {
   const out = new Set<string>();
-  for (const m of text.matchAll(/(?<![\w:/.@-])(\/?[\w.@-]+(?:\/[\w.*@-]*)+)/g)) {
+  for (const m of text.matchAll(/(?<![\w:/.@~$%-])(\/?[\w.@-]+(?:\/[\w.*@-]*)+)/g)) {
     const t = m[1]!.replace(/[.,;:]+$/, "");
     if (/^\/?\w+\/\w+$/.test(t) && !/\./.test(t)) continue; // "and/or", "read/write": no slash at the end, no extension
     if (t.endsWith("/") || /\.\w{1,8}$/.test(t) || hasWild(t) || segs(t).length >= 3) out.add(t);

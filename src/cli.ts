@@ -3,11 +3,12 @@ import { isMain } from "./ismain.js";
 import { parseArgs } from "node:util";
 import { existsSync, readFileSync, writeFileSync, accessSync, constants, mkdirSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
+import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import {
   addFeedback, addItem, compile, defaultStorePath, loadStore, parseError, providerFromEnv, redact,
   renderManagedBlock, EXPORT_TARGETS, CHECK_PRESETS, type Audience, renderRescueBrief, saveStore, selectContext, summarizeChat, upsertManagedBlock,
-  updateItem, ledgerPathFor, readLedger, historyOf, isUsable, extractFacts, extractFactsLLM, dedupeFacts,
+  updateItem, ledgerPathFor, readLedger, itemsAt, staleItems, historyOf, isUsable, extractFacts, extractFactsLLM, dedupeFacts,
   suggestCheck, runChecks, selfTestChecks, renderSelfTest, selfTestExitCode, ecosystemsOf,
   startShadow, addHits, labelHit, promotionDecision, promote, rolloutSummary, renderRollout, backtest, backtestHitsToRollout, shadowHitKey, DEFAULT_MIN_PRECISION, makeWaiver, revokeWaiver, renderWaivers, waiverState, proposeRenames, renderRenames, attribute, outcomeEntries, agentReport, renderAgentReport, buildReceipt, renderReceipt, abConfig, abResults, renderAbReport, abEligible, strategyPriors, verifyPatch, embedderFromEnv, semanticSims,
   type ChatMessage, type CompileOutput, type CheckSpec, type ContextItem, type StoreData, type EmbedCache,
@@ -26,7 +27,8 @@ Usage: intentry <command> [options]
 
 Context
   intentry remember --type constraint|decision|doc "text" [--task] [--ttl 4h] [--with-check]
-  intentry list     [--type T] [--pending] [--all] [--json]
+  intentry list     [--type T] [--pending] [--all] [--json] [--at DATE|REF]   --at: the rules as they stood then
+  intentry stale    [--days 90] [--json]   rules not delivered lately, or whose path anchor is gone (report only)
   intentry history  <id>                    every change to one item, with who made it
   intentry receipt [--base origin/main] [--since T] [--json] [--commands]
                                             per relevant rule: delivered to the agent? checked? passed? (markdown for a PR)
@@ -166,7 +168,7 @@ export async function run(argv: string[], io: IO = { out: (s) => console.log(s),
       live: { type: "boolean" }, task: { type: "boolean" }, ttl: { type: "string" }, "with-check": { type: "boolean" },
       pending: { type: "boolean" }, all: { type: "boolean" }, "dry-run": { type: "boolean" }, llm: { type: "boolean" },
       git: { type: "boolean" }, since: { type: "string" }, "text-file": { type: "string" },
-      kind: { type: "string" }, paths: { type: "string" }, preset: { type: "string" }, lockfiles: { type: "boolean" }, to: { type: "string" }, sarif: { type: "string" }, annotations: { type: "boolean" }, run: { type: "string" }, label: { type: "string" },
+      kind: { type: "string" }, paths: { type: "string" }, preset: { type: "string" }, lockfiles: { type: "boolean" }, at: { type: "string" }, to: { type: "string" }, sarif: { type: "string" }, annotations: { type: "boolean" }, run: { type: "string" }, label: { type: "string" },
       base: { type: "string" }, staged: { type: "boolean" }, "checks-file": { type: "string" }, markdown: { type: "string" }, "no-record": { type: "boolean" }, "no-commands": { type: "boolean" }, strict: { type: "boolean" }, verbose: { type: "boolean" },
       until: { type: "string" }, share: { type: "string" }, "min-per-arm": { type: "string" }, "yes-withhold-rules": { type: "boolean" }, off: { type: "boolean" }, commands: { type: "boolean" }, days: { type: "string" }, reason: { type: "string" }, "all-files": { type: "boolean" }, shadow: { type: "boolean" }, "min-precision": { type: "string" }, force: { type: "boolean" }, commits: { type: "string" }, id: { type: "string" },
       query: { type: "string" }, tail: { type: "string" }, map: { type: "boolean" }, version: { type: "boolean", short: "v" },
@@ -240,10 +242,40 @@ export async function run(argv: string[], io: IO = { out: (s) => console.log(s),
       case "list": {
         const store = loadStore(storePath);
         let items = store.items;
+        if (v.at) {
+          // the rules as they stood then: a date, an ISO time, or a git ref (its commit time)
+          let when = new Date(v.at);
+          if (Number.isNaN(when.getTime()) || !/^\d{4}-\d{2}-\d{2}/.test(v.at)) {
+            const root = gitRoot(cwd);
+            if (!root) throw new Error("--at must be a date (YYYY-MM-DD), an ISO time, or a git ref inside a repository");
+            if (v.at.startsWith("-")) throw new Error("--at: a git ref cannot start with '-'"); // never let it become a git option
+            let iso = "";
+            try { iso = execFileSync("git", ["log", "-1", "--format=%cI", v.at, "--"], { cwd: root, encoding: "utf8" }).trim(); } catch { /* not a ref */ }
+            if (!iso) throw new Error(`--at: "${v.at}" is not a date or a git ref`);
+            when = new Date(iso);
+          }
+          items = itemsAt(readLedger(ledgerPathFor(storePath)).events, when);
+          if (v.type) items = items.filter((i) => i.type === v.type);
+          io.out(v.json ? JSON.stringify(items, null, 2) : `rules in effect at ${when.toISOString()}:\n` + (items.length ? items.map(fmtItem).join("\n") : "(none)"));
+          return 0;
+        }
         if (v.pending) items = items.filter((i) => i.status === "pending");
         else if (!v.all) items = items.filter((i) => isUsable(i));
         if (v.type) items = items.filter((i) => i.type === v.type);
         io.out(v.json ? JSON.stringify(items, null, 2) : items.length ? items.map(fmtItem).join("\n") : "(nothing stored)");
+        return 0;
+      }
+      case "stale": {
+        const days = v.days !== undefined ? Number(v.days) : 90;
+        if (!(days > 0)) throw new Error("--days must be a positive number");
+        const root = gitRoot(cwd);
+        const injects = readAllLog(storePath).filter((e) => e.event === "inject");
+        const rows = staleItems({ items: loadStore(storePath).items, injects, files: root ? trackedFiles(root) : undefined, days });
+        if (v.json) { io.out(JSON.stringify(rows, null, 2)); return 0; }
+        if (!rows.length) { io.out(`No stale rules: every active rule was delivered in the last ${days} days${root ? " and its path anchors still exist" : ""}.`); return 0; }
+        io.out(`${rows.length} rule(s) worth a look (delivery from this machine's session log only):`);
+        for (const r of rows) io.out(`  ${short(r.id)}  [${r.type}] ${r.text}\n      ${r.reasons.join("; ")}`);
+        io.out(`\nStill true? Keep it. No longer true? intentry retire <id> (a human decision; retiring a rule with a check turns that check off).`);
         return 0;
       }
       case "receipt": {

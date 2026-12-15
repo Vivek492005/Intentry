@@ -6,6 +6,11 @@ All notable changes. Versions follow [semver](https://semver.org/); before 1.0, 
 
 ### Added
 - `check add <id> --kind no-new-deps --lockfiles`: also flags packages that are new to `package-lock.json`, `pnpm-lock.yaml`, `yarn.lock` (v1 and berry), `poetry.lock` or `Cargo.lock`, i.e. new transitive dependencies. Versions are ignored, so a bump is not a new package. Off by default because routine updates add transitive packages too.
+- `intentry list --at <date|git ref>`: the rules exactly as they stood then, replayed from the append-only ledger (expiry included), e.g. which rules applied when a commit was made.
+- `intentry stale [--days 90]`: rules not delivered in that many days (from this machine's session log), and rules whose path anchor matches no tracked file. It only reports; retiring stays a human decision.
+
+### Fixed
+- Path anchors in rule text skip home-folder and environment paths (`~/.codex/config.toml`, `$HOME/.npmrc`), which are not repository files. Affects `renames` and `stale`.
 
 ## 0.6.0 (2026-12-15)
 
