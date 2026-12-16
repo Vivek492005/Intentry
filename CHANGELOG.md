@@ -15,6 +15,7 @@ All notable changes. Versions follow [semver](https://semver.org/); before 1.0, 
 - `intentry export --to claude-rules,cursor-rules,copilot-paths`: rules that name a path (in their text or their check) go into the agent's own path-scoped files, one per group of paths: `.claude/rules/intentry-*.md` with `paths:`, `.cursor/rules/intentry-*.mdc` with `globs:`, `.github/instructions/intentry-*.instructions.md` with `applyTo:`. The agent's native loader then brings a rule in when it touches a matching file. Re-running replaces only files that carry Intentry's marker. Rules without a path stay in `AGENTS.md` and the hook. The hook itself is unchanged.
 
 ### Fixed
+- `check waive` and `check unwaive` work for checks that live only in `intentry.checks.json` (CI and pre-commit setups), which before gave `no item with id`. Their waivers go to a separate `intentry.waivers.json`, so the guarded checks file is not edited. `verify` reads that file from the base branch only: a waiver added in the same change does not apply and `verify` says so, so commit it first (or, in a pull request, it applies after merge). Granting stays human-only; `checks waivers` lists them. Found when this repo's own pre-commit had to be skipped with `--no-verify` for the AST dependencies.
 - Path anchors in rule text skip home-folder and environment paths (`~/.codex/config.toml`, `$HOME/.npmrc`), which are not repository files. Affects `renames` and `stale`.
 
 ## 0.6.0 (2026-12-15)

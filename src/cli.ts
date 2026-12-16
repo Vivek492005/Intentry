@@ -14,7 +14,7 @@ import {
   type ChatMessage, type CompileOutput, type CheckSpec, type ContextItem, type StoreData, type EmbedCache,
 } from "./core/index.js";
 import { initProject, codexInstructions } from "./init.js";
-import { gitRepoView, gitRoot, detectTestCommand, exportChecks, readChecksFile, renderReport, renderMarkdown, renderSarif, renderAnnotations, exitCodeFor, installPreCommit, checksFileFor, writeChecksFile, trackedFiles, recentCommits, fileRenames, branchInfo, CHECKS_FILE } from "./verify.js";
+import { gitRepoView, gitRoot, WAIVERS_FILE, parseWaivers, readWaiversFile, writeWaiversFile, withFileWaivers, detectTestCommand, exportChecks, readChecksFile, renderReport, renderMarkdown, renderSarif, renderAnnotations, exitCodeFor, installPreCommit, checksFileFor, writeChecksFile, trackedFiles, recentCommits, fileRenames, branchInfo, CHECKS_FILE } from "./verify.js";
 import { liveDoctor, renderFindings } from "./doctor.js";
 import { findRulesFiles, readSource, rel, gitCommitText } from "./sources.js";
 import { logEvent, readLog, logPathFor, readAllLog } from "./sessionlog.js";
@@ -521,6 +521,29 @@ export async function run(argv: string[], io: IO = { out: (s) => console.log(s),
           return 0;
         }
         if (sub === "waive" || sub === "unwaive") {
+          const inStore = store.items.some((i) => i.id === id || i.id.startsWith(id ?? "\0"));
+          const repoRoot = gitRoot(cwd) ?? cwd;
+          const cf = checksFileFor(repoRoot);
+          const entry = !inStore && id && existsSync(cf) ? readChecksFile(cf).find((c) => c.id === id) : undefined;
+          if (entry) {
+            // the check lives in intentry.checks.json (CI, pre-commit): its waivers go to intentry.waivers.json
+            const wfPath = join(repoRoot, WAIVERS_FILE);
+            const wf = readWaiversFile(wfPath);
+            if (sub === "waive") {
+              refuseAgentLoosening(`a waiver on ${id}`);
+              const w = makeWaiver({ check: entry.check, waivers: wf.waivers.filter((x) => x.check === id) }, { paths: v.paths?.split(","), allFiles: !!v["all-files"], reason: v.reason ?? "", until: v.until ?? "", by: "human" });
+              writeWaiversFile(wfPath, { version: 1, waivers: [...wf.waivers, { check: entry.id, ...w }] });
+              io.out(`waiver ${w.id}: ${entry.check.kind} check ${id} ignores ${w.paths ? w.paths.join(", ") : "everything"} until ${w.until.slice(0, 10)}, written to ${WAIVERS_FILE}.\nIt applies once that file is on the base: commit it on its own first (git add ${WAIVERS_FILE} && git commit), then your change. In a pull request it applies after merge.`);
+              return 0;
+            }
+            const [, , wid] = rest;
+            const mine = wf.waivers.filter((x) => x.check === id);
+            if (!mine.some((x) => x.id === wid)) throw new Error(`no waiver ${wid} on ${id} in ${WAIVERS_FILE}`);
+            const revoked = revokeWaiver(mine, wid ?? "");
+            writeWaiversFile(wfPath, { version: 1, waivers: [...wf.waivers.filter((x) => x.check !== id), ...revoked.map((w) => ({ check: entry.id, ...w }))] });
+            io.out(`revoked waiver ${wid} in ${WAIVERS_FILE}; commit the file and the check applies in full again`);
+            return 0;
+          }
           const [item] = resolveIds(store, [id ?? ""]);
           if (!item!.check) throw new Error(`${short(item!.id)} has no check`);
           if (sub === "waive") {
@@ -618,7 +641,11 @@ export async function run(argv: string[], io: IO = { out: (s) => console.log(s),
           return selfTestExitCode(results);
         }
         if (rest[0] === "waivers") {
-          const items = loadStore(storePath).items.filter((i) => i.waivers?.length);
+          const root = gitRoot(cwd) ?? cwd;
+          const fileWaivers = readWaiversFile(join(root, WAIVERS_FILE)).waivers;
+          const fileChecks = existsSync(checksFileFor(root)) ? readChecksFile(checksFileFor(root)) : [];
+          const fromFile = withFileWaivers(fileChecks.map((c) => ({ id: c.id, text: c.text, check: c.check, waivers: c.waivers }) as Pick<ContextItem, "id" | "text" | "check" | "waivers">), fileWaivers).filter((i) => i.waivers?.length);
+          const items = [...loadStore(storePath).items.filter((i) => i.waivers?.length), ...fromFile];
           const now = new Date();
           io.out(v.json ? JSON.stringify(items.flatMap((i) => i.waivers!.filter((w) => v.all || waiverState(w, now) === "active").map((w) => ({ itemId: i.id, text: i.text, kind: i.check?.kind, state: waiverState(w, now), ...w }))), null, 2) : renderWaivers(items, { all: !!v.all, now }));
           return 0;
@@ -673,7 +700,13 @@ export async function run(argv: string[], io: IO = { out: (s) => console.log(s),
         const store = loadStore(storePath);
         const fromStore = store.items.filter((i) => i.type === "constraint" && i.check && isUsable(i));
         const checksFile = v["checks-file"] ? resolve(v["checks-file"]) : checksFileFor(root);
-        const items = fromStore.length && !v["checks-file"] ? fromStore : existsSync(checksFile) ? readChecksFile(checksFile) : fromStore;
+        const chosen: Parameters<typeof runChecks>[0] = fromStore.length && !v["checks-file"] ? fromStore : existsSync(checksFile) ? readChecksFile(checksFile) : fromStore;
+        // waivers in intentry.waivers.json count only as they stand on the base, so a change cannot waive its own checks
+        const baseWaivers = repo.readBase(WAIVERS_FILE), curWaivers = repo.readCurrent(WAIVERS_FILE);
+        const items = withFileWaivers(chosen, parseWaivers(baseWaivers));
+        const waiverNote = (baseWaivers ?? "") !== (curWaivers ?? "")
+          ? `note: ${WAIVERS_FILE} changes in this diff. Waivers apply only as they stand on the base${v.base ? ` (${v.base})` : ""}, so commit or merge that file first; a change cannot waive its own checks.`
+          : undefined;
         const results = runChecks(items, repo);
         if (!v["no-record"] && fromStore.length) {
           for (const r of results) {
@@ -693,10 +726,11 @@ export async function run(argv: string[], io: IO = { out: (s) => console.log(s),
           const a = attribute(readAllLog(storePath), new Date(), process.env.INTENTRY_AGENT || undefined);
           for (const e of outcomeEntries(results, a)) logEvent(storePath, e as any);
         }
-        if (v.markdown) writeFileSync(resolve(v.markdown), renderMarkdown(results, { base: v.base }) + "\n");
+        if (v.markdown) writeFileSync(resolve(v.markdown), renderMarkdown(results, { base: v.base }) + (waiverNote ? `\n\n> ${waiverNote}` : "") + "\n");
         if (v.sarif) writeFileSync(resolve(v.sarif), renderSarif(results, VERSION) + "\n");
         if (v.annotations) for (const line of renderAnnotations(results)) io.out(line);
         io.out(v.json ? JSON.stringify(results, null, 2) : renderReport(results));
+        if (waiverNote && !v.json) io.out(`\n${waiverNote}`);
         return exitCodeFor(results);
       }
       case "feedback": {

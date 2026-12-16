@@ -139,6 +139,39 @@ export function exportChecks(items: ContextItem[], now = new Date()): ChecksFile
   };
 }
 
+// ---------- waivers for checks that live in the checks file ----------
+
+export const WAIVERS_FILE = "intentry.waivers.json";
+export type FileWaiver = Waiver & { check: string };
+export interface WaiversFile { version: 1; waivers: FileWaiver[] }
+
+/** The waivers in a waivers file's text; anything unreadable counts as no waivers (a broken file never loosens a check). */
+export function parseWaivers(text: string | undefined): FileWaiver[] {
+  if (text === undefined) return [];
+  try {
+    const j = JSON.parse(text) as WaiversFile;
+    if (j?.version !== 1 || !Array.isArray(j.waivers)) return [];
+    return j.waivers.filter((w) => w && typeof w.check === "string");
+  } catch { return []; }
+}
+
+export function readWaiversFile(path: string): WaiversFile {
+  return { version: 1, waivers: existsSync(path) ? parseWaivers(readFileSync(path, "utf8")) : [] };
+}
+
+export function writeWaiversFile(path: string, f: WaiversFile): void {
+  writeFileSync(path, JSON.stringify(f, null, 2) + "\n");
+}
+
+/** Adds the file's waivers to the checks they name. */
+export function withFileWaivers<T extends { id: string; waivers?: Waiver[] }>(items: T[], waivers: FileWaiver[]): T[] {
+  if (!waivers.length) return items;
+  return items.map((i) => {
+    const mine = waivers.filter((w) => w.check === i.id).map(({ check: _c, ...w }) => w);
+    return mine.length ? { ...i, waivers: [...(i.waivers ?? []), ...mine] } : i;
+  });
+}
+
 export function readChecksFile(path: string): ChecksFile["checks"] {
   const j = JSON.parse(readFileSync(path, "utf8")) as ChecksFile;
   if (j?.version !== 1 || !Array.isArray(j.checks)) throw new Error(`${path}: not an Intentry checks file`);

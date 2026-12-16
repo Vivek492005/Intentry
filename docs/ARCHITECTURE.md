@@ -26,7 +26,9 @@
    receipt          core/receipt.ts: delivered x checked x passed per relevant rule for a PR
    abtest           core/abtest.ts: opt-in per-rule withholding, Fisher exact + Holm analysis, effect scores for selectContext; config in .intentry/ab.json (src/abconfig.ts)
    renames          core/renames.ts: path anchors in rules, folder moves inferred from git renames, proposals and rot; git log via verify.ts (fileRenames)
-   waivers          core/waivers.ts: expiring path or whole-check exceptions, applied in runChecks by hiding files from the RepoView
+   waivers          core/waivers.ts: expiring path or whole-check exceptions, applied in runChecks by hiding files from the RepoView.
+                    Rules in the ledger keep theirs there; rules in intentry.checks.json get theirs from intentry.waivers.json,
+                    read from the base branch like the checks (a broken or malformed file waives nothing)
    check rollout    core/rollout.ts: shadow/label/promote state on the item, precision, backtest over Commit[]; git access via verify.ts (recentCommits, commitRepoView)
                     verify.ts: gitRepoView (working tree | --staged | --base REF), pre-commit hook,
                                intentry.checks.json (for CI and the GitHub Action)
