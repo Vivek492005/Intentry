@@ -1,0 +1,6 @@
+{
+  "name": "intentry-claude-plugin",
+  "private": true,
+  "description": "Claude Code installs these dependencies into the plugin cache.",
+  "dependencies": { "intentry": "0.8.0" }
+}

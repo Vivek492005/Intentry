@@ -1,0 +1,12 @@
+{
+  "description": "Intentry: add the project's relevant rules to each prompt.",
+  "hooks": {
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          { "type": "command", "command": "node \"${CLAUDE_PLUGIN_ROOT}/scripts/run.mjs\" hook", "timeout": 30 }
+        ]
+      }
+    ]
+  }
+}

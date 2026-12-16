@@ -2,6 +2,11 @@
 
 All notable changes. Versions follow [semver](https://semver.org/); before 1.0, minor versions may break things.
 
+## Unreleased
+
+### Added
+- Claude Code plugin and marketplace (`.claude-plugin/marketplace.json`, `plugin/`): the per-prompt rules hook, the MCP server and a user-run `/intentry:verify` skill in one install. Claude Code installs the pinned `intentry` package from `npm-shrinkwrap.json`; if that copy is missing, the launcher falls back to the same version through npx. The hook and server run in the project folder (`CLAUDE_PROJECT_DIR`).
+
 ## 0.8.0 (2026-12-16)
 
 ### Added

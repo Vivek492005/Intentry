@@ -87,6 +87,17 @@ This writes `.mcp.json`, the Claude Code hook in `.claude/settings.json`, `.curs
 
 (From source, `intentry` = `node /path/to/Intentry/dist/cli.js`.)
 
+### Claude Code plugin
+
+Instead of `init --claude`, you can install Intentry as a Claude Code plugin. It brings the per-prompt rules hook, the MCP server and a `/intentry:verify` command, and Claude Code installs the pinned npm package for it:
+
+```bash
+claude plugin marketplace add Vivek492005/Intentry
+claude plugin install intentry@intentry
+```
+
+Use one or the other in a project, not both: a plugin hook and the same hook in `.claude/settings.json` both run, so rules would be added twice. The plugin keeps the rules store in the project (`.intentry/`), like `init` does. See [plugin/](plugin/).
+
 ## Usage
 
 ```bash

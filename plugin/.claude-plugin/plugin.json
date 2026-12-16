@@ -1,0 +1,23 @@
+{
+  "name": "intentry",
+  "version": "0.8.0",
+  "description": "Project rules for AI coding agents: relevant rules on every prompt, and deterministic checks on the diff (new dependencies, weakened tests, removed public API).",
+  "author": {
+    "name": "Vivek492005"
+  },
+  "homepage": "https://vivek492005.github.io/Intentry/",
+  "repository": "https://github.com/Vivek492005/Intentry",
+  "license": "MIT",
+  "keywords": [
+    "rules",
+    "agents-md",
+    "verification",
+    "hooks",
+    "mcp"
+  ],
+  "network": {
+    "hosts": [
+      "registry.npmjs.org"
+    ]
+  }
+}

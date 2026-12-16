@@ -1,0 +1,12 @@
+{
+  "name": "intentry",
+  "owner": { "name": "Vivek492005" },
+  "description": "Intentry plugins for Claude Code.",
+  "plugins": [
+    {
+      "name": "intentry",
+      "source": "./plugin",
+      "description": "Relevant project rules on every prompt, plus deterministic checks on the diff."
+    }
+  ]
+}
