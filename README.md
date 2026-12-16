@@ -154,7 +154,7 @@ Failing checks also show as annotations on the changed files. The Action writes 
 
 ```yaml
       - id: intentry
-        uses: Vivek492005/Intentry@v0.7.0
+        uses: Vivek492005/Intentry@v0.8.0
       - if: always() && steps.intentry.outputs.sarif
         uses: github/codeql-action/upload-sarif@v3
         with: { sarif_file: "${{ steps.intentry.outputs.sarif }}", category: intentry }
