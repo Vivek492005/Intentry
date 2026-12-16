@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "waivers": [
+    {
+      "check": "dogfood-deps",
+      "id": "w85e174",
+      "paths": [
+        "plugin/package.json"
+      ],
+      "reason": "Claude Code plugin pins intentry itself in plugin/package.json",
+      "until": "2026-12-23T23:59:59.999Z",
+      "by": "human",
+      "createdAt": "2026-12-16T09:48:18.338Z"
+    }
+  ]
+}
