@@ -2,7 +2,7 @@
 
 All notable changes. Versions follow [semver](https://semver.org/); before 1.0, minor versions may break things.
 
-## Unreleased
+## 0.7.0 (2026-12-16)
 
 ### Added
 - Syntax-tree checks (ast-grep for JS/TS/Python, the TypeScript compiler API for TS/JS exports). `no-loosening` now ignores comments as well as strings, so a commented-out assertion counts as removed and a skip marker in a comment is not flagged. `public-api` follows `export * from` and reports breaking signature changes (more required arguments, dropped parameters, changed parameter or return types); new optional parameters are not flagged, and names re-exported through `export *` are compared by name only (the defining file reports its own signature change). Loading the parsers adds about 1–1.5 s to `verify` on the first changed source file. Falls back to the regex readings when a parser cannot load or a file does not parse; `INTENTRY_NO_AST=1` forces the regex readings. Java stays on regex. New runtime dependencies: `@ast-grep/napi` (MIT), `@ast-grep/lang-python` (ISC), `typescript` (Apache-2.0, moved from devDependencies). npm may not run `@ast-grep/lang-python`'s install script; without it Python falls back to regex.

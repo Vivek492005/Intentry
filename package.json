@@ -1,6 +1,6 @@
 {
   "name": "intentry",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "description": "Intentry: records what you want from AI coding agents (constraints, decisions, errors) and briefs every agent with it. MCP server, Claude Code hook, CLI.",
   "type": "module",
   "license": "MIT",
