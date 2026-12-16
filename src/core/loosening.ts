@@ -1,6 +1,7 @@
 // Control-plane loosening detector (#8): changes that make the guards themselves weaker.
 // Deterministic text rules over the diff; no model, no execution. Pure: repo access via RepoView.
 import { isVendored, type RepoView } from "./checks.js";
+import { teamLoosening, TEAM_FILE } from "./team.js";
 
 export interface LooseningFinding { file: string; what: string }
 
@@ -70,6 +71,11 @@ export function looseningFindings(repo: RepoView): LooseningFinding[] {
     if (a < b) lost.push(`${f} (${b} -> ${a})`);
   }
   if (after < before) out.push({ file: lost[0]?.split(" ")[0] ?? "", what: `removes ${before - after} test assertion(s): ${lost.join(", ")}` });
+
+  // the shared team rules file: a rule with a check retired, deleted, or its check removed or changed (#12)
+  for (const f of files.filter((x) => x === TEAM_FILE || x.endsWith(`/${TEAM_FILE}`))) {
+    for (const c of teamLoosening(repo.readBase(f), repo.readCurrent(f))) out.push({ file: f, what: c.what });
+  }
 
   for (const f of files) {
     const relevant = SOURCE.test(f) || CI_FILE.test(f) || COVERAGE_FILE.test(f) || GUARD_FILE.test(f) || TEST_CONFIG_FILE.test(f);

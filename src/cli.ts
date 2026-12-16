@@ -6,7 +6,7 @@ import { dirname, join, resolve } from "node:path";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import {
-  addFeedback, addItem, compile, defaultStorePath, loadStore, parseError, providerFromEnv, redact,
+  addFeedback, addItem, TEAM_FILE, TEAM_GITATTRIBUTES, parseTeamRules, renderTeamFile, exportTeam, planSync, shareableCheck, compile, defaultStorePath, loadStore, parseError, providerFromEnv, redact,
   renderManagedBlock, EXPORT_TARGETS, CHECK_PRESETS, PATH_TARGETS, PATH_RULES_MARK, pathGroups, renderPathRules, type PathTarget, parseLearnings, ruleFileWarnings, isRuleFile, type Audience, renderRescueBrief, saveStore, selectContext, summarizeChat, upsertManagedBlock,
   updateItem, ledgerPathFor, readLedger, itemsAt, staleItems, historyOf, isUsable, extractFacts, extractFactsLLM, dedupeFacts,
   suggestCheck, runChecks, selfTestChecks, renderSelfTest, selfTestExitCode, ecosystemsOf,
@@ -43,6 +43,8 @@ Context
   intentry export   [--file AGENTS.md | --to agents,claude,copilot,review,bugbot,claude-rules,cursor-rules,copilot-paths]
                                             write/update the managed rules block (review/bugbot: as rules for a PR reviewer;
                                             *-rules/copilot-paths: one path-scoped file per group of rules that name a path)
+  intentry team export <id...> | --all [--dry-run]   share accepted rules through a committed intentry.rules.jsonl
+  intentry team sync [--dry-run]            bring the team's rules into your ledger (docs/TEAM-RULES.md)
 
 Getting rules in
   intentry import   [files...] [--dry-run] [--llm]     AGENTS.md, CLAUDE.md, .cursor/rules, ...
@@ -732,6 +734,50 @@ export async function run(argv: string[], io: IO = { out: (s) => console.log(s),
         io.out(v.json ? JSON.stringify(results, null, 2) : renderReport(results));
         if (waiverNote && !v.json) io.out(`\n${waiverNote}`);
         return exitCodeFor(results);
+      }
+      case "team": {
+        // shared rules between ledgers through a committed intentry.rules.jsonl (#12, docs/TEAM-RULES.md)
+        const sub = rest[0];
+        const root = gitRoot(cwd) ?? cwd;
+        const file = v.file ? resolve(v.file) : join(root, TEAM_FILE);
+        const store = loadStore(storePath);
+        if (sub === "export") {
+          const existing = existsSync(file) ? parseTeamRules(readFileSync(file, "utf8")) : [];
+          const ids = rest.slice(1).length ? resolveIds(store, rest.slice(1)).map((i) => i.id) : [];
+          if (!ids.length && !v.all && !existing.length) throw new Error("say which rules to share: intentry team export <id...> | --all (accepted constraints and decisions only)");
+          const r = exportTeam(store.items, existing, { ids, all: !!v.all });
+          if (!v["dry-run"]) writeFileSync(file, renderTeamFile(r.rules));
+          // without merge=union, two people adding rules at the same place get a git conflict
+          const ga = join(root, ".gitattributes");
+          const gaText = existsSync(ga) ? readFileSync(ga, "utf8") : "";
+          if (!v["dry-run"] && !v.file && !gaText.split(/\r?\n/).some((l) => l.trim() === TEAM_GITATTRIBUTES)) {
+            writeFileSync(ga, gaText + (gaText && !gaText.endsWith("\n") ? "\n" : "") + TEAM_GITATTRIBUTES + "\n");
+            io.out(`added "${TEAM_GITATTRIBUTES}" to .gitattributes so concurrent additions merge cleanly; commit it too`);
+          }
+          io.out(`${v["dry-run"] ? "would write" : "wrote"} ${TEAM_FILE}: ${r.added.length} added, ${r.updated.length} updated, ${r.retired.length} retired, ${r.rules.filter((x) => !x.retired).length} active rule(s) in total`);
+          for (const k of r.skipped) io.out(`  skipped ${short(k.id)}: ${k.why}`);
+          if (!v["dry-run"] && (r.added.length || r.updated.length || r.retired.length)) io.out(`Commit ${TEAM_FILE}; teammates get it with \`intentry team sync\`.`);
+          return 0;
+        }
+        if (sub === "sync") {
+          if (!existsSync(file)) throw new Error(`no ${TEAM_FILE} here; a teammate creates it with \`intentry team export\``);
+          const plan = planSync(store.items, parseTeamRules(readFileSync(file, "utf8")));
+          const loose = plan.filter((a) => (a.op === "retire" || a.op === "update") && a.loosens);
+          if (loose.length && !v["dry-run"]) refuseAgentLoosening(`team sync (${loose.length} change(s) switch off or alter a check)`);
+          for (const a of plan) {
+            const label = a.op === "add" ? "add   " : a.op === "update" ? "update" : a.op === "retire" ? "retire" : "skip  ";
+            io.out(`${label} ${a.rule.text.slice(0, 80)}${a.op === "skip" ? `  (${a.why})` : ""}${(a.op === "retire" || a.op === "update") && a.loosens ? "  [changes a check]" : ""}`);
+            if (v["dry-run"]) continue;
+            if (a.op === "add") addItem(store, { type: a.rule.type, text: a.rule.text, source: `team:${a.rule.key}`, actor: "team", ...(shareableCheck(a.rule.check) ? { check: shareableCheck(a.rule.check) } : {}) });
+            else if (a.op === "update") updateItem(store, a.id, { text: a.rule.text, check: shareableCheck(a.rule.check) });
+            else if (a.op === "retire") updateItem(store, a.id, { status: "stale" });
+          }
+          if (!v["dry-run"]) saveStore(storePath, store);
+          const n = (op: string) => plan.filter((a) => a.op === op).length;
+          io.out(`${v["dry-run"] ? "would sync" : "synced"}: ${n("add")} added, ${n("update")} updated, ${n("retire")} retired, ${n("skip")} skipped${plan.some((a) => a.rule.check?.kind === "command") ? ". Command checks arrive unapproved; approve each with \`intentry check add <id> --kind command --run ...\`" : ""}`);
+          return 0;
+        }
+        throw new Error("usage: intentry team export <id...> | --all [--dry-run] [--file F]  ·  intentry team sync [--dry-run] [--file F]");
       }
       case "feedback": {
         const a = v.action as any;

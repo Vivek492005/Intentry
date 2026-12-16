@@ -2,6 +2,11 @@
 
 All notable changes. Versions follow [semver](https://semver.org/); before 1.0, minor versions may break things.
 
+## Unreleased
+
+### Added
+- Team rules: `intentry team export <id...> | --all` shares accepted, project-scoped constraints and decisions through a committed `intentry.rules.jsonl`, and `intentry team sync` brings them into each person's ledger (linked as `source: team:<key>`). Nothing is shared unless picked; tasks, pending captures and docs never are, and text is redacted. Retiring is a tombstone, so it reaches every ledger. A team rule close to one you already have is skipped rather than added, so de-duplication cannot retire your rule's check. Command checks arrive unapproved. Retiring or changing a rule's check through sync is human-only, and `no-loosening` flags a change to the file that retires a checked rule or removes or changes its check. The file is JSON Lines with `merge=union` in `.gitattributes` (added by `team export`), so two people adding rules merge without a conflict; if both edit one rule, the newer version wins. No cryptographic signing: trust comes from review of the file. Design: docs/TEAM-RULES.md.
+
 ## 0.7.0 (2026-12-16)
 
 ### Added
