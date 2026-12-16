@@ -96,7 +96,7 @@ claude plugin marketplace add Vivek492005/Intentry
 claude plugin install intentry@intentry
 ```
 
-Use one or the other in a project, not both: a plugin hook and the same hook in `.claude/settings.json` both run, so rules would be added twice. The plugin keeps the rules store in the project (`.intentry/`), like `init` does. See [plugin/](plugin/).
+The plugin is installed for your user, so it stays silent in a project until that project opts in: it has a `.intentry/` folder (for example after `intentry remember` or the `intentry_remember` tool) or an `intentry.checks.json`. It never runs in your home folder, and if a project already has the hook from `intentry init --claude`, the plugin's hook steps aside so rules are added once. It keeps the rules store in the project (`.intentry/`), like `init` does. See [plugin/](plugin/).
 
 ## Usage
 

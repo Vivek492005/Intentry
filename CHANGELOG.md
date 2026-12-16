@@ -5,7 +5,8 @@ All notable changes. Versions follow [semver](https://semver.org/); before 1.0, 
 ## Unreleased
 
 ### Added
-- Claude Code plugin and marketplace (`.claude-plugin/marketplace.json`, `plugin/`): the per-prompt rules hook, the MCP server and a user-run `/intentry:verify` skill in one install. Claude Code installs the pinned `intentry` package from `npm-shrinkwrap.json`; if that copy is missing, the launcher falls back to the same version through npx. The hook and server run in the project folder (`CLAUDE_PROJECT_DIR`).
+- Claude Code plugin and marketplace (`.claude-plugin/marketplace.json`, `plugin/`): the per-prompt rules hook, the MCP server and a user-run `/intentry:verify` skill in one install. Claude Code installs the pinned `intentry` package from `npm-shrinkwrap.json`. The launcher (`plugin/scripts/run.mjs`) only runs that copy, at that version, and never installs on its own; `run.mjs repair` reinstalls it by hand. Hook, MCP server and skill run in the project folder with the store pinned to `<project>/.intentry/store.json`. The hook always fails open and stays silent in projects that have not opted in (no `.intentry/` or `intentry.checks.json`), in the home folder, and where `intentry init --claude` already added the hook. The plugin has its own version (`<npm pin>-plugin.<n>`) so plugin-only fixes reach installed copies.
+- `intentry doctor --live` recognises the enabled plugin instead of telling plugin users to run `intentry init --claude`.
 
 ## 0.8.0 (2026-12-16)
 

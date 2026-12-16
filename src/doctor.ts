@@ -1,5 +1,6 @@
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
+import { homedir } from "node:os";
 import { join } from "node:path";
 import { Client } from "@modelcontextprotocol/client";
 import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
@@ -18,14 +19,31 @@ function readJson(p: string): any {
   try { return JSON.parse(readFileSync(p, "utf8")); } catch { return undefined; }
 }
 
-export async function liveDoctor(cwd: string, storePath: string, opts: { now?: Date; skipClaudeCli?: boolean } = {}): Promise<Finding[]> {
+/**
+ * The Intentry Claude Code plugin, if it is enabled for this project: in the project's
+ * .claude/settings(.local).json or in the user's Claude settings. Read-only.
+ */
+export function intentryPlugin(cwd: string, claudeConfigDir: string = process.env.CLAUDE_CONFIG_DIR || join(homedir(), ".claude")): { key: string; file: string } | undefined {
+  const files = [join(cwd, ".claude", "settings.local.json"), join(cwd, ".claude", "settings.json"), join(claudeConfigDir, "settings.json")];
+  for (const file of files) {
+    const enabled = readJson(file)?.enabledPlugins;
+    if (!enabled || typeof enabled !== "object") continue;
+    const key = Object.keys(enabled).find((k) => /^intentry@/.test(k) && enabled[k] === true);
+    if (key) return { key, file };
+  }
+  return undefined;
+}
+
+export async function liveDoctor(cwd: string, storePath: string, opts: { now?: Date; skipClaudeCli?: boolean; claudeConfigDir?: string } = {}): Promise<Finding[]> {
   const out: Finding[] = [];
   const now = opts.now ?? new Date();
+  const plugin = intentryPlugin(cwd, opts.claudeConfigDir);
 
   // 1) .mcp.json entry
   const mcpCfg = readJson(join(cwd, ".mcp.json"));
   const entry = mcpCfg?.mcpServers?.intentry;
-  if (!entry) out.push({ name: "MCP config (.mcp.json)", status: "fail", detail: "no 'intentry' server; run `intentry init --claude`" });
+  if (!entry && plugin) out.push({ name: "MCP config (.mcp.json)", status: "pass", detail: `provided by the Claude Code plugin ${plugin.key} (enabled in ${plugin.file})` });
+  else if (!entry) out.push({ name: "MCP config (.mcp.json)", status: "fail", detail: "no 'intentry' server; run `intentry init --claude` or install the Claude Code plugin" });
   else {
     const target = entry.command === "node" ? entry.args?.[0] : undefined;
     if (target && !existsSync(target)) out.push({ name: "MCP config (.mcp.json)", status: "fail", detail: `points to missing file ${target}; re-run init` });
@@ -39,8 +57,10 @@ export async function liveDoctor(cwd: string, storePath: string, opts: { now?: D
     .map((h: any) => h?.command)
     .find((c: unknown) => typeof c === "string" && c.includes("--intentry"));
   out.push(hookCmd
-    ? { name: "Hook config (.claude/settings.json)", status: "pass", detail: hookCmd }
-    : { name: "Hook config (.claude/settings.json)", status: "warn", detail: "no Intentry UserPromptSubmit hook (fine if you only use MCP)" });
+    ? { name: "Hook config (.claude/settings.json)", status: "pass", detail: plugin ? `${hookCmd} (the plugin's hook stays silent here, so rules are added once)` : hookCmd }
+    : plugin
+      ? { name: "Hook config (.claude/settings.json)", status: "pass", detail: `provided by the Claude Code plugin ${plugin.key}; it runs once the project has a .intentry/ folder or intentry.checks.json` }
+      : { name: "Hook config (.claude/settings.json)", status: "warn", detail: "no Intentry UserPromptSubmit hook (fine if you only use MCP)" });
 
   // 3) run the hook exactly as configured, with a probe prompt that should match a stored rule
   if (hookCmd) {

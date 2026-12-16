@@ -5,9 +5,10 @@ dist/
 coverage/
 .DS_Store
 
-# dogfooding: Intentry wired into this repo for local Claude Code sessions (machine-specific paths)
-.mcp.json
-.mcp.json.bak
-.claude/settings.json
-.claude/settings.json.bak
-.claude/settings.local.json
+# dogfooding: Intentry wired into this repo for local Claude Code sessions (machine-specific paths).
+# Anchored to the repo root: plugin/.mcp.json is part of the Claude Code plugin and must be committed.
+/.mcp.json
+/.mcp.json.bak
+/.claude/settings.json
+/.claude/settings.json.bak
+/.claude/settings.local.json
