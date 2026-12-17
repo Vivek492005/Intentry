@@ -9,6 +9,10 @@
 [![npm](https://img.shields.io/npm/v/intentry)](https://www.npmjs.com/package/intentry)
 ![license](https://img.shields.io/badge/license-MIT-blue)
 
+[![Watch the 80-second Intentry film](https://vivek492005.github.io/Intentry/assets/film-poster.jpg)](https://vivek492005.github.io/Intentry/assets/intentry-film.mp4)
+
+*Click the image to watch the 80-second film (1080p, with sound). It was made in code with Remotion, and the terminal output in it is real Intentry output.*
+
 Intentry keeps a local record of your project's **constraints, decisions and errors**, hands the right slice of it to whichever AI coding agent you use (Claude Code, Cursor, VS Code, Codex, or any MCP client), and can **check a diff against those constraints** before you commit. It runs fully offline, redacts secrets before anything leaves your machine, and never sends a prompt on your behalf.
 
 > **Status: v0.2, early research prototype.** The v0.1 brief compiler is tested and stable. Everything marked *experimental* was built before the [P0 study](research/p0-study/) that decides whether the Intent Ledger + Verifier direction is worth it. Whether Intentry beats simply writing rules in `CLAUDE.md` is still an open question this project is set up to measure.
