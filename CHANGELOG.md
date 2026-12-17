@@ -2,7 +2,7 @@
 
 All notable changes. Versions follow [semver](https://semver.org/); before 1.0, minor versions may break things.
 
-## Unreleased
+## 0.9.0 (2026-12-17)
 
 ### Added
 - Hidden-text guard (A4 in `research/agent-adoption-gaps-2026-12.md`). Zero-width, bidi, Unicode tag and variation-selector-run characters, which a person cannot see but an agent reads, are refused by `remember`, MCP `intentry_remember` and `team sync`. The error never decodes them. `import` and `capture` keep the visible text, and a rules file that carried hidden text comes in as pending. `redact()` strips them from everything delivered: hook, brief, MCP replies, exported blocks and the team file. Emoji and Indic joiners, subdivision flags and a leading byte-order mark are left alone.

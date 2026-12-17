@@ -15,7 +15,7 @@
 
 Intentry keeps a local record of your project's **constraints, decisions and errors**, hands the right slice of it to whichever AI coding agent you use (Claude Code, Cursor, VS Code, Codex, or any MCP client), and can **check a diff against those constraints** before you commit. It runs fully offline, redacts secrets before anything leaves your machine, and never sends a prompt on your behalf.
 
-> **Status: v0.8, early research prototype.** The v0.1 brief compiler is tested and stable. Everything marked *experimental* was built before the [P0 study](research/p0-study/) that decides whether the Intent Ledger + Verifier direction is worth it. The study has not run yet and tests v0.2.0, so features added after that are not part of what it measures. Whether Intentry beats simply writing rules in `CLAUDE.md` is still an open question this project is set up to measure.
+> **Status: v0.9, early research prototype.** The v0.1 brief compiler is tested and stable. Everything marked *experimental* was built before the [P0 study](research/p0-study/) that decides whether the Intent Ledger + Verifier direction is worth it. The study has not run yet and tests v0.2.0, so features added after that are not part of what it measures. Whether Intentry beats simply writing rules in `CLAUDE.md` is still an open question this project is set up to measure.
 
 ---
 
@@ -40,7 +40,7 @@ Intentry's bet: as agents become more autonomous, the durable problem is not pro
 | **Secret redaction** | API keys, tokens, JWTs, private keys, URL credentials, `.env`-style assignments, high-entropy strings. Defense in depth, not a guarantee. |
 | **Optional LLM** | OpenAI-compatible (incl. Ollama, LM Studio), or Anthropic. Output is checked for intent drift and ungrounded claims, with template fallback. |
 
-### Added in v0.2 to v0.8
+### Added in v0.2 to v0.9
 
 Release by release: [CHANGELOG.md](CHANGELOG.md).
 
@@ -63,8 +63,8 @@ Release by release: [CHANGELOG.md](CHANGELOG.md).
 | **Team rules** *(experimental)* | `team export <id...>` shares chosen, accepted rules through a committed `intentry.rules.jsonl`; teammates run `team sync`. Private notes stay local, retirements propagate, and retiring a checked rule is human-only and flagged by `no-loosening`. See [docs/TEAM-RULES.md](docs/TEAM-RULES.md). |
 | **Waivers** *(experimental)* | A human can switch a check off for some paths for up to 90 days, with a reason: `check waive <id> --until 2027-01-31 --reason "..." --paths tools/`. `verify` honours it, warns as it ends, and enforces again after, saying so. Agents cannot grant one. For a check that lives in `intentry.checks.json` (CI, pre-commit) the waiver goes to `intentry.waivers.json`, which counts only as it stands on the base branch: commit it first, or in a pull request it applies after merge, so a change cannot waive its own checks. |
 | **Check self-test** *(experimental)* | `intentry checks selftest` proves each check catches what it claims: it runs the check on generated diffs that break the rule and on near misses, and reports misses, false alarms and known limitations. |
-| **Hidden-text guard** *(next release)* | Rule text an agent would read differently from you is refused or cleaned: zero-width, bidi and Unicode tag characters, the trick behind the "rules file backdoor". `intentry scan` finds them in rules files and stored rules (`--fix` removes them), `doctor` fails on them, the `hidden-unicode` check catches new ones in a PR, and an agent-written rule that reads like an injected instruction waits in `pending`. |
-| **Wording advice** *(next release)* | `intentry lint` points out rules worded in ways agents follow less reliably (opening conditions, vague words, capitals), each note with its source. Advice only: it never rewrites a rule. |
+| **Hidden-text guard** *(experimental)* | Rule text an agent would read differently from you is refused or cleaned: zero-width, bidi and Unicode tag characters, the trick behind the "rules file backdoor". `intentry scan` finds them in rules files and stored rules (`--fix` removes them), `doctor` fails on them, the `hidden-unicode` check catches new ones in a PR, and an agent-written rule that reads like an injected instruction waits in `pending`. |
+| **Wording advice** *(experimental)* | `intentry lint` points out rules worded in ways agents follow less reliably (opening conditions, vague words, capitals), each note with its source. Advice only: it never rewrites a rule. |
 | **Verify** *(experimental)* | `intentry verify` checks the working tree, staged changes (`--staged`, used by the pre-commit hook) or a branch (`--base main`). Exit 1 on a violation. Also a GitHub Action. |
 | **Learning** *(experimental)* | Your `feedback --strategy` ratings shift which brief style comes first; rules that verify keeps catching are shown louder to the agent. |
 | **Embeddings** *(optional)* | Semantic search through any OpenAI-compatible `/embeddings` endpoint, blended with keyword matching. Off by default. |
@@ -169,7 +169,7 @@ jobs:
         with: { fetch-depth: 0 }
       - uses: actions/setup-node@v7
         with: { node-version: 22 }
-      - uses: Vivek492005/Intentry@v0.8.1
+      - uses: Vivek492005/Intentry@v0.9.0
         with: { comment: "true" }          # optional: one PR comment, updated on each push
 ```
 
@@ -179,7 +179,7 @@ Failing checks also show as annotations on the changed files. The Action writes 
 
 ```yaml
       - id: intentry
-        uses: Vivek492005/Intentry@v0.8.1
+        uses: Vivek492005/Intentry@v0.9.0
       - if: always() && steps.intentry.outputs.sarif
         uses: github/codeql-action/upload-sarif@v4
         with: { sarif_file: "${{ steps.intentry.outputs.sarif }}", category: intentry }
@@ -216,7 +216,7 @@ See [docs/SECURITY.md](docs/SECURITY.md).
 
 ## Roadmap
 
-The direction is **Intent Ledger + Verifier**. v0.2 built the first version of each piece so the study can test them, and the study runs on v0.2.0. Later releases (v0.3 to v0.8) added to both while the study waits; what happens next depends on its result.
+The direction is **Intent Ledger + Verifier**. v0.2 built the first version of each piece so the study can test them, and the study runs on v0.2.0. Later releases (v0.3 to v0.9) added to both while the study waits; what happens next depends on its result.
 
 1. **Study (next, not yet run).** Compare three setups on 25 real bugs: raw error paste, `CLAUDE.md` plus existing CI checks, and Intentry. Measure turns-to-fix and constraint violations, and count how many real-world constraints can be checked automatically. Protocol (frozen with the tag `p0-prereg`), tasks and analysis: [research/p0-study](research/p0-study/).
 2. **Ledger.** Done as an append-only JSONL log (simpler than the SQLite plan; revisit if it gets slow).
