@@ -2,6 +2,11 @@
 
 All notable changes. Versions follow [semver](https://semver.org/); before 1.0, minor versions may break things.
 
+## Unreleased
+
+### Changed
+- Plugin pins `intentry` 0.8.1 (plugin version 0.8.1-plugin.1).
+
 ## 0.8.1 (2026-12-17)
 
 The npm package changes only in `intentry doctor --live`; the plugin below lives in the repository and installs this package.
