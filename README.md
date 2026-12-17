@@ -15,7 +15,7 @@
 
 Intentry keeps a local record of your project's **constraints, decisions and errors**, hands the right slice of it to whichever AI coding agent you use (Claude Code, Cursor, VS Code, Codex, or any MCP client), and can **check a diff against those constraints** before you commit. It runs fully offline, redacts secrets before anything leaves your machine, and never sends a prompt on your behalf.
 
-> **Status: v0.2, early research prototype.** The v0.1 brief compiler is tested and stable. Everything marked *experimental* was built before the [P0 study](research/p0-study/) that decides whether the Intent Ledger + Verifier direction is worth it. Whether Intentry beats simply writing rules in `CLAUDE.md` is still an open question this project is set up to measure.
+> **Status: v0.8, early research prototype.** The v0.1 brief compiler is tested and stable. Everything marked *experimental* was built before the [P0 study](research/p0-study/) that decides whether the Intent Ledger + Verifier direction is worth it. The study has not run yet and tests v0.2.0, so features added after that are not part of what it measures. Whether Intentry beats simply writing rules in `CLAUDE.md` is still an open question this project is set up to measure.
 
 ---
 
@@ -27,7 +27,7 @@ Intentry's bet: as agents become more autonomous, the durable problem is not pro
 
 ## What works
 
-### Stable (v0.1)
+### Stable (since v0.1)
 
 | Feature | What it does |
 |---|---|
@@ -40,7 +40,9 @@ Intentry's bet: as agents become more autonomous, the durable problem is not pro
 | **Secret redaction** | API keys, tokens, JWTs, private keys, URL credentials, `.env`-style assignments, high-entropy strings. Defense in depth, not a guarantee. |
 | **Optional LLM** | OpenAI-compatible (incl. Ollama, LM Studio), or Anthropic. Output is checked for intent drift and ungrounded claims, with template fallback. |
 
-### New in v0.2
+### Added in v0.2 to v0.8
+
+Release by release: [CHANGELOG.md](CHANGELOG.md).
 
 | Feature | What it does |
 |---|---|
@@ -155,11 +157,11 @@ jobs:
   intentry:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with: { fetch-depth: 0 }
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with: { node-version: 22 }
-      - uses: Vivek492005/Intentry@main   # pin to a release tag once one exists
+      - uses: Vivek492005/Intentry@v0.8.0
         with: { comment: "true" }          # optional: one PR comment, updated on each push
 ```
 
@@ -171,7 +173,7 @@ Failing checks also show as annotations on the changed files. The Action writes 
       - id: intentry
         uses: Vivek492005/Intentry@v0.8.0
       - if: always() && steps.intentry.outputs.sarif
-        uses: github/codeql-action/upload-sarif@v3
+        uses: github/codeql-action/upload-sarif@v4
         with: { sarif_file: "${{ steps.intentry.outputs.sarif }}", category: intentry }
 ```
 
@@ -205,9 +207,9 @@ See [docs/SECURITY.md](docs/SECURITY.md).
 
 ## Roadmap
 
-The direction is **Intent Ledger + Verifier**. v0.2 built the first version of each piece so the study can test them; what happens next depends on the study's result.
+The direction is **Intent Ledger + Verifier**. v0.2 built the first version of each piece so the study can test them, and the study runs on v0.2.0. Later releases (v0.3 to v0.8) added to both while the study waits; what happens next depends on its result.
 
-1. **Study (next, not yet run).** Compare three setups on 20 to 30 real bugs: raw error paste, `CLAUDE.md` plus existing CI checks, and Intentry. Measure turns-to-fix and constraint violations, and count how many real-world constraints can be checked automatically. Protocol, templates and analysis: [research/p0-study](research/p0-study/).
+1. **Study (next, not yet run).** Compare three setups on 25 real bugs: raw error paste, `CLAUDE.md` plus existing CI checks, and Intentry. Measure turns-to-fix and constraint violations, and count how many real-world constraints can be checked automatically. Protocol (frozen with the tag `p0-prereg`), tasks and analysis: [research/p0-study](research/p0-study/).
 2. **Ledger.** Done as an append-only JSONL log (simpler than the SQLite plan; revisit if it gets slow).
 3. **Executable checks and verifier.** First version done. `public-api` and `no-loosening` read syntax trees for JS/TS and Python (Java is still pattern-based). Next: human-approved generated tests.
 4. **Constraint-adherence benchmark.** Scaffold done. Needs a prior-art search, 20 to 50 reviewed tasks and an agent harness before any result is published.
