@@ -1,6 +1,6 @@
 {
   "name": "intentry",
-  "version": "0.8.1-plugin.1",
+  "version": "0.9.0-plugin.1",
   "description": "Project rules for AI coding agents: relevant rules on every prompt, and deterministic checks on the diff (new dependencies, weakened tests, removed public API).",
   "author": {
     "name": "Vivek492005"
