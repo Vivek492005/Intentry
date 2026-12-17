@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
-import { readFileSync, existsSync, mkdtempSync, mkdirSync, writeFileSync, copyFileSync, rmSync, readdirSync, symlinkSync } from "node:fs";
+import { readFileSync, existsSync, mkdtempSync, mkdirSync, writeFileSync, copyFileSync, rmSync, readdirSync, symlinkSync, realpathSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -107,7 +107,7 @@ const chunks = []; process.stdin.on("data", (c) => chunks.push(c)); process.stdi
     expect(r.status).toBe(0);
     const out = JSON.parse(r.stdout);
     expect(out.store).toBe(join(proj, ".intentry", "store.json"));
-    expect(out.cwd.toLowerCase()).toBe(proj.toLowerCase());
+    expect(realpathSync(out.cwd).toLowerCase()).toBe(realpathSync(proj).toLowerCase()); // the OS reports cwd as a real path (macOS: /private/var/...)
     expect(out.args).toEqual(["--intentry"]);
     expect(JSON.parse(out.stdin).cwd).toBe(join(proj, "sub")); // the hook's own input reaches it unchanged
   });
