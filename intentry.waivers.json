@@ -11,6 +11,17 @@
       "until": "2026-12-23T23:59:59.999Z",
       "by": "human",
       "createdAt": "2026-12-16T09:48:18.338Z"
+    },
+    {
+      "check": "dogfood-tests",
+      "id": "w6890f8",
+      "paths": [
+        "intentry.checks.json"
+      ],
+      "reason": "adds the hidden-unicode check; no existing check changed",
+      "until": "2026-12-18T23:59:59.999Z",
+      "by": "human",
+      "createdAt": "2026-12-17T14:09:26.577Z"
     }
   ]
 }
