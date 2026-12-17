@@ -21,7 +21,7 @@
 //   - the project already runs Intentry's own hook from .claude/settings.json (intentry init),
 //   - the pinned copy is missing.
 import { spawn, spawnSync } from "node:child_process";
-import { existsSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -157,7 +157,16 @@ async function main(argv) {
   return 2;
 }
 
-if (process.argv[1] && sameDir(fileURLToPath(import.meta.url), process.argv[1])) {
+/** True when this file is the process entry point. Node gives import.meta.url as the real path but leaves
+ *  argv[1] as typed, so compare real paths: otherwise a symlinked folder on the way (a symlinked ~/.claude,
+ *  macOS /var -> /private/var) makes the launcher exit 0 without doing anything. Same check as src/ismain.ts. */
+function isMain() {
+  if (!process.argv[1]) return false;
+  try { return sameDir(realpathSync(process.argv[1]), realpathSync(fileURLToPath(import.meta.url))); }
+  catch { return false; }
+}
+
+if (isMain()) {
   main(process.argv.slice(2)).then((code) => process.exit(code), (e) => {
     note(String(e?.message ?? e));
     process.exit(process.argv[2] === "hook" ? 0 : 1);

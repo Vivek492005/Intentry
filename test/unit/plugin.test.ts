@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
-import { readFileSync, existsSync, mkdtempSync, mkdirSync, writeFileSync, copyFileSync, rmSync, readdirSync } from "node:fs";
+import { readFileSync, existsSync, mkdtempSync, mkdirSync, writeFileSync, copyFileSync, rmSync, readdirSync, symlinkSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -83,11 +83,11 @@ const chunks = []; process.stdin.on("data", (c) => chunks.push(c)); process.stdi
     writeFileSync(join(dir, "package.json"), JSON.stringify({ name: "intentry", version }));
     for (const f of ["hook.js", "mcp.js", "cli.js"]) writeFileSync(join(dir, "dist", f), fake("EXIT2"));
   }
-  function run(args: string[], opts: { input?: string; env?: Record<string, string> } = {}) {
+  function run(args: string[], opts: { input?: string; env?: Record<string, string>; base?: string } = {}) {
     const env: Record<string, string> = { ...(process.env as Record<string, string>), CLAUDE_PROJECT_DIR: proj, HOME: home, USERPROFILE: home, ...(opts.env ?? {}) };
     delete env.INTENTRY_STORE; delete env.INTENTRY_AGENT;
     if (opts.env?.INTENTRY_STORE) env.INTENTRY_STORE = opts.env.INTENTRY_STORE;
-    return spawnSync(process.execPath, [join(plug, "scripts", "run.mjs"), ...args], { input: opts.input ?? "", env, encoding: "utf8", timeout: 30_000 });
+    return spawnSync(process.execPath, [join(opts.base ?? plug, "scripts", "run.mjs"), ...args], { input: opts.input ?? "", env, encoding: "utf8", timeout: 30_000 });
   }
   const hookInput = (cwd: string, prompt = "add lodash") => JSON.stringify({ prompt, cwd, session_id: "s1", hook_event_name: "UserPromptSubmit" });
 
@@ -179,6 +179,19 @@ const chunks = []; process.stdin.on("data", (c) => chunks.push(c)); process.stdi
     expect(out.args).toEqual(["verify", "--no-record"]);
     expect(out.store).toBe(join(proj, ".intentry", "store.json"));
     expect(run(["cli", "EXIT2"]).status).toBe(2);
+  });
+
+  it("still runs when started through a symlinked folder (a symlinked ~/.claude, macOS /var -> /private/var)", () => {
+    const link = join(tmp, "plugin-link");
+    symlinkSync(plug, link, process.platform === "win32" ? "junction" : "dir");
+    const missing = run(["cli", "verify"], { base: link });
+    expect([missing.status, missing.stdout]).toEqual([1, ""]); // must say the copy is missing, never exit 0 in silence
+    expect(missing.stderr).toMatch(/not installed in the plugin folder/);
+    installFake(pin);
+    const r = run(["cli", "verify", "--no-record"], { base: link });
+    expect(r.status).toBe(0);
+    expect(JSON.parse(r.stdout).args).toEqual(["verify", "--no-record"]);
+    expect(JSON.parse(run(["hook"], { base: link, input: hookInput(proj), env: { INTENTRY_STORE: join(proj, ".intentry", "store.json") } }).stdout).args).toEqual(["--intentry"]);
   });
 
   it("keeps an INTENTRY_STORE the user set", () => {
