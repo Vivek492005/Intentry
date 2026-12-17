@@ -161,7 +161,7 @@ jobs:
         with: { fetch-depth: 0 }
       - uses: actions/setup-node@v7
         with: { node-version: 22 }
-      - uses: Vivek492005/Intentry@v0.8.0
+      - uses: Vivek492005/Intentry@v0.8.1
         with: { comment: "true" }          # optional: one PR comment, updated on each push
 ```
 
@@ -171,7 +171,7 @@ Failing checks also show as annotations on the changed files. The Action writes 
 
 ```yaml
       - id: intentry
-        uses: Vivek492005/Intentry@v0.8.0
+        uses: Vivek492005/Intentry@v0.8.1
       - if: always() && steps.intentry.outputs.sarif
         uses: github/codeql-action/upload-sarif@v4
         with: { sarif_file: "${{ steps.intentry.outputs.sarif }}", category: intentry }

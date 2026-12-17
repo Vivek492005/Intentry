@@ -2,7 +2,9 @@
 
 All notable changes. Versions follow [semver](https://semver.org/); before 1.0, minor versions may break things.
 
-## Unreleased
+## 0.8.1 (2026-12-17)
+
+The npm package changes only in `intentry doctor --live`; the plugin below lives in the repository and installs this package.
 
 ### Added
 - Claude Code plugin and marketplace (`.claude-plugin/marketplace.json`, `plugin/`): the per-prompt rules hook, the MCP server and a user-run `/intentry:verify` skill in one install. Claude Code installs the pinned `intentry` package from `npm-shrinkwrap.json`. The launcher (`plugin/scripts/run.mjs`) only runs that copy, at that version, and never installs on its own; `run.mjs repair` reinstalls it by hand. Hook, MCP server and skill run in the project folder with the store pinned to `<project>/.intentry/store.json`. The hook always fails open and stays silent in projects that have not opted in (no `.intentry/` or `intentry.checks.json`), in the home folder, and where `intentry init --claude` already added the hook. The plugin has its own version (`<npm pin>-plugin.<n>`) so plugin-only fixes reach installed copies.
@@ -10,6 +12,10 @@ All notable changes. Versions follow [semver](https://semver.org/); before 1.0, 
 
 ### Fixed
 - Plugin launcher: started through a symlinked folder (a symlinked `~/.claude`, or macOS temp folders under `/var`), `run.mjs` exited 0 without doing anything, so the hook added no rules, the MCP server never started and `/intentry:verify` printed nothing. It now compares real paths to tell that it is the entry point, as the CLI already did. Plugin version 0.8.0-plugin.2.
+
+### Changed
+- README: status says v0.8, and the GitHub Action example pins `Vivek492005/Intentry@v0.8.1` with the Node 24 versions of `actions/checkout`, `actions/setup-node` and `github/codeql-action/upload-sarif`.
+- CI, Pages and release workflows use the Node 24 versions of GitHub's actions.
 
 ## 0.8.0 (2026-12-16)
 
