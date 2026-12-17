@@ -35,7 +35,7 @@
                                intentry.checks.json (for CI and the GitHub Action)
 ```
 
-Key files: `src/core/{redact,errors,gate,select,rescue,templates,provider,compiler,store,ledger,export,patterns,conflicts,checks,extract,learn,embed}.ts`, plus side-effect modules in `src/`.
+Key files: `src/core/{redact,integrity,wording,errors,gate,select,rescue,templates,provider,compiler,store,ledger,export,patterns,conflicts,checks,extract,learn,embed}.ts`, plus side-effect modules in `src/`.
 
 ## Selection
 
@@ -55,6 +55,7 @@ The hook, the MCP server and the CLI can write at the same time. `saveStore` dif
 | `protected-paths` | glob match over changed files, including untracked new files. `--preset reviewer-config` adds REVIEW.md, BUGBOT.md, .coderabbit.yaml, Copilot instructions, Greptile and PR-Agent config |
 | `public-api` | exported symbols at base vs now (new files and tests ignored). JS/TS via the TypeScript compiler API, following `export * from`; Python via ast-grep (`__all__` or public names, decorators included); both also compare signatures and report breaking changes. Java `public` types and their public methods and fields as `Type.member`, pattern-based. Regex fallback when a side does not parse |
 | `no-loosening` | text rules over the diff (core/loosening.ts), counted on code only: strings, and with a parser also comments, are blanked first, so a commented-out assertion is a removed one; suppressions are counted with comments kept: fewer assertions in test files, new skip/focus marks (decorators and `add_marker`), assertions that cannot fail, success exits from test code, pytest hooks in conftest.py, runner settings that leave tests out, lint/type suppressions, softened CI, lowered coverage thresholds, edits to guard files |
+| `hidden-unicode` | zero-width, bidi, Unicode tag and runs of variation-selector characters on lines the diff added, in agent instruction files (AGENTS.md, CLAUDE.md, .claude/, .cursor/, Copilot and Gemini instructions, SKILL.md, MCP config, reviewer config, Intentry's committed files) or in `--paths` (`**` for every file). Emoji and Indic joiners and a leading byte-order mark are allowed (core/integrity.ts) |
 | `command` | runs a human-approved command; skipped with `--no-commands` |
 
 Output: a text report, `--json`, `--markdown` (PR comment), `--sarif` (SARIF 2.1.0) and `--annotations` (GitHub workflow commands).

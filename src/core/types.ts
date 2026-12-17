@@ -10,6 +10,8 @@ export type CheckSpec =
   | { kind: "protected-paths"; paths: string[] }
   | { kind: "public-api"; paths?: string[] }
   | { kind: "no-loosening" }
+  /** hidden Unicode added to agent instruction files (or to `paths`, e.g. ["**"] for all files) */
+  | { kind: "hidden-unicode"; paths?: string[] }
   | { kind: "command"; run: string; label?: string; approvedBy: "human"; approvedAt: string; timeoutSec?: number };
 
 export interface ContextItem {

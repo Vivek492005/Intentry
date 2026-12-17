@@ -2,6 +2,7 @@
 // Design and limits: docs/TEAM-RULES.md. Pure logic; the CLI reads and writes the files.
 import { isUsable, type CheckSpec, type ContextItem } from "./types.js";
 import { redact } from "./redact.js";
+import { describeHidden, findHidden, suspiciousPhrases } from "./integrity.js";
 import { similarity } from "./lexical.js";
 
 export const TEAM_FILE = "intentry.rules.jsonl";
@@ -91,7 +92,7 @@ export function exportTeam(items: ContextItem[], existing: TeamRule[], pick: { i
 }
 
 export type SyncAction =
-  | { op: "add"; rule: TeamRule }
+  | { op: "add"; rule: TeamRule; /** why it arrives pending instead of active */ hold?: string }
   | { op: "update"; rule: TeamRule; id: string; loosens: boolean }
   | { op: "retire"; rule: TeamRule; id: string; loosens: boolean }
   | { op: "skip"; rule: TeamRule; why: string };
@@ -105,14 +106,19 @@ export function planSync(items: ContextItem[], rules: TeamRule[], now = new Date
       if (local && local.status !== "stale") out.push({ op: "retire", rule, id: local.id, loosens: !!local.check });
       continue;
     }
+    // A4: a teammate's file can carry hidden Unicode or a planted instruction like anyone else's
+    const hidden = findHidden(rule.text);
+    if (hidden.length) { out.push({ op: "skip", rule, why: `text has ${describeHidden(hidden, 2)}; inspect it with \`intentry scan ${TEAM_FILE}\`` }); continue; }
+    const odd = suspiciousPhrases(rule.text);
     if (!local) {
       const twin = items.find((i) => i.type === rule.type && isUsable(i, now) && similarity(i.text, rule.text) >= SIMILAR);
-      out.push(twin ? { op: "skip", rule, why: `similar to your rule ${twin.id}; kept yours` } : { op: "add", rule });
+      out.push(twin ? { op: "skip", rule, why: `similar to your rule ${twin.id}; kept yours` } : { op: "add", rule, ...(odd.length ? { hold: odd.map((o) => o.what).join("; ") } : {}) });
       continue;
     }
     if (local.status === "stale") { out.push({ op: "skip", rule, why: `you retired ${local.id}; export to retire it for the team` }); continue; }
     const check = shareableCheck(rule.check);
     const localCheck = shareableCheck(local.check);
+    if (local.text !== rule.text && odd.length) { out.push({ op: "skip", rule, why: `the new text ${odd.map((o) => o.what).join("; ")}; change it by hand if it is right` }); continue; }
     if (local.text !== rule.text || !sameCheck(localCheck, check)) {
       out.push({ op: "update", rule, id: local.id, loosens: !!local.check && !sameCheck(localCheck, check) });
     }

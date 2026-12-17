@@ -86,6 +86,8 @@ The motivation is independent. METR found frontier models modifying tests or sco
 
 **Effort and gate.** 1–2 days. P0: **No**. Stripping invisible characters does not change legitimate rule text.
 
+**Status (2026-12-17).** Built: refused on write, stripped on delivery, `intentry scan`, `doctor`, the `hidden-unicode` check, and agent-written rules with injection-style phrases held as pending. See CHANGELOG.
+
 ### A5. Tell users which of their existing rules are actually enforceable
 
 **What it is.** An `intentry init` or `intentry audit-rules` command that reads AGENTS.md, CLAUDE.md, `.cursor/rules`, GEMINI.md and copilot-instructions. It classifies each statement as "maps to a deterministic check" (for example "don't add dependencies", "never touch `migrations/`", "don't skip tests") or "advisory only". It then proposes check configurations in shadow mode. Intentry already imports CodeRabbit and Bugbot learnings and exports to all these formats; what is missing is reading the user's hand-written files and showing what can be verified.
@@ -226,6 +228,8 @@ The vendors govern *actions* (commands, file writes, network access) and report 
 **Why it matters.** It is cheap and evidence-grounded, but rests on one paper, so it should stay advisory.
 
 **Effort and gate.** 1–2 days. P0: **No** while advisory. **Gated** if it rewrites stored rules automatically, because that changes delivered text.
+
+**Status (2026-12-17).** Built as advice only: `intentry lint` and one-line notes on `remember`. The paper's abstract states the conditional finding without qualification; its results show it in 3 of 4 agent and model combinations (not in Qwen3-Coder-Next, where every style was below 1.5%), and the lint says "3 of 4". Nothing rewrites rules.
 
 ### B8. Verify the plan before the agent acts and the diff after
 

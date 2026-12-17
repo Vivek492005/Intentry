@@ -52,7 +52,7 @@ Release by release: [CHANGELOG.md](CHANGELOG.md).
 | **Task-scoped rules** | `remember --task --ttl 4h` for rules that only hold for the current job. |
 | **Import** | `intentry import` reads existing AGENTS.md, CLAUDE.md, .cursorrules and similar files. `--llm` finds more, but every extracted rule must be grounded in the source text. |
 | **Capture** *(experimental)* | `intentry capture --git` / `--chat-file` / `--text-file` proposes rules. They wait in `intentry pending` until you `accept` them. |
-| **Executable checks** *(experimental)* | Attach a check to a constraint: `no-new-deps`, `protected-paths`, `public-api`, or a test `command` you approve. |
+| **Executable checks** *(experimental)* | Attach a check to a constraint: `no-new-deps`, `protected-paths`, `public-api`, `hidden-unicode`, or a test `command` you approve. |
 | **Check rollout** *(experimental)* | A new check does not have to block on day one: `checks backtest` replays it over recent commits, `check shadow` makes it warn only, you label the hits real or false, and `check promote` lets it block once precision clears a bar you fixed in advance. |
 | **Loosening detector** *(experimental)* | `check add <id> --kind no-loosening` flags changes that weaken the guards: fewer test assertions, added `skip`, suppressions, CI steps allowed to fail, lowered coverage thresholds, edits to hook or check config. |
 | **Risk briefing** *(experimental)* | When a prompt names files where a rule was broken in the last 30 days, the hook says so before the agent starts. |
@@ -63,6 +63,8 @@ Release by release: [CHANGELOG.md](CHANGELOG.md).
 | **Team rules** *(experimental)* | `team export <id...>` shares chosen, accepted rules through a committed `intentry.rules.jsonl`; teammates run `team sync`. Private notes stay local, retirements propagate, and retiring a checked rule is human-only and flagged by `no-loosening`. See [docs/TEAM-RULES.md](docs/TEAM-RULES.md). |
 | **Waivers** *(experimental)* | A human can switch a check off for some paths for up to 90 days, with a reason: `check waive <id> --until 2027-01-31 --reason "..." --paths tools/`. `verify` honours it, warns as it ends, and enforces again after, saying so. Agents cannot grant one. For a check that lives in `intentry.checks.json` (CI, pre-commit) the waiver goes to `intentry.waivers.json`, which counts only as it stands on the base branch: commit it first, or in a pull request it applies after merge, so a change cannot waive its own checks. |
 | **Check self-test** *(experimental)* | `intentry checks selftest` proves each check catches what it claims: it runs the check on generated diffs that break the rule and on near misses, and reports misses, false alarms and known limitations. |
+| **Hidden-text guard** *(next release)* | Rule text an agent would read differently from you is refused or cleaned: zero-width, bidi and Unicode tag characters, the trick behind the "rules file backdoor". `intentry scan` finds them in rules files and stored rules (`--fix` removes them), `doctor` fails on them, the `hidden-unicode` check catches new ones in a PR, and an agent-written rule that reads like an injected instruction waits in `pending`. |
+| **Wording advice** *(next release)* | `intentry lint` points out rules worded in ways agents follow less reliably (opening conditions, vague words, capitals), each note with its source. Advice only: it never rewrites a rule. |
 | **Verify** *(experimental)* | `intentry verify` checks the working tree, staged changes (`--staged`, used by the pre-commit hook) or a branch (`--base main`). Exit 1 on a violation. Also a GitHub Action. |
 | **Learning** *(experimental)* | Your `feedback --strategy` ratings shift which brief style comes first; rules that verify keeps catching are shown louder to the agent. |
 | **Embeddings** *(optional)* | Semantic search through any OpenAI-compatible `/embeddings` endpoint, blended with keyword matching. Off by default. |
@@ -127,6 +129,7 @@ intentry pending · intentry accept <id> · intentry reject --all
 intentry check suggest <id>
 intentry check add <id> --kind protected-paths --paths "src/legacy/**"
 intentry check add <id> --kind command --run "npm test"     # humans only; refused from an agent
+intentry check add <id> --kind hidden-unicode               # hidden characters added to agent instruction files
 intentry verify                       # working tree
 intentry verify --staged              # what the pre-commit hook runs
 intentry verify --base origin/main --json
@@ -143,6 +146,11 @@ intentry renames apply --all          # follow the moves (human-only)
 intentry receipt --base origin/main   # delivered? checked? passed? per relevant rule (markdown)
 intentry report agents                # compliance by agent on your own verify runs
 intentry ab enable --share 0.1 --yes-withhold-rules   # opt-in per-rule A/B test; intentry critical <id> to exempt a rule
+
+# rule text
+intentry scan                         # hidden Unicode and injection-style phrases in rules files and stored rules
+intentry scan --fix                   # remove the hidden characters (files and stored rules)
+intentry lint                         # wording advice with sources; lint "draft text" before you add it
 
 intentry log · intentry map --query "billing" · intentry doctor --live · intentry --version
 ```
@@ -199,6 +207,7 @@ There is deliberately **no default model**: model IDs go stale. Without a provid
 
 - No telemetry. The only network calls go to the LLM or embeddings endpoint you configure.
 - Captured and imported text is treated as untrusted data, and captured rules need your confirmation before agents see them.
+- Hidden Unicode (zero-width, bidi, tag characters) never reaches an agent through Intentry: it is refused on write, stripped on delivery, and reported by `intentry scan`.
 - A `command` check runs a shell command, so only a human can approve one: the CLI refuses when it is called by an agent, MCP has no tool for it, and verify in the VS Code panel and in CI does not run them by default.
 - The session log never stores prompt text. It does store rule ids, verify outcomes and the repo paths they concern, locally. `INTENTRY_LOG=0` turns it off.
 - Redaction misses new secret formats and natural-language secrets ("my password is ..."). Use scoped, revocable keys.

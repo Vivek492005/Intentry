@@ -230,6 +230,7 @@ const KIND_HELP: Record<CheckResult["kind"], string> = {
   "protected-paths": "A protected path was changed.",
   "public-api": "An exported symbol was removed or renamed.",
   "no-loosening": "Tests, CI, coverage or guard configuration were weakened.",
+  "hidden-unicode": "Hidden Unicode (zero-width, bidi or tag characters) was added to a file agents read as instructions.",
   command: "A human-approved command check failed.",
 };
 

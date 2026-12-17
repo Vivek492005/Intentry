@@ -5,7 +5,7 @@ import { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
 import {
   addItem, compile, defaultStorePath, loadStore, parseError, providerFromEnv, redact, renderManagedBlock,
-  renderRescueBrief, saveStore, selectContext, summarizeChat, strategyPriors, runChecks, isUsable, emphasis, type CompileOutput,
+  renderRescueBrief, saveStore, selectContext, summarizeChat, strategyPriors, runChecks, isUsable, emphasis, stripHidden, suspiciousPhrases, type CompileOutput,
 } from "./core/index.js";
 import { existsSync } from "node:fs";
 import { logEvent } from "./sessionlog.js";
@@ -13,7 +13,8 @@ import { gitRepoView, gitRoot, renderReport, readChecksFile, checksFileFor } fro
 import { buildRepoMap, renderRepoMap } from "./repomap.js";
 
 const msg = z.object({ role: z.enum(["user", "assistant", "system"]), text: z.string().max(200_000) });
-const text = (t: string) => ({ content: [{ type: "text" as const, text: t }] });
+// every reply goes to an agent: never pass on hidden Unicode a stored rule may still carry (A4)
+const text = (t: string) => ({ content: [{ type: "text" as const, text: stripHidden(t) }] });
 const fail = (e: unknown) => ({ isError: true, content: [{ type: "text" as const, text: `intentry error: ${(e as Error).message}` }] });
 
 function formatOutput(o: CompileOutput): string {
@@ -90,10 +91,13 @@ export function buildServer(opts: { storePath?: string } = {}): McpServer {
     async (a) => {
       try {
         const store = loadStore(storePath);
-        const item = addItem(store, { type: a.type, text: a.text, source: "mcp", actor });
+        // text that reads like an injected instruction waits for a human instead of reaching every later prompt (A4)
+        const odd = suspiciousPhrases(a.text);
+        const item = addItem(store, { type: a.type, text: a.text, source: "mcp", actor, ...(odd.length ? { status: "pending" as const } : {}) });
         saveStore(storePath, store, { actor });
         const warn = (item.conflicts ?? []).map((c) => `\nwarning: possible conflict with ${c.id} (${c.reason}); ask the user which one holds`).join("");
-        return text(`saved ${item.type} ${item.id}${item.supersedes ? ` (supersedes ${item.supersedes})` : ""}${warn}`);
+        const held = odd.length ? ` as pending: the text ${odd.map((o) => o.what).join("; ")}. Tell the user; they can keep it with \`intentry accept ${item.id}\`` : "";
+        return text(`saved ${item.type} ${item.id}${held}${item.supersedes ? ` (supersedes ${item.supersedes})` : ""}${warn}`);
       } catch (e) { return fail(e); }
     },
   );

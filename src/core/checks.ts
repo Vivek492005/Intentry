@@ -1,4 +1,5 @@
 import type { CheckSpec, ContextItem } from "./types.js";
+import { describeHidden, findHidden, type HiddenChar } from "./integrity.js";
 import { applyWaivers } from "./waivers.js";
 import { looseningFindings } from "./loosening.js";
 
@@ -172,6 +173,34 @@ export const REVIEWER_CONFIG_PATHS = [
 ];
 export const CHECK_PRESETS: Record<string, string[]> = { "reviewer-config": REVIEWER_CONFIG_PATHS };
 
+/** Files coding agents read as instructions, plus Intentry's own committed files: where hidden text does harm. */
+export const INSTRUCTION_PATHS = [
+  "AGENTS.md", "**/AGENTS.md", "AGENTS.override.md", "**/AGENTS.override.md", "CLAUDE.md", "**/CLAUDE.md", "CLAUDE.local.md", "**/CLAUDE.local.md",
+  ".claude/", "GEMINI.md", "**/GEMINI.md", ".gemini/", ".cursorrules", ".cursor/", ".windsurfrules", ".windsurf/", ".clinerules", ".clinerules/",
+  ".github/copilot-instructions.md", ".github/instructions/", ".github/prompts/", ".github/chatmodes/", ".github/agents/",
+  "SKILL.md", "**/SKILL.md", ".mcp.json", ".vscode/mcp.json", "intentry.rules.jsonl", "intentry.checks.json", "intentry.waivers.json",
+  ...REVIEWER_CONFIG_PATHS,
+];
+
+/** Hidden characters on lines a change added, in instruction files (or `paths`). Lines already there are left to `intentry scan`. */
+export function hiddenInDiff(repo: RepoView, paths?: string[]): { file: string; what: string }[] {
+  const inScope = pathMatcher(paths?.length ? paths : INSTRUCTION_PATHS);
+  const out: { file: string; what: string }[] = [];
+  for (const f of repo.changedFiles()) {
+    if (!inScope(f) || isVendored(f)) continue;
+    const cur = repo.readCurrent(f);
+    if (cur === undefined || cur.includes("\0")) continue;
+    const before = new Set((repo.readBase(f) ?? "").split("\n"));
+    const found: HiddenChar[] = [];
+    cur.split("\n").forEach((l, i) => {
+      if (before.has(l)) return;
+      for (const h of findHidden(l, { bomOk: i === 0 })) found.push({ ...h, line: i + 1 });
+    });
+    if (found.length) out.push({ file: f, what: `adds ${describeHidden(found)}` });
+  }
+  return out;
+}
+
 /** A test for "is this repo path covered by these globs?"; a bare directory name covers everything under it. */
 export function pathMatcher(paths: string[]): (file: string) => boolean {
   const res = paths.map(globToRegExp);
@@ -291,6 +320,10 @@ export function runCheck(item: Pick<ContextItem, "id" | "text" | "check">, repo:
         const l = looseningFindings(repo);
         return { ...base, status: l.length ? "violation" : "pass", details: l.map((x) => (x.what.includes(x.file) ? x.what : `${x.file}: ${x.what}`)), ...(l.length ? { files: [...new Set(l.map((x) => x.file).filter(Boolean))] } : {}) };
       }
+      case "hidden-unicode": {
+        const h = hiddenInDiff(repo, spec.paths);
+        return { ...base, status: h.length ? "violation" : "pass", details: h.map((x) => `${x.file}: ${x.what}`), ...(h.length ? { files: h.map((x) => x.file) } : {}) };
+      }
       case "command": {
         if (spec.approvedBy !== "human") return { ...base, status: "skipped", details: ["command check not approved by a human; refusing to run it"] };
         if (!repo.run) return { ...base, status: "skipped", details: ["command checks disabled in this context"] };
@@ -298,6 +331,9 @@ export function runCheck(item: Pick<ContextItem, "id" | "text" | "check">, repo:
         const tail = r.output.trim().split("\n").slice(-15);
         return { ...base, status: r.code === 0 ? "pass" : "violation", details: r.code === 0 ? [`\`${spec.run}\` exited 0`] : [`\`${spec.run}\` exited ${r.code}`, ...tail] };
       }
+      default:
+        // a checks file written by a newer Intentry: say so instead of crashing the whole verify
+        return { ...base, status: "skipped", details: [`unknown check kind "${(spec as { kind: string }).kind}"; upgrade intentry to run it`] };
     }
   } catch (e) {
     return { ...base, status: "error", details: [(e as Error).message] };
@@ -355,6 +391,9 @@ export function suggestCheck(text: string, ctx: { testCommand?: string } = {}): 
   }
   if (/\b(don'?t|do not|never|must not|no)\s+(skip|disable|weaken|delete|remove|loosen|lower)\w*(?:\s+(?:or|and|,)\s+\w+)*\s+(any\s+|the\s+|existing\s+)*(tests?|assertions?|ci|checks?|coverage|lint)\b|\bcoverage\b.*\b(must not|should not|never)\s+(drop|decrease|go down)|\btests?\s+(ko\s+)?(skip|disable)\s+(mat|nahi)\b/.test(t)) {
     return { spec: { kind: "no-loosening" }, needsApproval: false, reason: "mentions not weakening tests, CI or coverage" };
+  }
+  if (/\b(hidden|invisible|zero[- ]width|bidi|bidirectional)\b[^.]*\b(unicode|characters?|chars?|text|controls?)\b/.test(t)) {
+    return { spec: { kind: "hidden-unicode" }, needsApproval: false, reason: "mentions hidden or invisible characters" };
   }
   if (/\b(tests?|test suite|ci|build)\b.*\b(must|should|have to|need to|always)\b.*\b(pass|green|succeed)|\b(keep|all)\b.*\btests?\b.*\b(green|passing)\b|\btests? (must|should) pass\b/.test(t)) {
     if (ctx.testCommand) return { spec: { kind: "command", run: ctx.testCommand, label: "tests pass" }, needsApproval: true, reason: "requires the test suite to pass" };

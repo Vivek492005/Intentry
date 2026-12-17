@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import type { CheckSpec, ContextItem, ContextType } from "./types.js";
 import { isUsable } from "./types.js";
 import { redact } from "./redact.js";
+import { findHidden, HiddenTextError } from "./integrity.js";
 import { similarity } from "./lexical.js";
 import { findConflicts, isNegated, type Conflict } from "./conflicts.js";
 import { appendEvents, ledgerPathFor, readLedger, replay, type FeedbackRecord, type LedgerEvent } from "./ledger.js";
@@ -99,7 +100,11 @@ export interface AddInput {
 }
 
 export function addItem(data: StoreData, input: AddInput): ContextItem & { conflicts?: Conflict[] } {
-  const text = redact(input.text.trim()).text;
+  // refuse rather than clean: whoever adds this should learn that their source carries hidden text (A4)
+  const raw = input.text.replace(/^\ufeff/, ""); // a byte-order mark at the start is file encoding, not text
+  const hidden = findHidden(raw);
+  if (hidden.length) throw new HiddenTextError(hidden);
+  const text = redact(raw.trim()).text;
   if (!text) throw new Error("empty text");
   const now = input.now ?? new Date();
   const item: ContextItem = {

@@ -1,4 +1,5 @@
 import type { RedactionReport } from "./types.js";
+import { findHidden, stripHidden } from "./integrity.js";
 
 interface Pattern { type: string; re: RegExp; replace?: (m: string, ...g: string[]) => string }
 
@@ -47,11 +48,16 @@ function looksLikeHighEntropySecret(tok: string): boolean {
   return shannonEntropy(tok) >= 4.0;
 }
 
-/** Redacts known secret formats + high-entropy tokens. Defense-in-depth, NOT a guarantee. */
+/**
+ * Redacts known secret formats + high-entropy tokens, and removes hidden Unicode (integrity.ts) so text
+ * passed on to an agent is the text a person sees. Defense-in-depth, NOT a guarantee.
+ */
 export function redact(input: string): { text: string; report: RedactionReport } {
   let text = input;
   const counts = new Map<string, number>();
   const bump = (t: string, n = 1) => counts.set(t, (counts.get(t) ?? 0) + n);
+  const hidden = findHidden(text).length;
+  if (hidden) { text = stripHidden(text); bump("hidden-unicode", hidden); }
 
   for (const p of PATTERNS) {
     text = text.replace(p.re, (...args) => {

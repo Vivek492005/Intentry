@@ -11,8 +11,10 @@ import {
   updateItem, ledgerPathFor, readLedger, itemsAt, staleItems, historyOf, isUsable, extractFacts, extractFactsLLM, dedupeFacts,
   suggestCheck, runChecks, selfTestChecks, renderSelfTest, selfTestExitCode, ecosystemsOf,
   startShadow, addHits, labelHit, promotionDecision, promote, rolloutSummary, renderRollout, backtest, backtestHitsToRollout, shadowHitKey, DEFAULT_MIN_PRECISION, makeWaiver, revokeWaiver, renderWaivers, waiverState, proposeRenames, renderRenames, attribute, outcomeEntries, agentReport, renderAgentReport, buildReceipt, renderReceipt, abConfig, abResults, renderAbReport, abEligible, strategyPriors, verifyPatch, embedderFromEnv, semanticSims,
+  findHidden, describeHidden, stripHidden, suspiciousPhrases,
   type ChatMessage, type CompileOutput, type CheckSpec, type ContextItem, type StoreData, type EmbedCache,
 } from "./core/index.js";
+import { instructionFiles, scanTargets, fixFile, renderScan, lintItems, renderLint, wordingHints } from "./scan.js";
 import { initProject, codexInstructions } from "./init.js";
 import { gitRepoView, gitRoot, WAIVERS_FILE, parseWaivers, readWaiversFile, writeWaiversFile, withFileWaivers, detectTestCommand, exportChecks, readChecksFile, renderReport, renderMarkdown, renderSarif, renderAnnotations, exitCodeFor, installPreCommit, checksFileFor, writeChecksFile, trackedFiles, recentCommits, fileRenames, branchInfo, CHECKS_FILE } from "./verify.js";
 import { liveDoctor, renderFindings } from "./doctor.js";
@@ -30,6 +32,9 @@ Context
   intentry list     [--type T] [--pending] [--all] [--json] [--at DATE|REF]   --at: the rules as they stood then
   intentry stale    [--days 90] [--json]   rules not delivered lately, or whose path anchor is gone (report only)
   intentry history  <id>                    every change to one item, with who made it
+  intentry lint     ["rule text"] [--json]  wording advice for stored rules, or for a draft (advisory, with sources)
+  intentry scan     [files...] [--fix] [--reveal] [--json]
+                                            hidden Unicode and injection-style phrases in rules files and stored rules
   intentry receipt [--base origin/main] [--since T] [--json] [--commands]
                                             per relevant rule: delivered to the agent? checked? passed? (markdown for a PR)
   intentry ab enable --share 0.1 --yes-withhold-rules [--min-per-arm 20]   opt-in per-rule A/B test (human-only)
@@ -55,7 +60,7 @@ Getting rules in
 
 Checks and verification
   intentry check suggest <id>
-  intentry check add <id> --kind no-new-deps|public-api|protected-paths|no-loosening|command [--paths a/,b/] [--preset reviewer-config] [--lockfiles] [--run "npm test"]
+  intentry check add <id> --kind no-new-deps|public-api|protected-paths|no-loosening|hidden-unicode|command [--paths a/,b/] [--preset reviewer-config] [--lockfiles] [--run "npm test"]
   intentry check rm <id>
   intentry check shadow <id> [--min-precision 0.9]   warn only until labelled evidence clears the bar (set now)
   intentry check label <id> <hit> real|false         intentry check promote <id> [--force]
@@ -175,7 +180,7 @@ export async function run(argv: string[], io: IO = { out: (s) => console.log(s),
       kind: { type: "string" }, paths: { type: "string" }, preset: { type: "string" }, lockfiles: { type: "boolean" }, learnings: { type: "string" }, at: { type: "string" }, "log-loads": { type: "boolean" }, to: { type: "string" }, sarif: { type: "string" }, annotations: { type: "boolean" }, run: { type: "string" }, label: { type: "string" },
       base: { type: "string" }, staged: { type: "boolean" }, "checks-file": { type: "string" }, markdown: { type: "string" }, "no-record": { type: "boolean" }, "no-commands": { type: "boolean" }, strict: { type: "boolean" }, verbose: { type: "boolean" },
       until: { type: "string" }, share: { type: "string" }, "min-per-arm": { type: "string" }, "yes-withhold-rules": { type: "boolean" }, off: { type: "boolean" }, commands: { type: "boolean" }, days: { type: "string" }, reason: { type: "string" }, "all-files": { type: "boolean" }, shadow: { type: "boolean" }, "min-precision": { type: "string" }, force: { type: "boolean" }, commits: { type: "string" }, id: { type: "string" },
-      query: { type: "string" }, tail: { type: "string" }, map: { type: "boolean" }, version: { type: "boolean", short: "v" },
+      query: { type: "string" }, tail: { type: "string" }, map: { type: "boolean" }, version: { type: "boolean", short: "v" }, fix: { type: "boolean" }, reveal: { type: "boolean" },
     },
   });
   const [cmd, ...rest] = positionals;
@@ -228,6 +233,8 @@ export async function run(argv: string[], io: IO = { out: (s) => console.log(s),
           const o = store.items.find((i) => i.id === c.id)!;
           lines.push(`warning: possible conflict with ${short(c.id)} "${o.text}" (${c.reason}). If the old one no longer holds: intentry retire ${short(c.id)}`);
         }
+        for (const p of suspiciousPhrases(text)) lines.push(`warning: this rule ${p.what} ("${p.match}"). Agents will read it every time it applies.`);
+        lines.push(...wordingHints(text));
         if (type === "constraint") {
           const sug = suggestCheck(text, { testCommand: detectTestCommand(gitRoot(cwd) ?? cwd) });
           if (sug && v["with-check"] && !sug.needsApproval) {
@@ -451,7 +458,10 @@ export async function run(argv: string[], io: IO = { out: (s) => console.log(s),
           // rules another reviewer learned: always pending, never active, so a human decides
           const file = resolve(v.learnings);
           const store = loadStore(storePath);
-          const facts = parseLearnings(file, readFileSync(file, "utf8"));
+          const raw = readFileSync(file, "utf8");
+          const hiddenL = findHidden(raw, { bomOk: true });
+          if (hiddenL.length) io.out(`warning: ${rel(root, file)} contains ${describeHidden(hiddenL)}. They are removed from the imported rules; inspect the file with: intentry scan ${rel(root, file)}`);
+          const facts = parseLearnings(file, raw);
           const fresh = dedupeFacts(facts, store.items);
           io.out(`${rel(root, file)}: ${fresh.length} new learned rule(s) (${facts.length - fresh.length} already known)`);
           for (const x of fresh) io.out(`  ? [${x.type}] ${x.text}`);
@@ -469,12 +479,14 @@ export async function run(argv: string[], io: IO = { out: (s) => console.log(s),
         let total = 0;
         for (const f of files) {
           const text = readSource(f);
+          const hiddenF = findHidden(text, { bomOk: true });
+          if (hiddenF.length) io.out(`warning: ${rel(root, f)} contains ${describeHidden(hiddenF)}. Its rules come in as pending, without them; inspect it with: intentry scan ${rel(root, f)}`);
           let facts = extractFacts(text);
           if (provider) facts = dedupeFacts([...facts, ...(await extractFactsLLM(provider, text)).facts]);
           const fresh = dedupeFacts(facts, store.items);
           io.out(`${rel(root, f)}: ${fresh.length} new (${facts.length - fresh.length} already known)`);
-          for (const x of fresh) io.out(`  + [${x.type}] ${x.text}`);
-          if (!v["dry-run"]) saveFacts(store, fresh, `import:${rel(root, f)}`, "active");
+          for (const x of fresh) io.out(`  ${hiddenF.length ? "?" : "+"} [${x.type}] ${x.text}`);
+          if (!v["dry-run"]) saveFacts(store, fresh, `import:${rel(root, f)}`, hiddenF.length ? "pending" : "active");
           total += fresh.length;
         }
         if (!v["dry-run"]) saveStore(storePath, store);
@@ -599,6 +611,7 @@ export async function run(argv: string[], io: IO = { out: (s) => console.log(s),
         switch (v.kind) {
           case "no-new-deps": spec = { kind: "no-new-deps", ...(v.lockfiles ? { lockfiles: true } : {}) }; break;
           case "no-loosening": spec = { kind: "no-loosening" }; break;
+          case "hidden-unicode": spec = { kind: "hidden-unicode", ...(v.paths ? { paths: v.paths.split(",").map((p) => p.trim()).filter(Boolean) } : {}) }; break;
           case "public-api": spec = { kind: "public-api", ...(v.paths ? { paths: v.paths.split(",").map((p) => p.trim()).filter(Boolean) } : {}) }; break;
           case "protected-paths": {
             const paths = (v.paths ?? "").split(",").map((p) => p.trim()).filter(Boolean);
@@ -617,7 +630,7 @@ export async function run(argv: string[], io: IO = { out: (s) => console.log(s),
             spec = { kind: "command", run: v.run.trim(), label: v.label, approvedBy: "human", approvedAt: new Date().toISOString() };
             break;
           }
-          default: throw new Error("--kind must be no-new-deps|public-api|protected-paths|no-loosening|command");
+          default: throw new Error("--kind must be no-new-deps|public-api|protected-paths|no-loosening|hidden-unicode|command");
         }
         const previous = item!.check; // one check per rule: say so when replacing one
         // an agent may add a check to a rule that has none, but not swap out one that exists (it could narrow it)
@@ -766,9 +779,9 @@ export async function run(argv: string[], io: IO = { out: (s) => console.log(s),
           if (loose.length && !v["dry-run"]) refuseAgentLoosening(`team sync (${loose.length} change(s) switch off or alter a check)`);
           for (const a of plan) {
             const label = a.op === "add" ? "add   " : a.op === "update" ? "update" : a.op === "retire" ? "retire" : "skip  ";
-            io.out(`${label} ${a.rule.text.slice(0, 80)}${a.op === "skip" ? `  (${a.why})` : ""}${(a.op === "retire" || a.op === "update") && a.loosens ? "  [changes a check]" : ""}`);
+            io.out(`${label} ${stripHidden(a.rule.text).slice(0, 80)}${a.op === "skip" ? `  (${a.why})` : a.op === "add" && a.hold ? `  (pending: it ${a.hold})` : ""}${(a.op === "retire" || a.op === "update") && a.loosens ? "  [changes a check]" : ""}`);
             if (v["dry-run"]) continue;
-            if (a.op === "add") addItem(store, { type: a.rule.type, text: a.rule.text, source: `team:${a.rule.key}`, actor: "team", ...(shareableCheck(a.rule.check) ? { check: shareableCheck(a.rule.check) } : {}) });
+            if (a.op === "add") addItem(store, { type: a.rule.type, text: a.rule.text, source: `team:${a.rule.key}`, actor: "team", ...(a.hold ? { status: "pending" as const } : {}), ...(shareableCheck(a.rule.check) ? { check: shareableCheck(a.rule.check) } : {}) });
             else if (a.op === "update") updateItem(store, a.id, { text: a.rule.text, check: shareableCheck(a.rule.check) });
             else if (a.op === "retire") updateItem(store, a.id, { status: "stale" });
           }
@@ -822,6 +835,43 @@ export async function run(argv: string[], io: IO = { out: (s) => console.log(s),
         io.out("\nNext: restart your agent, then run `intentry doctor --live` to confirm it is connected.");
         return 0;
       }
+      case "scan": {
+        // A4: hidden Unicode and injection-style phrases in instruction files and in stored rules
+        const root = gitRoot(cwd) ?? cwd;
+        const files = rest.length ? rest.map((f) => resolve(f)) : instructionFiles(root);
+        for (const f of files) if (!existsSync(f)) throw new Error(`file not found: ${f}`);
+        const store = loadStore(storePath);
+        const items = rest.length ? [] : store.items;
+        const targets = scanTargets(root, files, items);
+        if (v.fix) {
+          let changed = false;
+          for (const t of targets) {
+            if (!t.hidden.length) continue;
+            if (t.kind === "file") fixFile(resolve(root, t.where));
+            else {
+              const item = store.items.find((i) => i.id === t.where)!;
+              const clean = stripHidden(item.text).trim();
+              // nothing visible left: the rule was hidden text only, so retire it rather than keep an empty rule
+              updateItem(store, item.id, clean ? { text: clean } : { status: "stale" });
+              changed = true;
+            }
+          }
+          if (changed) saveStore(storePath, store);
+        }
+        if (v.json) io.out(JSON.stringify(targets.map((t) => ({ ...t, hidden: t.hidden.map(({ line, col, cp, kind, name }) => ({ line, col, codePoint: cp, kind, name })) })), null, 2));
+        else io.out(renderScan(targets, { files: files.length, rules: items.length, reveal: !!v.reveal, fixed: !!v.fix }));
+        return !v.fix && targets.some((t) => t.hidden.length) ? 1 : 0;
+      }
+      case "lint": {
+        // B7: advice on wording, with sources; never changes a rule
+        const text = rest.join(" ").trim();
+        const items: ContextItem[] = text
+          ? [{ id: "(draft)", type: "constraint", text, createdAt: new Date().toISOString() }]
+          : loadStore(storePath).items.filter((i) => (i.type === "constraint" || i.type === "decision") && (isUsable(i) || i.status === "pending"));
+        const rows = lintItems(items);
+        io.out(v.json ? JSON.stringify(rows.map((r) => ({ id: r.item.id, text: r.item.text, notes: r.notes })), null, 2) : renderLint(rows, items.length));
+        return 0;
+      }
       case "doctor": {
         if (v.live) {
           const f = await liveDoctor(cwd, storePath);
@@ -849,8 +899,12 @@ export async function run(argv: string[], io: IO = { out: (s) => console.log(s),
           io.out(`${w.length ? "WARN" : "PASS"}  rule file sizes  (${ruleFiles.length} rule file(s)${w.length ? "" : ", all within agent limits"})`);
           for (const x of w) io.out(`      ${x.file}: ${x.what}`);
         }
+        // A4: hidden Unicode in what agents read
+        const scanned = scanTargets(root ?? cwd, instructionFiles(root ?? cwd), loadStore(storePath).items).filter((t) => t.hidden.length);
+        const nHidden = scanned.reduce((n, t) => n + t.hidden.length, 0);
+        io.out(`${nHidden ? "FAIL" : "PASS"}  hidden Unicode in rules  (${nHidden ? `${nHidden} character(s) in ${scanned.map((t) => t.kind === "file" ? t.where : `rule ${short(t.where)}`).join(", ")}; see intentry scan` : "none in rules files or stored rules"})`);
         io.out("\nFor an end-to-end check with your agent's real config: intentry doctor --live");
-        return checks.every((c) => c[1]) ? 0 : 1;
+        return checks.every((c) => c[1]) && !nHidden ? 0 : 1;
       }
       default:
         io.err(`unknown command: ${cmd}\n\n${HELP}`);

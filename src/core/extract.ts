@@ -1,6 +1,7 @@
 import { classifyFact, sentences, type FactKind } from "./patterns.js";
 import { containment, similarity } from "./lexical.js";
 import { redact } from "./redact.js";
+import { stripHidden } from "./integrity.js";
 import { extractJson, type LLMProvider } from "./provider.js";
 import type { ContextItem } from "./types.js";
 
@@ -60,7 +61,9 @@ function blocks(md: string): Block[] {
 
 /** Pattern-based extraction (English + Hinglish). Deterministic, offline. */
 export function extractFacts(text: string): Fact[] {
-  const clean = text.replace(BLOCK, "").replace(/```[\s\S]*?```/g, " ");
+  // rules come out as the visible text: hidden Unicode (and a byte-order mark) is dropped here, and the
+  // caller warns about the file (A4); addItem would refuse a rule that still carried it
+  const clean = stripHidden(text).replace(BLOCK, "").replace(/```[\s\S]*?```/g, " ");
   const out: Fact[] = [];
   for (const b of blocks(clean)) {
     const plain = stripInlineMarkdown(b.text).replace(/\s+/g, " ").trim();

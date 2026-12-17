@@ -4,6 +4,16 @@ All notable changes. Versions follow [semver](https://semver.org/); before 1.0, 
 
 ## Unreleased
 
+### Added
+- Hidden-text guard (A4 in `research/agent-adoption-gaps-2026-12.md`). Zero-width, bidi, Unicode tag and variation-selector-run characters, which a person cannot see but an agent reads, are refused by `remember`, MCP `intentry_remember` and `team sync`. The error never decodes them. `import` and `capture` keep the visible text, and a rules file that carried hidden text comes in as pending. `redact()` strips them from everything delivered: hook, brief, MCP replies, exported blocks and the team file. Emoji and Indic joiners, subdivision flags and a leading byte-order mark are left alone.
+- `intentry scan [files...] [--fix] [--reveal] [--json]` reports hidden characters and injection-style phrases ("ignore previous instructions", "do not tell the user", `<IMPORTANT>`, `curl … | sh`, credential paths) in instruction files and stored rules. `--fix` removes the hidden characters; tag text is decoded only with `--reveal`. `doctor` fails while hidden characters are present.
+- An agent-written (MCP) or synced rule that reads like an injected instruction is held as pending for a human.
+- Check kind `hidden-unicode`: hidden characters added to agent instruction files (or `--paths`), with self-test cases; suggested for rules about hidden characters.
+- `intentry lint ["draft"]` (B7): wording advice for stored rules (an opening condition, vague words, emphasis in capitals, very long rules), each with its source, among them Tsuchida et al. 2026 (arXiv:2611.04367, a preprint). Advice only. `remember` prints the same notes in one line each.
+
+### Fixed
+- `verify` no longer crashes on a check kind it does not know, as from a checks file written by a newer Intentry. It reports the check as skipped and says to upgrade.
+
 ### Changed
 - Plugin pins `intentry` 0.8.1 (plugin version 0.8.1-plugin.1).
 

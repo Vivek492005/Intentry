@@ -1,6 +1,7 @@
 import type { ContextItem } from "./types.js";
 import { isUsable } from "./types.js";
 import { markSuperseded } from "./select.js";
+import { stripHidden } from "./integrity.js";
 
 export const BLOCK_START = "<!-- intentry:start -->";
 export const BLOCK_END = "<!-- intentry:end -->";
@@ -21,7 +22,7 @@ export type ExportTarget = keyof typeof EXPORT_TARGETS;
 export function renderManagedBlock(items: ContextItem[], audience: Audience = "agent"): string {
   // task-scoped constraints are ephemeral, so they never go into a committed rules file
   const active = markSuperseded(items).filter((i) => isUsable(i) && i.scope !== "task");
-  const pick = (t: ContextItem["type"]) => active.filter((i) => i.type === t).map((i) => `- ${i.text.replace(/\n+/g, " ")}`);
+  const pick = (t: ContextItem["type"]) => active.filter((i) => i.type === t).map((i) => `- ${stripHidden(i.text).replace(/\n+/g, " ")}`);
   const constraints = pick("constraint"), decisions = pick("decision");
   const reviewer = audience === "reviewer";
   return [
