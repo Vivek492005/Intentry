@@ -1,5 +1,5 @@
 import { mkdirSync, readFileSync, writeFileSync, renameSync, existsSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { randomUUID } from "node:crypto";
 import type { CheckSpec, ContextItem, ContextType } from "./types.js";
 import { isUsable } from "./types.js";
@@ -23,6 +23,24 @@ const baselines = new WeakMap<StoreData, { ids: Set<string>; feedbackLen: number
 
 export function defaultStorePath(cwd: string = process.cwd()): string {
   return process.env.INTENTRY_STORE ?? join(cwd, ".intentry", "store.json");
+}
+
+/**
+ * The nearest project store at or above `cwd`, like git finding `.git`. Hooks are given the agent's current
+ * directory, which moves whenever the agent runs `cd`; looking only in that folder made the rules stop
+ * arriving in any subfolder. The search stops at the repository root (the folder holding `.git`), so a
+ * project never picks up the store of a folder it happens to sit in. Undefined when there is none.
+ */
+export function findStoreUp(cwd: string): string | undefined {
+  let dir = resolve(cwd);
+  for (;;) {
+    const p = join(dir, ".intentry", "store.json");
+    if (existsSync(p) || existsSync(ledgerPathFor(p))) return p;
+    if (existsSync(join(dir, ".git"))) return undefined;
+    const parent = dirname(dir);
+    if (parent === dir) return undefined;
+    dir = parent;
+  }
 }
 
 export function defaultActor(env: NodeJS.ProcessEnv = process.env): string {

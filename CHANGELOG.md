@@ -9,6 +9,17 @@ All notable changes. Versions follow [semver](https://semver.org/); before 1.0, 
   turn sent as a system message), a terminal demo, a loader for a JSON list of rules, and an experiment that compares
   no rules, all rules and Intentry's pick with blind scoring and a report with 95% intervals. Runs offline with a fake
   model; the Claude adapter uses `claude-opus-5-5` with a server-side fallback.
+- Hook `--store <path>` (or `--store=<path>`) *(experimental)*: a fixed rules store, for setups where the agent's
+  folder is not the project's, such as a chat whose project sits in a subfolder. It beats `INTENTRY_STORE`. Pass an
+  absolute path: a relative one follows the agent's `cd`.
+
+### Fixed
+- The hook looked for the store only in the agent's current folder, and Claude Code sends the folder the agent last
+  moved into, so the rules stopped arriving as soon as the agent ran `cd` into a subfolder. It now uses the nearest
+  `.intentry/` at or above that folder, stopping at the repository root.
+- A rule that names its own test command ("tests must pass (pnpm -r test)") is suggested with that command. Otherwise
+  the command is guessed from the store's project, not from the folder the CLI runs in, which had suggested `npm test`
+  for a pnpm project's rule.
 
 ### Changed
 - Plugin pins `intentry` 0.9.0 (plugin version 0.9.0-plugin.1).

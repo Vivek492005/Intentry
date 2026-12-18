@@ -1,7 +1,30 @@
+import { join, resolve } from "node:path";
 import { isMain } from "./ismain.js";
-import { loadStore, defaultStorePath, parseError, redact, selectContext, truncateToTokens, emphasis, promptPathHints, riskBriefing, renderRisk, abResults, effectScores, abWithhold, loadRecord } from "./core/index.js";
+import { loadStore, findStoreUp, parseError, redact, selectContext, truncateToTokens, emphasis, promptPathHints, riskBriefing, renderRisk, abResults, effectScores, abWithhold, loadRecord } from "./core/index.js";
 import { readAb } from "./abconfig.js";
 import { logEvent, hashPrompt, readAllLog } from "./sessionlog.js";
+
+/**
+ * Which store a hook call uses: INTENTRY_STORE (which `--store` sets), else the nearest `.intentry/` at or
+ * above the agent's current folder, else that folder's own (empty) store.
+ */
+export function hookStorePath(cwd: string, env: NodeJS.ProcessEnv = process.env): string {
+  return env.INTENTRY_STORE ?? findStoreUp(cwd) ?? join(cwd, ".intentry", "store.json");
+}
+
+/**
+ * `--store <path>` or `--store=<path>` from the hook command's arguments, as an absolute path. For setups
+ * where the agent's folder is not the project's, such as a chat whose project lives in a subfolder. A path
+ * is resolved against the hook's working directory, which follows the agent's `cd`: pass an absolute one.
+ */
+export function storeArg(argv: string[]): string | undefined {
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i]!;
+    if (a === "--store") { const v = argv[i + 1]; return v && !v.startsWith("--") ? resolve(v) : undefined; }
+    if (a.startsWith("--store=")) { const v = a.slice("--store=".length); return v ? resolve(v) : undefined; }
+  }
+  return undefined;
+}
 
 /**
  * Claude Code UserPromptSubmit hook.
@@ -14,7 +37,7 @@ export function buildHookOutput(input: { prompt?: string; cwd?: string; session_
   if (env.INTENTRY_HOOK_DISABLE === "1") return "";
   const prompt = String(input.prompt ?? "");
   if (!prompt.trim()) return "";
-  const storePath = env.INTENTRY_STORE ?? defaultStorePath(input.cwd || process.cwd());
+  const storePath = hookStorePath(input.cwd || process.cwd(), env);
   const store = loadStore(storePath);
   const lines: string[] = [];
 
@@ -77,7 +100,7 @@ export function recordInstructionsLoaded(input: Record<string, unknown>, env: No
   const cwd = typeof input.cwd === "string" && input.cwd ? input.cwd : process.cwd();
   const r = loadRecord(input, cwd);
   if (!r) return;
-  const storePath = env.INTENTRY_STORE ?? defaultStorePath(cwd);
+  const storePath = hookStorePath(cwd, env);
   const session = typeof input.session_id === "string" && input.session_id ? input.session_id.slice(0, 64) : undefined;
   logEvent(storePath, { channel: "hook", event: "load", actor: env.INTENTRY_AGENT || "claude-code", files: [r.file], ...(session ? { session } : {}),
     ...(r.reason ? { loadReason: r.reason } : {}), ...(r.memoryType ? { memoryType: r.memoryType } : {}), ...(r.trigger ? { trigger: r.trigger } : {}) }, env);
@@ -85,6 +108,9 @@ export function recordInstructionsLoaded(input: Record<string, unknown>, env: No
 
 async function main() {
   try {
+    // the flag beats INTENTRY_STORE; setting the variable also covers code that reads process.env directly
+    const store = storeArg(process.argv.slice(2));
+    if (store) process.env.INTENTRY_STORE = store;
     const raw = await readStdin();
     const input = raw.trim() ? JSON.parse(raw) : {};
     if (input?.hook_event_name === "InstructionsLoaded") { recordInstructionsLoaded(input); process.exit(0); }

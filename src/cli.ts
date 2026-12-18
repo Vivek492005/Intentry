@@ -2,7 +2,7 @@ import { VERSION } from "./version.js";
 import { isMain } from "./ismain.js";
 import { parseArgs } from "node:util";
 import { existsSync, readFileSync, writeFileSync, accessSync, constants, mkdirSync, readdirSync, unlinkSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import {
@@ -122,6 +122,16 @@ function parseTtl(ttl: string, now = new Date()): string {
   return new Date(now.getTime() + ms).toISOString();
 }
 const short = (id: string) => id.slice(0, 11);
+/**
+ * The project a store's rules are about, for guessing its test command: the repository holding the store's
+ * `.intentry/` folder. Only a store elsewhere (INTENTRY_STORE pointing at a loose file) falls back to the
+ * folder the CLI runs in, which may be another project entirely.
+ */
+function storeProjectRoot(storePath: string, cwd: string): string {
+  const dir = dirname(resolve(storePath));
+  if (basename(dir) !== ".intentry") return gitRoot(cwd) ?? cwd;
+  return gitRoot(dirname(dir)) ?? dirname(dir);
+}
 const fmtItem = (i: ContextItem) => {
   const flags = [i.status && i.status !== "active" ? i.status : "", i.scope === "task" ? "task" : "", i.check ? `check:${i.check.kind}` : "", i.conflictsWith?.length ? "conflict?" : ""].filter(Boolean);
   return `${short(i.id)}  [${i.type}] ${i.text}${flags.length ? `  (${flags.join(", ")})` : ""}${i.actor ? `  by ${i.actor}` : ""}`;
@@ -236,7 +246,7 @@ export async function run(argv: string[], io: IO = { out: (s) => console.log(s),
         for (const p of suspiciousPhrases(text)) lines.push(`warning: this rule ${p.what} ("${p.match}"). Agents will read it every time it applies.`);
         lines.push(...wordingHints(text));
         if (type === "constraint") {
-          const sug = suggestCheck(text, { testCommand: detectTestCommand(gitRoot(cwd) ?? cwd) });
+          const sug = suggestCheck(text, { testCommand: detectTestCommand(storeProjectRoot(storePath, cwd)) });
           if (sug && v["with-check"] && !sug.needsApproval) {
             updateItem(store, item.id, { check: sug.spec as CheckSpec });
             lines.push(`attached check: ${sug.spec.kind} (${sug.reason})`);
@@ -522,7 +532,7 @@ export async function run(argv: string[], io: IO = { out: (s) => console.log(s),
         const store = loadStore(storePath);
         if (sub === "suggest") {
           const [item] = resolveIds(store, [id ?? ""]);
-          const s = suggestCheck(item!.text, { testCommand: detectTestCommand(gitRoot(cwd) ?? cwd) });
+          const s = suggestCheck(item!.text, { testCommand: detectTestCommand(storeProjectRoot(storePath, cwd)) });
           io.out(s ? `${s.spec.kind}: ${s.reason}${s.needsApproval ? ` (runs \`${(s.spec as any).run}\`; needs your approval via check add --kind command)` : ""}\n${JSON.stringify(s.spec)}` : "No automatic check fits this constraint; it needs human review.");
           return 0;
         }

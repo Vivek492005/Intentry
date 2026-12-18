@@ -45,6 +45,21 @@ describe("hook binary (through a symlink, like npm bin)", () => {
     expect(j.hookSpecificOutput.hookEventName).toBe("UserPromptSubmit");
     expect(j.hookSpecificOutput.additionalContext).toContain("legacy");
   });
+  it("--store picks the store, whatever the agent's folder and INTENTRY_STORE say", () => {
+    const dir = mkdtempSync(join(tmpdir(), "cx-hook-store-"));
+    const pinned = join(dir, "pinned.json");
+    const other = join(dir, "other.json");
+    expect(node(join(DIST, "cli.js"), ["remember", "--type", "constraint", "Pinned rule about the release checklist"], { env: { INTENTRY_STORE: pinned } }).status).toBe(0);
+    expect(node(join(DIST, "cli.js"), ["remember", "--type", "constraint", "Other rule about the release checklist"], { env: { INTENTRY_STORE: other } }).status).toBe(0);
+    const input = JSON.stringify({ prompt: "update the release checklist", cwd: tmpdir() });
+    for (const args of [["--intentry", "--store", pinned], [`--store=${pinned}`]]) {
+      const r = node(join(DIST, "hook.js"), args, { input, env: { INTENTRY_STORE: other, INTENTRY_LOG: "0" } });
+      expect(r.status).toBe(0);
+      const ctx = JSON.parse(r.stdout).hookSpecificOutput.additionalContext as string;
+      expect(ctx).toContain("Pinned rule");
+      expect(ctx).not.toContain("Other rule");
+    }
+  });
   it("is silent + exit 0 on garbage, empty, and huge stdin", () => {
     const dir = mkdtempSync(join(tmpdir(), "cx-hook2-"));
     for (const input of ["{not json", "", "x".repeat(200_000)]) {

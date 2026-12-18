@@ -371,6 +371,19 @@ function pathsIn(text: string): string[] {
   return [...out].filter((p) => !/^(the|a|this|that|any|my|our)\/$/i.test(p));
 }
 
+// Test commands a rule may spell out. Only forms that cannot be ordinary English: "go test" needs a package
+// path, and anything else (make test, just test, ...) counts only inside backticks.
+const RUNNER_TEST = /(?:^|[\s(`"'])((?:pnpm|npm|yarn|bun)(?:\s+(?:-r|--recursive|-w|--workspaces|--filter[\s=]\S+))*(?:\s+run)?\s+test(?::[\w:-]+)?|(?:python3?\s+-m\s+)?pytest(?:\s+-q)?|cargo\s+test|dotnet\s+test|(?:\.\/)?gradlew\s+test|mvn\s+(?:-q\s+)?test|go\s+test\s+\.\/(?:\.\.\.|[\w-]+(?:\/[\w-]+)*(?:\/\.\.\.)?))(?=$|[\s)`"',;:.])/;
+
+/** The test command a rule names itself, if any: "tests must pass (pnpm -r test)" -> "pnpm -r test". */
+export function testCommandIn(text: string): string | undefined {
+  for (const m of text.matchAll(/`([^`\n]+)`/g)) {
+    const cmd = m[1]!.trim();
+    if (/^[\w./-]+(\s|$)/.test(cmd) && /\btest\b/.test(cmd)) return cmd;
+  }
+  return RUNNER_TEST.exec(text)?.[1]?.replace(/\s+/g, " ");
+}
+
 /**
  * Suggest a check for a constraint sentence. Returns undefined when nothing fits (most "style" constraints).
  * Command suggestions always need explicit human approval before they become a check.
@@ -396,7 +409,10 @@ export function suggestCheck(text: string, ctx: { testCommand?: string } = {}): 
     return { spec: { kind: "hidden-unicode" }, needsApproval: false, reason: "mentions hidden or invisible characters" };
   }
   if (/\b(tests?|test suite|ci|build)\b.*\b(must|should|have to|need to|always)\b.*\b(pass|green|succeed)|\b(keep|all)\b.*\btests?\b.*\b(green|passing)\b|\btests? (must|should) pass\b/.test(t)) {
-    if (ctx.testCommand) return { spec: { kind: "command", run: ctx.testCommand, label: "tests pass" }, needsApproval: true, reason: "requires the test suite to pass" };
+    // the rule's own command beats one guessed from the project: the project guess can come from the wrong folder
+    const named = testCommandIn(text);
+    const run = named ?? ctx.testCommand;
+    if (run) return { spec: { kind: "command", run, label: "tests pass" }, needsApproval: true, reason: named ? "requires the test suite to pass, with the command the rule names" : "requires the test suite to pass" };
   }
   return undefined;
 }

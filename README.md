@@ -32,7 +32,7 @@ Intentry's bet: as agents become more autonomous, the durable problem is not pro
 | Feature | What it does |
 |---|---|
 | **Project memory** | `intentry remember` stores constraints, decisions and docs locally in `.intentry/` (file mode 0600, gitignored). |
-| **Claude Code hook** | On every prompt, adds the relevant constraints, decisions and any detected error as context. Never blocks, never rewrites your prompt. |
+| **Claude Code hook** | On every prompt, adds the relevant constraints, decisions and any detected error as context. Never blocks, never rewrites your prompt. Finds the project's `.intentry/` from any subfolder the agent moves into (up to the repository root); `--store <path>` *(experimental)* pins one store instead. |
 | **MCP server** | Tools for briefs, memory, search, errors, rescue, export, listing, verify and repo map, for any MCP client. |
 | **Error-aware briefs** | Parses errors from Python, Node/JS, TypeScript, Java, Rust, Go, C/C++, npm, pip and SQL, then writes three briefs: *direct fix*, *diagnose first*, *test first*. |
 | **Rescue brief** | Condenses a derailed chat into goal, decisions, constraints, failed attempts and open question. |
