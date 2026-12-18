@@ -28,7 +28,7 @@ Everything about "Zedford College" in the sample rules is made up.
 Copy this folder into your Node app (Node 22 or newer), then:
 
 ```sh
-npm install intentry@0.9.0 @anthropic-ai/sdk
+npm install intentry@0.9.1 @anthropic-ai/sdk
 ```
 
 The example imports `intentry/dist/hook.js` and `intentry/dist/core/index.js`. These are Intentry internals, not a

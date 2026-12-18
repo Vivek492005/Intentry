@@ -2,7 +2,7 @@
 
 All notable changes. Versions follow [semver](https://semver.org/); before 1.0, minor versions may break things.
 
-## Unreleased
+## 0.9.1 (2026-12-18)
 
 ### Added
 - `examples/chatbot/`: Intentry's rules in a Node.js chatbot. A chat module (one history per user, the rules for each
