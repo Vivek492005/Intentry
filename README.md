@@ -155,6 +155,12 @@ intentry lint                         # wording advice with sources; lint "draft
 intentry log · intentry map --query "billing" · intentry doctor --live · intentry --version
 ```
 
+### In your own app (example)
+
+The rules can go to any model, not only a coding agent. [`examples/chatbot/`](examples/chatbot/) is a Node.js chatbot
+that sends Intentry's rules with each user message, with an offline demo and a blind-scored comparison of no rules,
+all rules and Intentry's pick. Only delivery applies there: `verify` judges git diffs, not chat replies.
+
 ### Verify in CI (experimental)
 
 Commit `intentry.checks.json` (`intentry checks export`), then:

@@ -4,6 +4,12 @@ All notable changes. Versions follow [semver](https://semver.org/); before 1.0, 
 
 ## Unreleased
 
+### Added
+- `examples/chatbot/`: Intentry's rules in a Node.js chatbot. A chat module (one history per user, the rules for each
+  turn sent as a system message), a terminal demo, a loader for a JSON list of rules, and an experiment that compares
+  no rules, all rules and Intentry's pick with blind scoring and a report with 95% intervals. Runs offline with a fake
+  model; the Claude adapter uses `claude-opus-5-5` with a server-side fallback.
+
 ### Changed
 - Plugin pins `intentry` 0.9.0 (plugin version 0.9.0-plugin.1).
 - The repository's own PR workflow uses the v0.9.0 action.
