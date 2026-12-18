@@ -12,5 +12,5 @@ jobs:
         with: { fetch-depth: 0 }
       - uses: actions/setup-node@v7
         with: { node-version: 22 }
-      - uses: Vivek492005/Intentry@v0.9.0
+      - uses: Vivek492005/Intentry@v0.9.1
         with: { comment: "true" }

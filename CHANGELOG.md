@@ -2,6 +2,12 @@
 
 All notable changes. Versions follow [semver](https://semver.org/); before 1.0, minor versions may break things.
 
+## Unreleased
+
+### Changed
+- Plugin pins `intentry` 0.9.1 (plugin version 0.9.1-plugin.1).
+- The repository's own PR workflow uses the v0.9.1 action.
+
 ## 0.9.1 (2026-12-18)
 
 ### Added

@@ -6,7 +6,7 @@
     "": {
       "name": "intentry-claude-plugin",
       "dependencies": {
-        "intentry": "0.9.0"
+        "intentry": "0.9.1"
       }
     },
     "node_modules/@ast-grep/lang-python": {
@@ -299,9 +299,9 @@
       }
     },
     "node_modules/intentry": {
-      "version": "0.9.0",
-      "resolved": "https://registry.npmjs.org/intentry/-/intentry-0.9.0.tgz",
-      "integrity": "sha512-iRR1DVCbGf0DW8oWSZsNZsJwV0wcVe4g0djPH4RUWQ46tzzD9YFIM0Af3+SuCyUDYhGsaAw17ShATTbCS+LRUg==",
+      "version": "0.9.1",
+      "resolved": "https://registry.npmjs.org/intentry/-/intentry-0.9.1.tgz",
+      "integrity": "sha512-5htnWStwTti2tlxpQBnrWLwbMw4khHSN8XVq9TW6AmS5Zi41DPxzcb0woKdWaEPxhUyB4H8EFA6l3doOWqQPdw==",
       "license": "MIT",
       "dependencies": {
         "@ast-grep/lang-python": "^0.0.7",
