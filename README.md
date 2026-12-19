@@ -9,9 +9,9 @@
 [![npm](https://img.shields.io/npm/v/intentry)](https://www.npmjs.com/package/intentry)
 ![license](https://img.shields.io/badge/license-MIT-blue)
 
-[![Watch the 80-second Intentry film](https://vivek492005.github.io/Intentry/assets/film-poster.jpg)](https://vivek492005.github.io/Intentry/assets/intentry-film.mp4)
+[![Watch the 27-second Intentry film](https://vivek492005.github.io/Intentry/assets/launch-film-poster.jpg)](https://vivek492005.github.io/Intentry/assets/intentry-launch-film.mp4)
 
-*Click the image to watch the 80-second film (1080p, with sound). It was made in code with Remotion, and the terminal output in it is real Intentry output.*
+*Click the image to watch the 27-second film (1080p, 60 fps, with sound). Every frame is drawn in code ([how it is made](film/README.md)), and the check lines in it are a shortened form of Intentry's real output. Music: "Cat Walk" by Arulo, from [Mixkit](https://mixkit.co/).*
 
 Intentry keeps a local record of your project's **constraints, decisions and errors**, hands the right slice of it to whichever AI coding agent you use (Claude Code, Cursor, VS Code, Codex, or any MCP client), and can **check a diff against those constraints** before you commit. It runs fully offline, redacts secrets before anything leaves your machine, and never sends a prompt on your behalf.
 

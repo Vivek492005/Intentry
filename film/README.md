@@ -30,7 +30,8 @@ Then, from this folder:
 node still.mjs 6.3 out/drop.png              # one frame, for checking
 node render.mjs --workers 6 --out out/picture.mp4
 node mix.mjs                                  # needs the audio files below in audio/src/
-ffmpeg -i out/picture.mp4 -i audio/final.wav -c:v copy -c:a aac -b:a 256k -shortest out/Intentry_16x9.mp4
+ffmpeg -i out/picture.mp4 -i audio/final.wav -c:v copy -c:a aac -b:a 256k -shortest -movflags +faststart out/Intentry_16x9.mp4
+node poster.mjs 14.0 out/poster.jpg "Watch the 27-second film"   # README poster
 ```
 
 Set `CHROME` if Chrome is not in its standard place.
