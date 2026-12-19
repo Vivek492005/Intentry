@@ -93,12 +93,27 @@ copy.addEventListener("click", async () => {
 });
 
 /* ---------- reveals ---------- */
-const revealTargets = [".band .demo > *", "#features .num", "#features .oneliner", "#research .research > div > *:not(.lines)", ".final .cta", ".head-sub", "#try .pg", "#start .steps > li", "#start .prc", "#compare .cmp-scroll", "#compare .cmp-note"];
+const revealTargets = [".band .demo > *", "#film .film", "#features .num", "#features .oneliner", "#research .research > div > *:not(.lines)", ".final .cta", ".head-sub", "#try .pg", "#start .steps > li", "#start .prc", "#compare .cmp-scroll", "#compare .cmp-note"];
 for (const sel of revealTargets) $$(sel).forEach((el, i) => { el.classList.add("reveal"); el.style.setProperty("--d", String(i % 6)); });
 const io = new IntersectionObserver((entries) => {
   for (const e of entries) if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); }
 }, { threshold: 0.15, rootMargin: "0px 0px -8% 0px" });
 $$(".reveal").forEach((el) => io.observe(el));
+
+/* ---------- film: a play button over the poster; native controls once it plays ----------
+   Without this script the video keeps its own controls. preload="none" means only the poster downloads until play. */
+const filmVideo = $("#film-video"), filmPlay = $("#film-play");
+if (filmVideo && filmPlay) {
+  filmVideo.controls = false;
+  filmPlay.hidden = false;
+  const startFilm = () => {
+    filmPlay.hidden = true;
+    filmVideo.controls = true;
+    filmVideo.play().catch(() => {}); // a refused or failed play leaves the native controls to retry with
+  };
+  filmPlay.addEventListener("click", startFilm);
+  filmVideo.addEventListener("click", () => { if (!filmVideo.controls) startFilm(); });
+}
 const chapterIO = new IntersectionObserver((entries) => {
   for (const e of entries) e.target.classList.toggle("in", e.isIntersecting);
 }, { threshold: 0.35 });

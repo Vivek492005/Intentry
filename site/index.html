@@ -32,7 +32,7 @@
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="preload" href="fonts/Geist-Variable.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/BigShoulders-900.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css?v=20261216b">
+<link rel="stylesheet" href="style.css?v=20261219">
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -47,6 +47,7 @@
   </a>
   <nav aria-label="Main">
     <a class="dot-link" style="--dot:#e0743c" href="#how">How it works</a>
+    <a class="dot-link" style="--dot:#9bb52c" href="#film">Film</a>
     <a class="dot-link" style="--dot:#7d8a6a" href="#works">Works with</a>
     <a class="dot-link" style="--dot:#9a86b0" href="#features">Features</a>
     <a class="dot-link" style="--dot:#2f7d4a" href="#try">Try it</a>
@@ -140,6 +141,31 @@
       <div class="term-bar"><i></i><i></i><i></i><span>~/project</span></div>
       <pre class="term-body" id="term"></pre>
     </div>
+  </div>
+</section>
+
+<!-- the launch film: only the poster loads; the video downloads when someone presses play -->
+<section class="section watch" id="film">
+  <div class="wrap">
+    <div class="head">
+      <p class="num">The film &middot; 27 seconds</p>
+      <h2 class="lines">One rushed request. <em>One shortcut, blocked.</em></h2>
+      <p class="head-sub">An agent is told to make the build green tonight. Intentry hands it the rule before it answers. A week later, a different agent tries to skip the same test, and the pre-commit check stops the commit. Sound on.</p>
+    </div>
+    <figure class="film">
+      <div class="film-frame">
+        <video id="film-video" controls preload="none" playsinline poster="assets/launch-film-frame.jpg" width="1920" height="1080" aria-label="Intentry launch film, 27 seconds">
+          <source src="assets/intentry-launch-film.mp4" type="video/mp4">
+          <a href="assets/intentry-launch-film.mp4">Download the film (MP4, 10.6 MB)</a>
+        </video>
+        <button class="film-play" id="film-play" type="button" hidden aria-label="Play the 27-second film, with sound"><i aria-hidden="true"></i><span>Play the film</span><small>0:27</small></button>
+      </div>
+      <figcaption class="film-cap">
+        <span>1080p &middot; 60 fps &middot; every frame drawn in code</span>
+        <span>The check lines are a shortened form of real <code>intentry verify</code> output. Music: &ldquo;Cat Walk&rdquo; by Arulo, from <a href="https://mixkit.co/">Mixkit</a>.</span>
+        <a class="link" href="assets/intentry-launch-film.mp4" download>Download MP4 <span>&darr;</span></a>
+      </figcaption>
+    </figure>
   </div>
 </section>
 
@@ -449,6 +475,6 @@
   <div class="foot-mark" aria-hidden="true"><span>I</span><span>N</span><span>T</span><span>E</span><span>N</span><span>T</span><span>R</span><span>Y</span></div>
 </footer>
 
-<script type="module" src="main.js?v=20261216b"></script>
+<script type="module" src="main.js?v=20261219"></script>
 </body>
 </html>
