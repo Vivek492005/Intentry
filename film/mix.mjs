@@ -13,7 +13,7 @@ const SONG_OFFSET = 9.304;
 // 1. Cue times straight from the film page, so picture and sound share one beat map.
 const { browser, newPage } = await openFilm();
 const page = await newPage();
-const film = await page.evaluate(() => ({ DUR: FILM.DUR, T: FILM.T, typeTimes: FILM.typeTimes }));
+const film = await page.evaluate(() => ({ DUR: FILM.DUR, T: FILM.T, typeTimes: FILM.typeTimes, actCues: FILM.actCues || [] }));
 await browser.close();
 const { DUR, T } = film;
 
@@ -40,6 +40,8 @@ cues.push(["sfx-click.mp3", T.click, 0.6]);
 cues.push(["sfx-success.mp3", T.ok, 0.5]);
 cues.push(["sfx-fill.mp3", T.fill, 0.5]);
 cues.push(["sfx-sparkle.mp3", T.end, 0.45]);
+// act 2 (the blocked commit and the four surfaces) brings its own cue list from the page
+for (const c of film.actCues) cues.push(c);
 for (const [, t] of cues) if (!Number.isFinite(t)) throw new Error("a cue time is missing from FILM.T: " + JSON.stringify(Object.keys(T)));
 
 const files = [...new Set(cues.map((c) => c[0]))];

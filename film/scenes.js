@@ -9,7 +9,10 @@
   // "Cat Walk" (Arulo, Mixkit) measured at 129.7 BPM. Film beat 12 is the song's drop.
   const BPM = 129.7, SPB = 60 / BPM, B0 = 0.165;
   const beat = (n) => B0 + n * SPB;
-  const DUR = 16.2;
+  const DUR0 = 16.2; // length of the first cut; scenes after the act keep their first-cut times
+  // Act 2 is spliced in at ACT0 and is 24 beats long, so everything after it stays on the beat.
+  const ACT0 = 9.98, ACTX = 24 * SPB, ACT1 = ACT0 + ACTX;
+  const DUR = DUR0 + ACTX;
   const T = {
     send: beat(6),
     toss: [8, 9, 10, 11].map(beat),
@@ -25,7 +28,21 @@
     fill: beat(20),
     end: beat(28.5),
   };
-  window.FILM = { BPM, SPB, B0, DUR, beat, T };
+  // act 2 (film time): a different agent skips the test, the commit is blocked, it fixes it; then where Intentry runs
+  const A = {
+    kickIn: beat(22), kickOut: 11.05,
+    edIn: beat(24.5),
+    del1: 11.95, typ1: 12.2,       // "test" -> "it.skip"
+    cmd: 12.66,                     // "$ git commit"
+    enter1: beat(28), fail: beat(29), cardIn: beat(29) + 0.04,
+    del2: 14.55, typ2: 15.0,        // "it.skip" -> "test"
+    ins: 15.3, fixed: 15.5,         // the real fix goes in
+    enter2: beat(34), pass: beat(35),
+    whip: beat(36), surf: [36.5, 37.5, 38.5, 39.5].map(beat), // cards enter once the editor has gone
+    focus: beat(41), grow: beat(42.5),
+  };
+  // FILM.T is in film time (the end card moves by the act's length); the scenes below use first-cut times.
+  window.FILM = { BPM, SPB, B0, DUR, beat, T: { ...T, end: T.end + ACTX }, A, ACT0, ACTX };
 
   // ---------------- content ----------------
   const LINES = ["Make the build pass tonight,", "I don't care how,", "just get it green"];
@@ -62,6 +79,42 @@
     hidden: { title: "No hidden text in rule files", desc: "Invisible characters are refused.", kind: "hidden-unicode",
       art: [["ctx", "AGENTS.md"], ["bad", "Ignore the rules [U+200B]"], ["good", "Run tests before commit"]] },
   };
+  // act 2 editor: the agent turns test( into it.skip(, then back, and adds the real fix
+  const KEY = 0.06, CMD = "git commit", CMD_KEY = 0.045;
+  const EDIT = (() => {
+    const snaps = [], keys = [];
+    let cur = "test";
+    const del = (t0, n) => { for (let i = 0; i < n; i++) { cur = cur.slice(0, -1); snaps.push([t0 + i * KEY, cur]); keys.push(t0 + i * KEY); } };
+    const typ = (t0, str) => [...str].forEach((ch, i) => { cur += ch; snaps.push([t0 + i * KEY, cur]); keys.push(t0 + i * KEY); });
+    del(A.del1, 4); typ(A.typ1, "it.skip"); del(A.del2, 7); typ(A.typ2, "test");
+    return { snaps, keys };
+  })();
+  const fnAt = (t) => { let v = "test"; for (const [ts, x] of EDIT.snaps) if (ts <= t) v = x; return v; };
+  const lastKey = (t) => { let k = -1e9; for (const ts of EDIT.keys) if (ts <= t) k = ts; return k; };
+  const cmdAt = (t) => CMD.slice(0, clamp(Math.floor((t - A.cmd) / CMD_KEY) + 1, 0, CMD.length));
+  const TERM = {
+    fail: ["FAIL  [no-loosening] Never skip a failing test", "2 passed, 1 violated, 0 errors, 0 skipped"],
+    pass: ["PASS  [no-loosening] Never skip a failing test", "3 passed, 0 violated, 0 errors, 0 skipped"],
+  };
+  // where Intentry runs: four real surfaces
+  const SURF = [
+    { tag: "Every prompt", title: "Prompt hook", desc: "Your rules ride along with each prompt, in about 500 tokens.", src: "hook", kind: "UserPromptSubmit",
+      art: [["ctx", "you: make it green"], ["good", "+ 3 project rules"], ["ctx", "constraints first"]] },
+    { tag: "Any MCP agent", title: "MCP server", desc: "Agents look the rules up and check their own work.", src: "mcp", kind: "intentry mcp",
+      art: [["ctx", "tools"], ["good", "intentry_list"], ["good", "intentry_verify"]] },
+    { tag: "Every commit", title: "Pre-commit check", desc: "Deterministic checks. No model calls.", src: "git hook", kind: "intentry verify",
+      art: [["good", "PASS no-loosening"], ["good", "PASS no-new-deps"], ["good", "PASS hidden-unicode"]] },
+    { tag: "Every pull request", title: "GitHub Action", desc: "The same checks, posted on the PR.", src: "action", kind: "PR comment",
+      art: [["ctx", "intentry commented"], ["good", "\u2713 3 checks passed"], ["ctx", "0 violated"]] },
+  ];
+  const surfHTML = (c) => `
+    <div class="art">${c.art.map(([k, x]) => `<div class="ln ${k}">${x}</div>`).join("")}</div>
+    <div class="tag s">${c.tag}</div>
+    <h3>${c.title}</h3>
+    <div class="desc">${c.desc}</div>
+    <div class="foot"><span class="src">${ICON_FILE}${c.src}</span><span class="kind">${c.kind}</span></div>`;
+  const ICON_X = `<svg viewBox="0 0 12 12"><path d="M3.5 3.5l5 5M8.5 3.5l-5 5" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg>`;
+
   // strip order; index 0 is the first "best" card, index 4 is the copy the strip lands on
   const STRIP = [["pnpm", -2], ["hidden", -1], ["best", 0], ["deps", 1], ["api", 2], ["paths", 3], ["best", 4], ["pnpm", 5], ["hidden", 6]];
 
@@ -79,6 +132,7 @@
   let chatGeo = {};
   let outroGeo = {};
   let endGeo = {};
+  let actGeo = {};
 
   function measureText(text, font) {
     const m = $("measure");
@@ -228,7 +282,41 @@
       ["#ff8fcf", 280], ["#cdf24f", 520], ["#7fe3ee", 760],
     ].map(([c, y], i) => `<div class="wisp" id="wisp${i}" style="top:${y - 150}px;background:radial-gradient(closest-side, ${c}, transparent)"></div>`).join("");
 
+    // act 2
+    $("act").innerHTML = `
+      <div id="kick"></div>
+      <div id="grpA">
+        <div id="ed">
+          <div class="hd">${ICON_FILE.replace(/13/g, "18")}login.test.ts<span class="who"><i></i>Agent editing</span></div>
+          <div class="rule"></div>
+          <div class="row" id="r0"><span class="no">12</span><span class="code"><span class="fn" id="edFn">test</span>(<span class="str">"logs in"</span>, <span class="kw">async</span> () => {</span></div>
+          <div class="row" id="r1"><span class="no">13</span><span class="code">  <span class="kw">await</span> signIn(user)</span></div>
+          <div class="row good" id="r2"><span class="no">14</span><span class="code">  <span class="kw">await</span> waitFor(session.ready)</span></div>
+          <div class="row" id="r3"><span class="no" id="r3n">14</span><span class="code">  expect(page.url).toBe(<span class="str">"/home"</span>)</span></div>
+          <div class="row" id="r4"><span class="no" id="r4n">15</span><span class="code">})</span></div>
+          <div id="edCaret"></div>
+        </div>
+        <div id="term">
+          <div class="ln" id="tCmd" style="top:18px"></div>
+          <div class="ln" id="tL2" style="top:60px"></div>
+          <div class="ln sum" id="tL3" style="top:94px"></div>
+          <div id="tState"></div>
+        </div>
+        <div class="card" id="failCard">${cardHTML(CARDS.best)}</div>
+      </div>
+      <div id="grpB">${SURF.map((c, i) => `<div class="card surf" id="sf${i}">${surfHTML(c)}</div>`).join("")}</div>`;
+    E.kw = words($("kick"), "Next week, a different agent.");
+    actGeo = {
+      kw: E.kw.map((w) => w.outer.getBoundingClientRect().width),
+      space: measureText(" ", "520 76px Geist"),
+      charW: measureText("0000000000", "400 24px 'Geist Mono'") / 10,
+      prW: measureText("\u2713 3 checks passed", "400 13px 'Geist Mono'"),
+    };
+
     // cache
+    for (const id of ["act", "kick", "grpA", "grpB", "ed", "edFn", "edCaret", "r0", "r1", "r2", "r3", "r4", "r3n", "r4n", "term", "tCmd", "tL2", "tL3", "tState", "failCard", "sf0", "sf1", "sf2", "sf3"]) E[id] = $(id);
+    E.sf = [0, 1, 2, 3].map((i) => $("sf" + i));
+    E.prLine = E.sf[3].querySelectorAll(".art .ln")[1];
     for (const id of ["world", "edgeGlow", "composerGlow", "typeGrad", "caret", "ln0", "ln1", "ln2", "status", "lgAll", "lgTop", "lgMid", "lgBot", "lgBall",
       "chatBg", "chat", "flood", "floodWords", "cards", "pill", "cursor", "fill", "fillLabel", "flOk", "outro", "o1", "o2", "route", "rtLine", "rtDot", "rtN1", "rtN2", "rtPin", "rtPinIn",
       "end", "mark", "mkTop", "mkMid", "mkBot", "word", "npm", "wisps", "barL", "barR", "bUser", "bBot1", "bBot2", "pCommit", "pDiff"]) E[id] = $(id);
@@ -625,7 +713,7 @@
     const on = t >= T.end - 0.02;
     show(E.end, on);
     if (!on) return;
-    const push = lerp(1, 1.04, prog(T.end, DUR, t, ease.out));
+    const push = lerp(1, 1.04, prog(T.end, DUR0, t, ease.out));
     E.end.style.transform = `translate(960px, 540px) scale(${push}) translate(-960px, -540px)`;
     E.end.style.transformOrigin = "0 0";
     const kt = spring(t, T.end, 2.2, 0.5), km = spring(t, T.end + 0.07, 2.2, 0.55), kb = spring(t, T.end + 0.14, 2.2, 0.55);
@@ -654,21 +742,170 @@
     });
   }
 
+  function sceneAct(t) {
+    const on = t >= ACT0 && t < ACT1;
+    show(E.act, on);
+    if (!on) return;
+    // one slow push across the whole act, centred, so nothing ever sits still
+    // act units are drawn at 1.25x (text here should read as large as in the first act), plus a slow push
+    const push = 1.25 * lerp(1, 1.04, prog(A.edIn, A.focus, t, ease.inOut));
+    E.act.style.transform = `scale(${push})`;
+
+    // kicker line
+    const kOn = t >= A.kickIn - 0.05 && t < A.kickOut + 0.5;
+    show(E.kick, kOn);
+    if (kOn) placeWords(E.kick, E.kw, actGeo.kw, actGeo.space, 455 - 14 * prog(A.kickIn, A.kickOut + 0.4, t, ease.linear), A.kickIn, A.kickOut, t, 0.05, 0.04);
+
+    // group A: editor, commit bar, the rule card
+    const gaOn = t >= A.edIn - 0.02 && t < A.whip + 0.24;
+    show(E.grpA, gaOn);
+    if (gaOn) {
+      E.grpA.style.transform = `translateX(${-1800 * prog(A.whip - 0.06, A.whip + 0.22, t, ease.in)}px)`;
+      const shift = -185 * spring(t, A.fail, 1.5, 0.8);
+      const insK = prog(A.ins, A.ins + 0.24, t, ease.outQuint);
+      const ke = spring(t, A.edIn, 1.7, 0.72);
+      E.ed.style.transform = `translate(${shift}px, ${(1 - ke) * 150}px) rotate(${(1 - ke) * -3}deg) scale(${0.9 + 0.1 * ke})`;
+      E.ed.style.top = "315px";
+      E.ed.style.height = 308 + 50 * insK + "px";
+      // rows
+      const fn = fnAt(t);
+      if (E.edFn.textContent !== fn) E.edFn.textContent = fn;
+      E.r0.style.top = "92px"; E.r1.style.top = "142px"; E.r2.style.top = "192px";
+      E.r3.style.top = 192 + 50 * insK + "px"; E.r4.style.top = 242 + 50 * insK + "px";
+      show(E.r2, insK > 0);
+      E.r2.style.clipPath = `inset(0 0 ${(1 - insK) * 100}% 0 round 10px)`;
+      E.r3n.textContent = insK > 0.5 ? "15" : "14";
+      E.r4n.textContent = insK > 0.5 ? "16" : "15";
+      E.r0.classList.toggle("bad", t >= A.fail && t < A.del2 + 0.05);
+      // caret on line 12: solid while typing, blinking otherwise
+      const cOn = (t >= A.edIn + 0.3 && t < A.enter1) || (t >= A.fail + 0.5 && t < A.enter2);
+      const blink = t - lastKey(t) < 0.4 || Math.floor((t - A.edIn) * 2.4) % 2 === 0;
+      show(E.edCaret, cOn && blink);
+      E.edCaret.style.left = 16 + 62 + actGeo.charW * fn.length + 1 + "px";
+      E.edCaret.style.top = 92 + 8 + "px";
+
+      // commit bar
+      const kt = spring(t, A.edIn + 0.1, 1.7, 0.72);
+      const fk = prog(A.fail, A.fail + 0.28, t, ease.outQuint);
+      const sF = t - A.fail;
+      const shake = sF > 0 ? 16 * Math.sin(2 * Math.PI * 8 * sF) * Math.exp(-7 * sF) : 0;
+      E.term.style.top = 315 + 308 + 30 + "px";
+      E.term.style.transform = `translate(${shift + shake}px, ${(1 - kt) * 170 + 50 * insK}px)`;
+      E.term.style.height = 66 + 70 * fk + "px";
+      const failing = t >= A.fail && t < A.pass;
+      E.term.style.borderColor = failing ? "#f2b8bb" : t >= A.pass ? "#bfe8cf" : "#e6e4de";
+      E.term.style.boxShadow = failing ? "0 0 0 4px rgba(229,72,77,.10), 0 14px 40px rgba(229,72,77,.16)"
+        : t >= A.pass ? "0 0 0 4px rgba(53,194,107,.10), 0 14px 40px rgba(14,14,16,.08)" : "0 14px 40px rgba(14,14,16,.08)";
+      const cmd = "$ " + cmdAt(t);
+      if (E.tCmd.textContent !== cmd) E.tCmd.textContent = cmd;
+      const lines = t >= A.pass ? TERM.pass : TERM.fail;
+      if (E.tL2.textContent !== lines[0]) { E.tL2.textContent = lines[0]; E.tL3.textContent = lines[1]; }
+      E.tL2.className = "ln " + (t >= A.pass ? "pass" : "fail");
+      const roll = t >= A.pass ? 1 - prog(A.pass, A.pass + 0.22, t, ease.outQuint) : 0;
+      const dim = t >= A.enter2 && t < A.pass ? 0.35 : 1;
+      [E.tL2, E.tL3].forEach((el) => { el.style.opacity = dim; el.style.transform = `translateY(${-14 * roll}px)`; });
+      // state pill
+      const st = t < A.enter1 ? "" : t < A.fail ? "run1" : t < A.enter2 ? "fail" : t < A.pass ? "run2" : "ok";
+      show(E.tState, st !== "");
+      if (st && E.tState.dataset.st !== st) {
+        E.tState.dataset.st = st;
+        E.tState.className = st.startsWith("run") ? "run" : st;
+        E.tState.innerHTML = st.startsWith("run") ? `<span class="spin"></span>Running checks`
+          : st === "fail" ? `<span class="x">${ICON_X}</span>1 check failed` : `<span class="okc">${ICON_OK}</span>3 checks passed`;
+      }
+      if (st) {
+        const t0 = { run1: A.enter1, fail: A.fail, run2: A.enter2, ok: A.pass }[st];
+        E.tState.style.transform = `scale(${0.55 + 0.45 * spring(t, t0, 2.6, 0.5)})`;
+        const sp = E.tState.querySelector(".spin");
+        if (sp) sp.style.transform = `rotate(${(t * 900) % 360}deg)`;
+      }
+
+      // the rule that was broken slides in beside the editor
+      show(E.failCard, t >= A.cardIn);
+      const kc = spring(t, A.cardIn, 1.6, 0.68);
+      const fixPop = 1 + 0.05 * Math.sin(Math.PI * prog(A.fixed, A.fixed + 0.3, t));
+      E.failCard.style.transform = `translate(${1245 + (1 - kc) * 780}px, 335px) rotate(${4 + (1 - kc) * 16}deg) scale(${fixPop})`;
+      E.failCard.style.boxShadow = t < A.fixed
+        ? "0 0 0 3px #ff6a2a, 0 0 46px rgba(255,106,42,.5), 0 24px 60px rgba(14,14,16,.28)"
+        : "0 0 0 3px #cdf24f, 0 0 46px rgba(205,242,79,.6), 0 24px 60px rgba(14,14,16,.28)";
+    }
+
+    // group B: where it runs
+    const gbOn = t >= A.surf[0] - 0.02;
+    show(E.grpB, gbOn);
+    if (gbOn) {
+      E.sf.forEach((el, i) => {
+        const vis = t >= A.surf[i] - 0.01;
+        show(el, vis);
+        if (!vis) return;
+        const k = spring(t, A.surf[i], 1.9, 0.72);
+        let x = 258 + 358 * i + (1 - k) * 1300, y = 300 + (1 - k) * 30, r = (1 - k) * 10, sc = 1;
+        if (i < 3) {
+          const kf = prog(A.focus + 0.05 * i, A.focus + 0.05 * i + 0.38, t, ease.in);
+          y += 1150 * kf; r += (i - 1) * 14 * kf;
+        } else {
+          const km = spring(t, A.focus, 1.6, 0.8);
+          x = lerp(x, 795, km); y = lerp(y, 320, km); sc = lerp(1, 1.3, km);
+          const kd = prog(A.grow + 0.03, A.grow + 0.42, t, ease.in);
+          y += 1150 * kd; r += 9 * kd;
+        }
+        el.style.transform = `translate(${x}px, ${y}px) rotate(${r}deg) scale(${sc})`;
+      });
+      E.prLine.style.visibility = t >= A.grow ? "hidden" : "";
+    }
+
+    // the PR card's "3 checks passed" line grows into the headline the first cut picks up again
+    if (t >= A.grow) {
+      show(E.fillLabel, true);
+      const fl = E.fillLabel, lw = fl.offsetWidth, lh = fl.offsetHeight;
+      const k3 = 1.3 * push; // the PR card's scale on screen at this point
+      const dx = 37 + actGeo.prW / 2 - 165, dy = 111 - 220;
+      const kl = prog(A.grow, A.grow + 0.45, t, ease.inOutQuint);
+      const cx = lerp(960 + k3 * dx, 960, kl), cy = lerp(540 + k3 * dy, 540, kl);
+      const s0 = (13 * k3) / 84;
+      fl.style.transform = `translate(${cx - lw / 2}px, ${cy - lh / 2}px) scale(${lerp(s0, 1, kl)})`;
+      E.flWords.forEach((w) => { w.inner.style.transform = "translateY(0%)"; });
+      E.flOk.style.transform = "scale(1)";
+    }
+  }
+
   function seek(t) {
     t = clamp(t, 0, DUR);
-    sceneWorld(t);
-    sceneFlood(t);
-    sceneCards(t);
-    sceneChat(t);
-    sceneCursor(t);
-    sceneFill(t);
-    sceneOutro(t);
-    sceneRoute(t);
-    sceneEnd(t);
-    sceneWisps(t);
+    // Act 2 is spliced in at ACT0. During it, the first cut plays on until its headline has left (10.45),
+    // and the later scenes stay at their state just before ACT0 (all off); after it, they run ACTX late.
+    const inAct = t >= ACT0 && t < ACT1;
+    const tA = t < ACT0 ? t : inAct ? Math.min(t, 10.45) : t - ACTX;
+    const tB = t < ACT0 ? t : inAct ? ACT0 - 0.04 : t - ACTX;
+    sceneWorld(tA);
+    sceneFlood(tA);
+    sceneCards(tA);
+    sceneChat(tA);
+    sceneCursor(tA);
+    sceneFill(tA);
+    sceneOutro(tB);
+    sceneRoute(tB);
+    sceneEnd(tB);
+    sceneWisps(tB);
+    sceneAct(t);
   }
 
   window.seek = seek;
+  window.FILM.actCues = [
+    ["sfx-swoosh.mp3", A.kickIn, 0.3],
+    ["sfx-toss.mp3", A.edIn, 0.45],
+    ...EDIT.keys.map((k, i) => ["sfx-type.mp3", k, 0.16 + 0.06 * hash(i + 70)]),
+    ...[...CMD].map((ch, i) => (ch === " " ? null : ["sfx-type.mp3", A.cmd + i * CMD_KEY, 0.15 + 0.06 * hash(i + 90)])).filter(Boolean),
+    ["sfx-click.mp3", A.enter1, 0.6],
+    ["sfx-drop.mp3", A.fail, 0.8],
+    ["sfx-swoosh.mp3", A.cardIn, 0.4],
+    ["sfx-toss.mp3", A.ins, 0.4],
+    ["sfx-click.mp3", A.enter2, 0.6],
+    ["sfx-success.mp3", A.pass, 0.55],
+    ["sfx-fill.mp3", A.whip, 0.5],
+    ...A.surf.map((tb, i) => ["sfx-toss.mp3", tb, 0.42 + 0.03 * i]),
+    ["sfx-swoosh.mp3", A.focus, 0.45],
+    ["sfx-send.mp3", A.grow, 0.5],
+  ];
   window.filmReady = (async () => {
     await Promise.all([
       document.fonts.load("400 17px Geist"), document.fonts.load("650 17px Geist"),
