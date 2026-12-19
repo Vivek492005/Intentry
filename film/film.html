@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Intentry launch film</title>
+<style>
+@font-face { font-family: "Geist"; src: url("../site/fonts/Geist-Variable.woff2") format("woff2"); font-weight: 100 900; }
+@font-face { font-family: "Geist Mono"; src: url("../site/fonts/GeistMono-Variable.woff2") format("woff2"); font-weight: 100 900; }
+@font-face { font-family: "Instrument Serif"; src: url("fonts/InstrumentSerif-Regular.woff2") format("woff2"); font-weight: 400; }
+
+:root { --canvas: #f5f5f2; --ink: #0e0e10; --lime: #cdf24f; --orange: #ff6a2a; --blue: #2f6bff; }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { width: 1920px; height: 1080px; overflow: hidden; background: var(--canvas); }
+body { font-family: "Geist", sans-serif; color: var(--ink); -webkit-font-smoothing: antialiased; }
+#stage { position: absolute; inset: 0; width: 1920px; height: 1080px; overflow: hidden; background: var(--canvas); }
+.abs { position: absolute; }
+.cam { position: absolute; left: 0; top: 0; width: 0; height: 0; transform-origin: 0 0; }
+.hide { display: none !important; }
+
+/* ---------- ask + think (world coordinates) ---------- */
+#world { z-index: 1; }
+#edgeGlow { position: absolute; left: 740px; top: 84px; width: 440px; height: 912px; border-radius: 62px;
+  background: conic-gradient(from 0deg, #ff5fb7, #ff9a3d, #cdf24f, #5ee0e6, #8b6cff, #ff5fb7); filter: blur(12px); }
+#panel { position: absolute; left: 746px; top: 90px; width: 428px; height: 900px; border-radius: 56px; background: #fff;
+  box-shadow: 0 1px 0 rgba(14,14,16,.04), 0 18px 50px rgba(14,14,16,.07); border: 1px solid #ecebe6; overflow: hidden; }
+#panel .hdr { position: absolute; left: 30px; right: 26px; top: 24px; height: 30px; display: flex; align-items: center; gap: 8px; }
+#panel .app { font-weight: 650; font-size: 16px; letter-spacing: -0.01em; }
+#panel .branch { font-family: "Geist Mono"; font-size: 11px; color: #6d6b66; background: #f2f1ed; border-radius: 6px; padding: 3px 6px; }
+#panel .badge { margin-left: auto; display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: #3b3a37;
+  background: #f4f3ef; border-radius: 999px; padding: 5px 9px 5px 7px; }
+#panel .badge svg { width: 15px; height: 15px; }
+#panel .badge i { width: 7px; height: 7px; border-radius: 50%; background: #35c26b; display: block; }
+
+#composerGlow { position: absolute; left: 752px; top: 150px; width: 416px; height: 160px; border-radius: 34px;
+  background: conic-gradient(from 0deg, #ff5fb7, #ff9a3d, #cdf24f, #5ee0e6, #8b6cff, #ff5fb7); filter: blur(13px); }
+#composer { position: absolute; left: 762px; top: 160px; width: 396px; height: 140px; border-radius: 24px; background: #fff;
+  border: 1px solid rgba(14,14,16,.06); }
+#composer .ico { position: absolute; font-size: 15px; color: #3b3a37; line-height: 1; }
+.tline { position: absolute; left: 790px; height: 26px; font-size: 17px; line-height: 26px; white-space: pre; color: var(--ink);
+  transform-origin: 0 50%; }
+#typeGrad { position: absolute; height: 22px; width: 58px; border-radius: 2px;
+  background: linear-gradient(90deg, rgba(110,104,255,0) 0%, rgba(118,108,255,.28) 55%, rgba(80,110,255,.55) 100%); }
+#caret { position: absolute; width: 2.2px; height: 22px; background: var(--blue); border-radius: 1px; }
+#send { position: absolute; left: 1124px; top: 264px; width: 24px; height: 24px; border-radius: 50%; background: var(--blue);
+  display: grid; place-items: center; }
+#send svg { width: 13px; height: 13px; }
+
+/* think group: placed at the panel's bottom-right corner, scaled 0.25 so its units match screen px at zoom 4 */
+#think { position: absolute; left: 1174px; top: 990px; width: 0; height: 0; transform: scale(0.25); transform-origin: 0 0; }
+#status { position: absolute; left: -1590px; top: -850px; font-size: 38px; white-space: nowrap; font-weight: 450; letter-spacing: -0.01em;
+  background: linear-gradient(90deg, #8d8b86 0%, #8d8b86 40%, #e8e6e0 50%, #8d8b86 60%, #8d8b86 100%); background-size: 300% 100%;
+  -webkit-background-clip: text; background-clip: text; color: transparent; }
+#ledger { position: absolute; left: 0; top: 0; width: 0; height: 0; }
+#ledger svg { position: absolute; overflow: visible; }
+.chip { position: absolute; border-radius: 50%; }
+#ball { position: absolute; border-radius: 50%; background: var(--lime); }
+
+/* ---------- chat (its own camera) ---------- */
+#chatBg { z-index: 2; position: absolute; inset: 0; background: #fff; }
+#chat { z-index: 3; }
+.bar { position: absolute; width: 22px; height: 1500px; top: -300px; border-radius: 11px; filter: blur(14px); transform-origin: 50% 100%; }
+.bubble { position: absolute; background: var(--lime); border-radius: 18px; padding: 11px 15px; font-size: 15px; line-height: 21px;
+  letter-spacing: -0.005em; color: var(--ink); transform-origin: 0 0; }
+.bubble.user { border-bottom-right-radius: 6px; transform-origin: 100% 0; }
+.bubble.bot { border-top-left-radius: 6px; }
+.bubble p + p { margin-top: 7px; }
+.mask { display: block; overflow: hidden; }
+.mask > span { display: inline-block; }
+.pillbtn { position: absolute; height: 34px; border-radius: 17px; font-size: 14px; font-weight: 550; display: flex; align-items: center;
+  justify-content: center; gap: 7px; white-space: nowrap; transform-origin: 50% 50%; }
+#pCommit { left: 740px; top: 616px; width: 98px; background: #fff; color: var(--ink); border: 1.5px solid #ecd7e6;
+  box-shadow: 0 0 0 3px rgba(255,95,183,.10), 0 0 18px rgba(255,95,183,.28); overflow: hidden; }
+#pDiff { left: 848px; top: 616px; width: 104px; background: var(--ink); color: #fff; }
+.spin { width: 15px; height: 15px; border-radius: 50%; border: 2px solid #e3e1db; border-top-color: var(--ink); }
+.okc { width: 17px; height: 17px; border-radius: 50%; background: #2fbf63; display: grid; place-items: center; }
+.okc svg { width: 10px; height: 10px; }
+
+/* ---------- screen-space layers ---------- */
+#flood { z-index: 4; position: absolute; background: var(--lime); overflow: hidden; }
+#floodWords { position: absolute; left: 0; top: 0; transform-origin: 0 0; font-size: 15px; line-height: 21px; padding: 11px 15px; white-space: nowrap; }
+#cards { z-index: 5; position: absolute; inset: 0; }
+.card { position: absolute; left: 0; top: 0; width: 330px; height: 440px; border-radius: 28px; background: #0e0e10; color: #fff;
+  overflow: hidden; transform-origin: 50% 50%; box-shadow: 0 24px 60px rgba(14,14,16,.28); }
+.card .art { position: absolute; left: 12px; right: 12px; top: 12px; height: 214px; border-radius: 18px; background: #18181c;
+  border: 1px solid #232329; padding: 50px 16px 0; font-family: "Geist Mono"; font-size: 13px; line-height: 20px; overflow: hidden; }
+.card .art .ln { white-space: pre; padding: 4px 8px; border-radius: 6px; margin-bottom: 6px; color: #c9c8c2; }
+.card .art .bad { background: rgba(255,84,84,.14); color: #ff8b8b; text-decoration: line-through; text-decoration-color: rgba(255,120,120,.8); }
+.card .art .good { background: rgba(53,194,107,.16); color: #74e29e; }
+.card .art .ctx { color: #9c9b95; }
+.card .tag { position: absolute; left: 24px; top: 24px; font-size: 11px; font-weight: 600; color: #ffb38f; background: rgba(255,106,42,.16);
+  border-radius: 999px; padding: 4px 9px; display: flex; gap: 5px; align-items: center; }
+.card .chk { position: absolute; right: 24px; top: 24px; font-size: 11px; font-weight: 600; color: var(--lime); }
+.card h3 { position: absolute; left: 22px; right: 22px; top: 244px; font-size: 21px; line-height: 26px; font-weight: 620; letter-spacing: -0.015em; }
+.card .desc { position: absolute; left: 22px; right: 22px; top: 304px; font-size: 13px; line-height: 18px; color: #9f9e98; }
+.card .foot { position: absolute; left: 22px; right: 22px; bottom: 22px; display: flex; align-items: center; justify-content: space-between;
+  font-size: 12px; color: #a9a8a2; }
+.card .foot .src { display: flex; gap: 6px; align-items: center; }
+.card .foot .kind { font-family: "Geist Mono"; color: var(--lime); font-size: 12px; }
+#pill { z-index: 6; position: absolute; left: 0; top: 0; height: 40px; padding: 0 16px 0 12px; border-radius: 20px; background: var(--ink); color: var(--lime);
+  font-size: 15px; font-weight: 600; display: flex; align-items: center; gap: 8px; white-space: nowrap; transform-origin: 50% 100%; }
+#cursor { z-index: 7; position: absolute; left: 0; top: 0; width: 46px; height: 52px; transform-origin: 30% 10%; }
+#fill { z-index: 8; position: absolute; background: var(--canvas); box-shadow: 0 30px 80px rgba(14,14,16,.16); }
+#fillLabel { z-index: 9; position: absolute; left: 0; top: 0; display: flex; align-items: center; gap: 22px; font-size: 84px; font-weight: 560;
+  letter-spacing: -0.035em; white-space: nowrap; transform-origin: 50% 50%; line-height: 1.15; }
+#fillLabel .okc { width: 78px; height: 78px; flex: none; }
+#fillLabel .okc svg { width: 44px; height: 44px; }
+.words { display: flex; gap: 0; white-space: nowrap; }
+.words .w { display: inline-block; overflow: hidden; padding: 0.06em 0 0.14em; margin-bottom: -0.14em; }
+.words .w > span { display: inline-block; }
+#outro { z-index: 10; position: absolute; inset: 0; }
+.oline { position: absolute; left: 0; top: 0; font-size: 76px; font-weight: 520; letter-spacing: -0.035em; line-height: 1.1; }
+#route { z-index: 11; position: absolute; inset: 0; overflow: visible; }
+#end { z-index: 12; position: absolute; inset: 0; }
+#mark { position: absolute; width: 132px; height: 132px; }
+#mark svg { position: absolute; inset: 0; overflow: visible; }
+#word { position: absolute; font-family: "Instrument Serif"; font-size: 168px; line-height: 1; letter-spacing: -0.01em; white-space: nowrap; }
+#npm { position: absolute; font-family: "Geist Mono"; font-size: 34px; color: #6d6b66; white-space: nowrap; }
+#npm .mask > span { padding: 4px 0; }
+#wisps { z-index: 13; position: absolute; inset: 0; pointer-events: none; }
+.wisp { position: absolute; width: 760px; height: 300px; border-radius: 50%; filter: blur(60px); }
+#measure { position: absolute; left: -5000px; top: 0; visibility: hidden; white-space: pre; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="world" class="cam">
+    <div id="edgeGlow"></div>
+    <div id="panel">
+      <div class="hdr">
+        <span class="app">my-app</span><span class="branch">main</span>
+        <span class="badge"><svg viewBox="0 0 24 24"><path d="M3 15.5 12 20l9-4.5M3 11.5 12 16l9-4.5M12 3 3 7.5 12 12l9-4.5z" fill="none" stroke="#0e0e10" stroke-width="1.8" stroke-linejoin="round"/></svg>Intentry<i></i></span>
+      </div>
+    </div>
+    <div id="composerGlow"></div>
+    <div id="composer"></div>
+    <span class="ico abs" style="left:780px;top:172px;font-size:16px;color:#3b3a37">&#8592;</span>
+    <span class="ico abs" style="left:1132px;top:170px;font-size:18px;color:#3b3a37">&#215;</span>
+    <span class="ico abs" style="left:779px;top:262px;font-size:22px;font-weight:300;color:#3b3a37">+</span>
+    <div id="send"><svg viewBox="0 0 16 16"><path d="M3 8h9M8.5 4.5 12 8l-3.5 3.5" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+    <div id="typeGrad"></div>
+    <div class="tline" id="ln0"></div>
+    <div class="tline" id="ln1"></div>
+    <div class="tline" id="ln2"></div>
+    <div id="caret"></div>
+    <div id="think">
+      <div id="status"></div>
+      <div id="ledger"></div>
+    </div>
+  </div>
+
+  <div id="chatBg"></div>
+  <div id="chat" class="cam"></div>
+  <div id="flood"><div id="floodWords"></div></div>
+  <div id="cards"></div>
+  <div id="pill"><svg width="18" height="18" viewBox="0 0 24 24"><path d="M3 15.5 12 20l9-4.5M3 11.5 12 16l9-4.5M12 3 3 7.5 12 12l9-4.5z" fill="none" stroke="#cdf24f" stroke-width="2" stroke-linejoin="round"/></svg>Added to your prompt</div>
+  <svg id="cursor" viewBox="0 0 46 52"><path d="M15 4.5c0-2 3.2-2.3 3.4 0l.4 15.3 2.1-.4V13c0-2 3.3-2 3.3 0v6.5l2-.2v-4.2c0-2 3.3-2 3.3 0v4.8l1.8.1v-2.5c0-2 3.2-2 3.2 0v11.7c0 8-4.6 13.2-11 13.2h-2.5c-4 0-6.8-1.9-9.2-5.4L5 28.5c-1.1-1.7.9-3.6 2.6-2.3l4.6 4.6.4-26.3z" fill="#fff" stroke="#0e0e10" stroke-width="2.2" stroke-linejoin="round"/></svg>
+  <div id="fill"></div>
+  <div id="fillLabel"></div>
+  <div id="outro"></div>
+  <svg id="route" width="1920" height="1080" viewBox="0 0 1920 1080"></svg>
+  <div id="end">
+    <div id="mark"></div>
+    <div id="word">Intentry</div>
+    <div id="npm"></div>
+  </div>
+  <div id="wisps"></div>
+  <div id="measure"></div>
+</div>
+<script src="lib.js"></script>
+<script src="scenes.js"></script>
+</body>
+</html>

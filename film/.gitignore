@@ -1,0 +1,4 @@
+out/
+audio/src/
+audio/*.wav
+audio/*.f32
