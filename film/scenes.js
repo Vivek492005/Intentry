@@ -254,9 +254,11 @@
     return lerp(a.x, nx, k);
   }
 
+  // Starts at rest (velocity 0 at t = 0, so frame 0 is sharp), peaks at a quarter of the move, settles.
+  const softOut = (k) => 1 - Math.pow(1 - k, 4) * (1 + 4 * k);
   const CAM_OPEN = [
     { t: 0, z: 5.4, x: 812, y: 206, r: -9 },
-    { t: 0.62, z: 2.75, x: 962, y: 290, r: 0, e: ease.out },
+    { t: 0.66, z: 2.75, x: 962, y: 290, r: 0, e: softOut },
     { t: 1.86, z: 2.9, x: 966, y: 286, r: 0, e: ease.inOut },
   ];
   const trackCam = (t) => ({ z: lerp(6.0, 6.7, inv(2.0, 3.0, t)), x: caretSmooth(t) - 22, y: LINE_TOP[2] + 13, r: 0 });
@@ -273,6 +275,8 @@
 
   // think group units -> world -> screen
   const groupToWorld = (gx, gy) => ({ x: 1174 + gx * 0.25, y: 990 + gy * 0.25 });
+  const LEDGER_TOP = groupToWorld(-700, -380 - 1.3 * 40);
+  const SEND_LAND = 3.28;
 
   // ---------------- scenes ----------------
   function ledgerState(t) {
@@ -289,6 +293,8 @@
         tilt += dir * up;
       }
     });
+    const g = inv(SEND_LAND - 0.14, SEND_LAND + 0.12, t);
+    if (g > 0 && g < 1) lift += 0.45 * Math.sin(Math.PI * g);
     return { swing, rock, lift, tilt };
   }
 
@@ -325,8 +331,19 @@
       E.typeGrad.style.top = a.y + 2 + "px";
     }
     // send: the big line rotates and keeps travelling
-    const ks = prog(2.88, 3.1, t, ease.in);
-    E.ln2.style.transform = ks > 0 ? `translate(${320 * ks}px, ${46 * ks}px) rotate(${7 * prog(2.88, 3.0, t, ease.out)}deg)` : "";
+    // send: the line flicks right, then dives into the ledger on the same progress curve as the
+    // camera, so it holds near the middle of the frame while the panel streaks past behind it.
+    const kf = prog(2.88, 2.98, t, ease.out);
+    const p = prog(2.98, SEND_LAND, t, ease.inOutQuint);
+    show(E.ln2, p < 1);
+    if (kf > 0) {
+      const W2 = lineW[2][LINES[2].length], oy = LINE_TOP[2] + 13;
+      const sc = lerp(1, 0.05, p * p), th = (7 * kf + 10 * p) * Math.PI / 180;
+      const cx = lerp(LINE_LEFT + 60 * kf + W2 / 2, LEDGER_TOP.x, p), cy = lerp(oy + 8 * kf, LEDGER_TOP.y, p);
+      // transform-origin is the line's left middle: place it so the scaled, rotated centre lands on (cx, cy)
+      const tx = cx - LINE_LEFT - Math.cos(th) * sc * W2 / 2, ty = cy - oy - Math.sin(th) * sc * W2 / 2;
+      E.ln2.style.transform = `translate(${tx}px, ${ty}px) rotate(${th}rad) scale(${sc})`;
+    } else E.ln2.style.transform = "";
 
     // think: status text
     const sn = countAt(ST, t);
