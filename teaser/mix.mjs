@@ -2,17 +2,20 @@
 //   node mix.mjs   -> audio/premix.wav, then audio/final.wav (-14 LUFS, -1 dBTP, 48 kHz stereo)
 // Needs ffmpeg on PATH, the song in audio/src/136.mp3 and the launch film's effects in ../film/audio/src/
 // (see README.md; none of them are in git). The "glitch" effect is made here from filtered noise.
+// Another clip with the same song can reuse this mixer: set CLIP_DIR (its folder, where audio/ and out/ go)
+// and CLIP_PAGE (its page in that folder), as ../plugin-clip/mix.mjs does.
 import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const here = dirname(fileURLToPath(import.meta.url));
-process.chdir(here);
-process.env.FILM_PAGE ??= join(here, "teaser.html");
+const dir = process.env.CLIP_DIR ? resolve(process.env.CLIP_DIR) : here;
+process.chdir(dir);
+process.env.FILM_PAGE ??= join(dir, process.env.CLIP_PAGE || "teaser.html");
 const { openFilm } = await import("../film/browser.mjs");
 
-const SONG = "audio/src/136.mp3", SFX = "../film/audio/src", SR = 48000;
+const SONG = join(here, "audio/src/136.mp3"), SFX = join(here, "../film/audio/src"), SR = 48000;
 // -nostdin: without it ffmpeg can sit waiting on an inherited stdin and the script never ends.
 const ff = (args) => {
   const r = spawnSync("ffmpeg", ["-hide_banner", "-nostats", "-nostdin", "-y", ...args], { encoding: "utf8", maxBuffer: 64 << 20 });
@@ -28,7 +31,7 @@ await browser.close();
 
 // 2. The glitch: white noise, band-limited and chopped at 45 Hz, 0.2 s.
 mkdirSync("audio", { recursive: true });
-ff(["-f", "lavfi", "-i", `anoisesrc=d=0.2:c=white:a=0.7:r=${SR}`, "-af",
+if (cues.some((c) => c[0] === "glitch")) ff(["-f", "lavfi", "-i", `anoisesrc=d=0.2:c=white:a=0.7:r=${SR}`, "-af",
   "highpass=f=900,lowpass=f=7500,tremolo=f=45:d=1,afade=t=in:d=0.004,afade=t=out:st=0.06:d=0.14", "-ac", "2", "audio/glitch.wav"]);
 const path = (f) => (f === "glitch" ? "audio/glitch.wav" : `${SFX}/${f}`);
 
