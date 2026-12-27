@@ -1,0 +1,133 @@
+<!doctype html>
+<!-- compose.html: one reel frame = captured site (top) + seam band + wireframe of the same frame (bottom).
+     render.mjs sets window.PLAN and window.FRAMES (a file:// URL of the capture folder), then calls seek(f) per frame.
+     Nothing here is redrawn from the site: the halves are the captured JPEGs; only the band and the end card are drawn. -->
+<html><head><meta charset="utf-8"><title>Intentry build reel compositor</title>
+<style>
+  @font-face { font-family: "Geist"; src: url("../site/fonts/Geist-Variable.woff2") format("woff2"); font-weight: 100 900; }
+  @font-face { font-family: "Geist Mono"; src: url("../site/fonts/GeistMono-Variable.woff2") format("woff2"); font-weight: 100 900; }
+  @font-face { font-family: "Big Shoulders"; src: url("../site/fonts/BigShoulders-900.woff2") format("woff2"); font-weight: 900; }
+  html, body { margin: 0; background: #000; }
+  canvas { display: block; }
+</style></head>
+<body><canvas id="c" width="1080" height="1920"></canvas>
+<script>
+const W = 1080, H = 1920, TOP = 880, SEAM = [880, 1040], BOT = 1040;
+const SAFE_R = 940, SAFE_L = 56, MID = (SAFE_L + SAFE_R) / 2; // Instagram covers the right 140 px and the bottom 320 px
+const INK = "#1f1c17", PAPER = "#fbf7ee", ACCENT = "#2c55b8", MUTED = "#6f6a60";
+const c = document.getElementById("c"), main = c.getContext("2d");
+const o = document.createElement("canvas"); o.width = W; o.height = H; const off = o.getContext("2d");
+let g = main; // the context the drawing helpers use; frame() points it at the main or the offscreen canvas
+const ease = (x) => (x <= 0 ? 0 : x >= 1 ? 1 : 1 - Math.pow(1 - x, 3));
+const clamp = (x) => Math.max(0, Math.min(1, x));
+
+const cache = new Map();
+function img(view, f) {
+  const key = view + f;
+  if (!cache.has(key)) {
+    const im = new Image();
+    im.src = `${window.FRAMES}/${view}/${String(f).padStart(4, "0")}.jpg`;
+    cache.set(key, im.decode().then(() => im));
+    if (cache.size > 16) cache.delete(cache.keys().next().value);
+  }
+  return cache.get(key);
+}
+
+const shotOf = (f) => window.PLAN.CUTS.filter((k) => f >= k).length;
+const shotStart = (s) => (s === 0 ? 0 : window.PLAN.CUTS[s - 1]);
+const shotEnd = (s) => (s < window.PLAN.CUTS.length ? window.PLAN.CUTS[s] : window.PLAN.FRAMES);
+
+function caption(shot, local) { // words rise in, one accent word at most
+  const sh = window.PLAN.SHOTS[shot];
+  if (!sh || !sh.caption) return;
+  g.font = "600 46px Geist";
+  const parts = sh.caption, gap = 13;
+  const widths = parts.map((p) => g.measureText(p).width);
+  let x = MID - (widths.reduce((a, b) => a + b, 0) + gap * (parts.length - 1)) / 2;
+  parts.forEach((p, i) => {
+    const k = shot === 0 ? 1 : ease(clamp((local - i * 2) / 7)); // shot 0 is on screen from frame 0 (cover, loop target)
+    g.globalAlpha = k;
+    g.fillStyle = i === sh.accent ? ACCENT : INK;
+    g.fillText(p, x, 978 + (1 - k) * 22);
+    x += widths[i] + gap;
+  });
+  g.globalAlpha = 1;
+  if (sh.label) {
+    g.font = "500 19px 'Geist Mono'";
+    g.fillStyle = MUTED; g.textAlign = "center";
+    g.globalAlpha = shot === 0 ? 1 : ease(clamp((local - 4) / 8));
+    g.fillText(sh.label, MID, 1018);
+    g.textAlign = "left"; g.globalAlpha = 1;
+  }
+}
+
+function seam(f) {
+  const shot = shotOf(f), a = shotStart(shot), b = shotEnd(shot);
+  g.fillStyle = PAPER; g.fillRect(0, SEAM[0], W, SEAM[1] - SEAM[0]);
+  g.fillStyle = INK; g.fillRect(0, SEAM[0], W, 2); g.fillRect(0, SEAM[1] - 2, W, 2);
+  // progress of the current shot, drawn as a thin rule under the top edge
+  g.fillStyle = ACCENT; g.fillRect(0, SEAM[0] + 2, W * clamp((f - a + 1) / (b - a)), 4);
+  g.font = "600 19px 'Geist Mono'"; g.fillStyle = INK;
+  g.fillText("SITE ↑", SAFE_L, 920);
+  g.textAlign = "right"; g.fillText("↓ BUILD", SAFE_R, 920); g.textAlign = "left";
+  caption(shot, f - a);
+}
+
+function endCard(f) { // frames from the last cut: an ink veil, then the name and the line from the site
+  const [k0] = [window.PLAN.CUTS[window.PLAN.CUTS.length - 1]];
+  const t = f - k0;
+  g.globalAlpha = 0.93 * ease(clamp(t / 9)); g.fillStyle = INK; g.fillRect(0, 0, W, H); g.globalAlpha = 1;
+  const rise = (d) => ease(clamp((t - d) / 10));
+  g.textAlign = "center";
+  let k = rise(3); g.globalAlpha = k; g.fillStyle = PAPER;
+  g.font = "900 188px 'Big Shoulders'"; g.fillText("INTENTRY", MID, 820 + (1 - k) * 30);
+  k = rise(8); g.globalAlpha = k; g.font = "500 36px Geist"; g.fillStyle = "#e9e3d4";
+  g.fillText("Write the rule once.", MID, 900 + (1 - k) * 20);
+  g.fillStyle = "#8fb0ff"; g.fillText("Check every diff against it.", MID, 948 + (1 - k) * 20);
+  k = rise(13); g.globalAlpha = k;
+  g.font = "500 30px 'Geist Mono'";
+  const label = "npm i intentry", w = g.measureText(label).width + 48;
+  g.strokeStyle = "#e9e3d4"; g.lineWidth = 2; g.beginPath(); g.roundRect(MID - w / 2, 1004, w, 58, 29); g.stroke();
+  g.fillStyle = PAPER; g.fillText(label, MID, 1043);
+  k = rise(18); g.globalAlpha = 0.75 * k; g.font = "600 16px 'Geist Mono'"; g.fillStyle = "#c9c1ae";
+  g.letterSpacing = "3px"; g.fillText("BUILT WITH AI-ASSISTED DEVELOPMENT", MID, 1150); g.letterSpacing = "0px";
+  g.globalAlpha = 1; g.textAlign = "left";
+}
+
+async function frame(f, ctx) { // draws frame f into ctx
+  const [a, b] = await Promise.all([img("A", f), img("B", f)]);
+  g = ctx;
+  g.drawImage(a, 0, 0, 2160, 1760, 0, 0, W, TOP);
+  g.drawImage(b, 0, 0, 2160, 1760, 0, BOT, W, H - BOT);
+  seam(f);
+  if (f >= window.PLAN.CUTS[window.PLAN.CUTS.length - 1]) endCard(f);
+}
+
+window.seek = async (f) => {
+  f = Math.round(f);
+  const [l0, l1] = window.PLAN.LOOP_FADE;
+  await frame(f, main);
+  if (f >= l0) { // the last beats fade into frame 0, so the reel loops without a jump
+    await frame(0, off); // (file:// images taint the canvas, so blend with drawImage, not pixel reads)
+    main.globalAlpha = (f - l0 + 1) / (l1 - l0 + 2); main.drawImage(o, 0, 0); main.globalAlpha = 1;
+  }
+};
+window.layoutReport = () => { // where every line of text this page draws lands, for check.mjs
+  const out = [], line = (what, font, text, x, y, align) => {
+    main.font = font; const w = main.measureText(text).width, l = align === "center" ? x - w / 2 : align === "right" ? x - w : x;
+    out.push({ what, text, left: Math.round(l), right: Math.round(l + w), y });
+  };
+  line("seam", "600 19px 'Geist Mono'", "SITE ↑", SAFE_L, 920); line("seam", "600 19px 'Geist Mono'", "↓ BUILD", SAFE_R, 920, "right");
+  window.PLAN.SHOTS.forEach((sh, i) => {
+    if (sh.caption) line("caption " + i, "600 46px Geist", sh.caption.join(" "), MID, 978, "center");
+    if (sh.label) line("label " + i, "500 19px 'Geist Mono'", sh.label, MID, 1018, "center");
+  });
+  line("end", "900 188px 'Big Shoulders'", "INTENTRY", MID, 820, "center");
+  line("end", "500 36px Geist", "Check every diff against it.", MID, 948, "center");
+  line("end", "500 30px 'Geist Mono'", "npm i intentry", MID, 1043, "center");
+  main.letterSpacing = "3px"; line("end", "600 16px 'Geist Mono'", "BUILT WITH AI-ASSISTED DEVELOPMENT", MID, 1150, "center"); main.letterSpacing = "0px";
+  return out;
+};
+window.filmReady = document.fonts.load("600 46px Geist").then(() => Promise.all([
+  document.fonts.load("500 19px 'Geist Mono'"), document.fonts.load("900 188px 'Big Shoulders'")]));
+</script></body></html>
