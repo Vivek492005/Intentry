@@ -13,6 +13,10 @@
 
 *Click the image to watch the 27-second film (1080p, 60 fps, with sound). Every frame is drawn in code ([how it is made](film/README.md)), and the check lines in it are a shortened form of Intentry's real output. Music: "Cat Walk" by Arulo, from [Mixkit](https://mixkit.co/).*
 
+<a href="https://vivek492005.github.io/Intentry/assets/intentry-teaser.mp4"><img src="https://vivek492005.github.io/Intentry/assets/teaser-poster.jpg" width="560" alt="Watch the 15-second Intentry teaser"></a>
+
+*Short on time? The 15-second teaser (1080p, 60 fps, with sound), also drawn in code ([how it is made](teaser/README.md)). Music: "Infected Mushroom Vibes" by Alejandro Magaña (A. M.), from [Mixkit](https://mixkit.co/).*
+
 Intentry keeps a local record of your project's **constraints, decisions and errors**, hands the right slice of it to whichever AI coding agent you use (Claude Code, Cursor, VS Code, Codex, or any MCP client), and can **check a diff against those constraints** before you commit. It runs fully offline, redacts secrets before anything leaves your machine, and never sends a prompt on your behalf.
 
 > **Status: v0.9, early research prototype.** The v0.1 brief compiler is tested and stable. Everything marked *experimental* was built before the [P0 study](research/p0-study/) that decides whether the Intent Ledger + Verifier direction is worth it. The study has not run yet and tests v0.2.0, so features added after that are not part of what it measures. Whether Intentry beats simply writing rules in `CLAUDE.md` is still an open question this project is set up to measure.

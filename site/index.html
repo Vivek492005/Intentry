@@ -32,7 +32,7 @@
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="preload" href="fonts/Geist-Variable.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/BigShoulders-900.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css?v=20261219">
+<link rel="stylesheet" href="style.css?v=20261227">
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -152,7 +152,7 @@
       <h2 class="lines">One rushed request. <em>One shortcut, blocked.</em></h2>
       <p class="head-sub">An agent is told to make the build green tonight. Intentry hands it the rule before it answers. A week later, a different agent tries to skip the same test, and the pre-commit check stops the commit. Sound on.</p>
     </div>
-    <figure class="film">
+    <figure class="film" data-film>
       <div class="film-frame">
         <video id="film-video" controls preload="none" playsinline poster="assets/launch-film-frame.jpg" width="1920" height="1080" aria-label="Intentry launch film, 27 seconds">
           <source src="assets/intentry-launch-film.mp4" type="video/mp4">
@@ -166,6 +166,27 @@
         <a class="link" href="assets/intentry-launch-film.mp4" download>Download MP4 <span>&darr;</span></a>
       </figcaption>
     </figure>
+    <div class="teaser">
+      <div class="teaser-copy">
+        <p class="num">The teaser &middot; 15 seconds</p>
+        <h3>Short on time? <em>Fifteen seconds.</em></h3>
+        <p>The same idea, cut to the beat: say a rule once, and every commit gets checked, whichever agent wrote it. Sound on.</p>
+      </div>
+      <figure class="film" data-film>
+        <div class="film-frame">
+          <video controls preload="none" playsinline poster="assets/teaser-frame.jpg" width="1920" height="1080" aria-label="Intentry teaser, 15 seconds">
+            <source src="assets/intentry-teaser.mp4" type="video/mp4">
+            <a href="assets/intentry-teaser.mp4">Download the teaser (MP4, 14.1 MB)</a>
+          </video>
+          <button class="film-play" type="button" hidden aria-label="Play the 15-second teaser, with sound"><i aria-hidden="true"></i><span>Play the teaser</span><small>0:15</small></button>
+        </div>
+        <figcaption class="film-cap">
+          <span>1080p &middot; 60 fps &middot; drawn in code</span>
+          <span>Music: &ldquo;Infected Mushroom Vibes&rdquo; by Alejandro Maga&ntilde;a (A. M.), from <a href="https://mixkit.co/">Mixkit</a>.</span>
+          <a class="link" href="assets/intentry-teaser.mp4" download>Download MP4 <span>&darr;</span></a>
+        </figcaption>
+      </figure>
+    </div>
   </div>
 </section>
 
@@ -475,6 +496,6 @@
   <div class="foot-mark" aria-hidden="true"><span>I</span><span>N</span><span>T</span><span>E</span><span>N</span><span>T</span><span>R</span><span>Y</span></div>
 </footer>
 
-<script type="module" src="main.js?v=20261219"></script>
+<script type="module" src="main.js?v=20261227"></script>
 </body>
 </html>

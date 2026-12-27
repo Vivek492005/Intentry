@@ -778,6 +778,15 @@ html:not(.js) .mk .r { opacity: 1; translate: 0; }
 .film-play:hover { scale: 1.04; background: #141210; }
 .film-play:hover i { scale: 1.08; }
 .film-play[hidden] { display: none; }
+/* the teaser: copy on the left, a smaller player on the right */
+.teaser { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 8fr); gap: clamp(28px, 5vw, 72px); align-items: center; margin-top: clamp(72px, 9vw, 120px); }
+.teaser-copy .num { margin-bottom: 14px; }
+.teaser-copy h3 { font-size: clamp(26px, 2.6vw, 38px); line-height: 1.05; letter-spacing: -0.035em; }
+.teaser-copy h3 em { font-style: normal; color: var(--accent); }
+.teaser-copy p:last-child { margin: 14px 0 0; color: var(--muted); font-size: 16px; max-width: 40ch; }
+.teaser .film-play { bottom: 6%; translate: -50% 0; } /* this poster has its words in the middle, so the button stays below them, also on phones */
+.teaser .film-cap { font-size: 13px; }
+@media (max-width: 900px) { .teaser { grid-template-columns: 1fr; gap: 24px; } }
 .film-cap { display: flex; flex-wrap: wrap; gap: 6px 22px; align-items: baseline; margin-top: 16px; font-size: 14px; color: var(--muted); }
 .film-cap span:first-child { font: 500 11.5px var(--mono); text-transform: uppercase; letter-spacing: .08em; color: var(--dim); }
 .film-cap .link { margin-left: auto; font-size: 14px; }

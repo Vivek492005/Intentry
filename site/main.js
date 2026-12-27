@@ -93,26 +93,28 @@ copy.addEventListener("click", async () => {
 });
 
 /* ---------- reveals ---------- */
-const revealTargets = [".band .demo > *", "#film .film", "#features .num", "#features .oneliner", "#research .research > div > *:not(.lines)", ".final .cta", ".head-sub", "#try .pg", "#start .steps > li", "#start .prc", "#compare .cmp-scroll", "#compare .cmp-note"];
+const revealTargets = [".band .demo > *", "#film .film", "#film .teaser-copy > *", "#features .num", "#features .oneliner", "#research .research > div > *:not(.lines)", ".final .cta", ".head-sub", "#try .pg", "#start .steps > li", "#start .prc", "#compare .cmp-scroll", "#compare .cmp-note"];
 for (const sel of revealTargets) $$(sel).forEach((el, i) => { el.classList.add("reveal"); el.style.setProperty("--d", String(i % 6)); });
 const io = new IntersectionObserver((entries) => {
   for (const e of entries) if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); }
 }, { threshold: 0.15, rootMargin: "0px 0px -8% 0px" });
 $$(".reveal").forEach((el) => io.observe(el));
 
-/* ---------- film: a play button over the poster; native controls once it plays ----------
-   Without this script the video keeps its own controls. preload="none" means only the poster downloads until play. */
-const filmVideo = $("#film-video"), filmPlay = $("#film-play");
-if (filmVideo && filmPlay) {
-  filmVideo.controls = false;
-  filmPlay.hidden = false;
-  const startFilm = () => {
-    filmPlay.hidden = true;
-    filmVideo.controls = true;
-    filmVideo.play().catch(() => {}); // a refused or failed play leaves the native controls to retry with
+/* ---------- films: a play button over each poster; native controls once it plays ----------
+   Every [data-film] box (the launch film, the teaser) works the same way. Without this script each video keeps
+   its own controls. preload="none" means only the posters download until play. Starting one pauses the others. */
+const films = $$("[data-film]").map((box) => ({ video: $("video", box), play: $(".film-play", box) })).filter((f) => f.video && f.play);
+for (const { video, play } of films) {
+  video.controls = false;
+  play.hidden = false;
+  const start = () => {
+    play.hidden = true;
+    video.controls = true;
+    video.play().catch(() => {}); // a refused or failed play leaves the native controls to retry with
   };
-  filmPlay.addEventListener("click", startFilm);
-  filmVideo.addEventListener("click", () => { if (!filmVideo.controls) startFilm(); });
+  play.addEventListener("click", start);
+  video.addEventListener("click", () => { if (!video.controls) start(); });
+  video.addEventListener("play", () => { for (const other of films) if (other.video !== video) other.video.pause(); });
 }
 const chapterIO = new IntersectionObserver((entries) => {
   for (const e of entries) e.target.classList.toggle("in", e.isIntersecting);

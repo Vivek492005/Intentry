@@ -179,7 +179,8 @@ describe("init for more agents (#13)", () => {
 
 describe("doctor --live (#1)", () => {
   it("fails clearly when nothing is configured", async () => {
-    const f = await liveDoctor(dir, join(dir, ".intentry", "store.json"), { skipClaudeCli: true });
+    // an empty Claude config folder: the machine's own ~/.claude may have the Intentry plugin enabled
+    const f = await liveDoctor(dir, join(dir, ".intentry", "store.json"), { skipClaudeCli: true, claudeConfigDir: join(dir, "no-claude-config") });
     expect(f.find((x) => x.name.startsWith("MCP config"))?.status).toBe("fail");
     expect(f.find((x) => x.name.startsWith("Hook config"))?.status).toBe("warn");
     expect(renderFindings(f)).toMatch(/intentry init/);
