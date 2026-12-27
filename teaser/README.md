@@ -8,7 +8,7 @@ The style follows a technique seen in other launch videos (one logo held still t
 
 - [teaser.html](teaser.html): the page; one 1920×1080 canvas.
 - [shots.js](shots.js): every shot, the cut list (in song beats) and the sound cues. `window.seek(t)` draws the frame at `t` seconds; nothing is kept between frames.
-- [mix.mjs](mix.mjs): builds the soundtrack from the cue list the page exposes. The [plugin release clip](../plugin-clip/README.md) reuses it through `CLIP_DIR` and `CLIP_PAGE`.
+- [mix.mjs](mix.mjs): builds the soundtrack from the cue list the page exposes. The [plugin release clip](../plugin-clip/README.md) reuses it through `CLIP_DIR` and `CLIP_PAGE`; the [reel](../reel/README.md) also sets `FILM.song` on its page for its own song, start point and loudness.
 - Rendering reuses the launch film's tools in [../film](../film): `browser.mjs`, `render.mjs`, `still.mjs` and `lib.js`.
 
 ## Build

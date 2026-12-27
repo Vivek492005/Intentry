@@ -1,14 +1,16 @@
 // shots.js: a 15-second vertical (9:16) POV reel for the Intentry Claude Code plugin.
 // Meme format: captions in cream boxes at the top, the story in cards below, zoom punches on the song's
-// strong hits. Same song and beat map as ../teaser and ../plugin-clip. Every frame is a pure function of t.
+// beat grid. Its own calmer song (a lo-fi track); the effects are the launch film's. Every frame is a pure function of t.
 (function () {
   "use strict";
   const W = 1080, H = 1920, CX = W / 2;
   const C = { ink: "#0e0e10", cream: "#f5f5f2", lime: "#cdf24f", olive: "#2e3a12", red: "#ff4d3d", card: "#16180f", line: "rgba(245,245,242,0.12)" };
   const RAMP = [[14, 14, 16], [22, 26, 14], [46, 58, 18]]; // ink to olive: a quiet dithered background
 
-  // Song beat map: Mixkit "Infected Mushroom Vibes" by Alejandro Magaña (A. M.), 144.652 BPM, beat 0 at 0.2947 s.
-  const B0 = 0.2947, SPB = 60 / 144.652, FPS = 60;
+  // Song: Mixkit "Lo-Fi 04" by Lily J (item 766), 75.622 BPM. The grid below runs in its eighth notes
+  // (151.244 per minute). The groove enters on a downbeat at song beat 11 (9.02 s); grid 0 is song beat 13
+  // (10.62 s), so the song starts SONG_START seconds in and the end card (grid 28) lands on a downbeat.
+  const B0 = 0.2947, SPB = 60 / 151.244, FPS = 60, SONG_START = 10.62 - 0.2947;
   const q = (t) => Math.round(t * FPS) / FPS;
   const bt = (b) => q(B0 + b * SPB);
   const DUR = q(B0 + 36 * SPB + 0.42);
@@ -296,19 +298,24 @@
     g.setTransform(1, 0, 0, 1, 0, 0);
   }
 
-  // ---------- sound cues: [file, film time, gain]; "glitch" is made by the mixer ----------
-  const cues = [["sfx-click.mp3", POP, 0.3], ["sfx-click.mp3", bt(0), 0.22], ["sfx-click.mp3", bt(1), 0.22]];
-  for (const b of [4.75, 8.75, 12.75, 18]) cues.push(["sfx-swoosh.mp3", bt(b), 0.28]);
-  for (const T of [SKIP_T, VTYPE]) T.forEach((tt, i) => { if (i % 2 === 0) cues.push(["sfx-type.mp3", tt, 0.1 + 0.05 * hash(i + 3)]); });
-  cues.push(["glitch", bt(6), 0.55], ["sfx-drop.mp3", bt(6), 0.3]);
-  cues.push(["sfx-toss.mp3", bt(8.75) + 0.08, 0.3], ["sfx-send.mp3", bt(10.75), 0.3]);
-  PASS.forEach((_, i) => cues.push(["sfx-click.mp3", PASS_AT(i), 0.18]));
-  cues.push(["sfx-success.mp3", SUM, 0.34]);
-  for (let i = 0; i < 2; i++) cues.push(["sfx-click.mp3", CMD_AT(i), 0.2], ["sfx-success.mp3", OK_AT(i), 0.26]);
-  cues.push(["sfx-click.mp3", bt(26), 0.3], ["sfx-click.mp3", bt(27), 0.3]);
-  cues.push(["sfx-fill.mp3", bt(28), 0.5], ["sfx-sparkle.mp3", bt(30), 0.45]);
+  // ---------- sound cues: [file, film time, gain] ----------
+  // Kept soft under the lo-fi song: no glitch or impact on the skip, one light pop instead, and every
+  // effect about half the level the teaser uses.
+  const cues = [["sfx-click.mp3", POP, 0.16], ["sfx-click.mp3", bt(0), 0.12], ["sfx-click.mp3", bt(1), 0.12]];
+  for (const b of [4.75, 8.75, 12.75, 18]) cues.push(["sfx-swoosh.mp3", bt(b), 0.13]);
+  for (const T of [SKIP_T, VTYPE]) T.forEach((tt, i) => { if (i % 2 === 0) cues.push(["sfx-type.mp3", tt, 0.05 + 0.03 * hash(i + 3)]); });
+  cues.push(["sfx-toss.mp3", bt(6), 0.16]);
+  cues.push(["sfx-toss.mp3", bt(8.75) + 0.08, 0.14], ["sfx-send.mp3", bt(10.75), 0.16]);
+  PASS.forEach((_, i) => cues.push(["sfx-click.mp3", PASS_AT(i), 0.1]));
+  cues.push(["sfx-success.mp3", SUM, 0.18]);
+  for (let i = 0; i < 2; i++) cues.push(["sfx-click.mp3", CMD_AT(i), 0.1], ["sfx-success.mp3", OK_AT(i), 0.14]);
+  cues.push(["sfx-click.mp3", bt(26), 0.14], ["sfx-click.mp3", bt(27), 0.14]);
+  cues.push(["sfx-fill.mp3", bt(28), 0.22], ["sfx-sparkle.mp3", bt(30), 0.2]);
 
-  window.FILM = { DUR, B0, SPB, cues, cuts: SCENES.map((s) => s[0]) };
+  // The mixer reads song from here too, so picture and sound keep one beat map; -16 LUFS sits a little
+  // under the teaser's -14 for a calmer reel.
+  const song = { file: "audio/src/766.mp3", start: SONG_START, lufs: -16 };
+  window.FILM = { DUR, B0, SPB, cues, song, cuts: SCENES.map((s) => s[0]) };
   window.seek = seek;
   window.filmReady = Promise.all([
     document.fonts.load('640 100px "Geist"'), document.fonts.load('500 100px "Geist Mono"'), document.fonts.load('900 100px "Big Shoulders"'),

@@ -1,9 +1,11 @@
 // mix.mjs: build the teaser's soundtrack from the cue list the page itself exposes.
-//   node mix.mjs   -> audio/premix.wav, then audio/final.wav (-14 LUFS, -1 dBTP, 48 kHz stereo)
+//   node mix.mjs   -> audio/premix.wav, then audio/final.wav (-14 LUFS unless the page says otherwise, 48 kHz stereo)
 // Needs ffmpeg on PATH, the song in audio/src/136.mp3 and the launch film's effects in ../film/audio/src/
 // (see README.md; none of them are in git). The "glitch" effect is made here from filtered noise.
-// Another clip with the same song can reuse this mixer: set CLIP_DIR (its folder, where audio/ and out/ go)
-// and CLIP_PAGE (its page in that folder), as ../plugin-clip/mix.mjs does.
+// Another clip can reuse this mixer: set CLIP_DIR (its folder, where audio/ and out/ go) and CLIP_PAGE
+// (its page in that folder), as ../plugin-clip/mix.mjs does. A page may also set FILM.song =
+// { file, start, lufs }: its own song (relative to CLIP_DIR), where in that song the film starts (s),
+// and the loudness target, as ../reel does. Without it: this folder's 136.mp3 from 0 s at -14 LUFS.
 import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
@@ -15,7 +17,7 @@ process.chdir(dir);
 process.env.FILM_PAGE ??= join(dir, process.env.CLIP_PAGE || "teaser.html");
 const { openFilm } = await import("../film/browser.mjs");
 
-const SONG = join(here, "audio/src/136.mp3"), SFX = join(here, "../film/audio/src"), SR = 48000;
+const SFX = join(here, "../film/audio/src"), SR = 48000;
 // -nostdin: without it ffmpeg can sit waiting on an inherited stdin and the script never ends.
 const ff = (args) => {
   const r = spawnSync("ffmpeg", ["-hide_banner", "-nostats", "-nostdin", "-y", ...args], { encoding: "utf8", maxBuffer: 64 << 20 });
@@ -26,8 +28,10 @@ const ff = (args) => {
 // 1. Cue times straight from the page, so picture and sound share one beat map.
 const { browser, newPage } = await openFilm();
 const page = await newPage();
-const { DUR, cues } = await page.evaluate(() => ({ DUR: FILM.DUR, cues: FILM.cues }));
+const { DUR, cues, song } = await page.evaluate(() => ({ DUR: FILM.DUR, cues: FILM.cues, song: FILM.song || null }));
 await browser.close();
+const SONG = song?.file ? resolve(dir, song.file) : join(here, "audio/src/136.mp3");
+const START = song?.start ?? 0, LUFS = song?.lufs ?? -14;
 
 // 2. The glitch: white noise, band-limited and chopped at 45 Hz, 0.2 s.
 mkdirSync("audio", { recursive: true });
@@ -47,9 +51,12 @@ const files = [...new Set(cues.map((c) => c[0]))];
 for (const f of [SONG, ...files.map(path)]) if (!existsSync(f)) throw new Error(`missing ${f} (see README.md)`);
 const peaks = Object.fromEntries(files.map((f) => [f, peakSeconds(path(f))]));
 
-// 4. One ffmpeg graph: the song from its start, faded out under the end card, plus every effect at its cue.
+// 4. One ffmpeg graph: the song from START, faded out under the end card, plus every effect at its cue.
+//    A song cut in mid-groove (START > 0) gets an 80 ms fade-in so it starts without a click.
 const fmt = `aformat=sample_fmts=fltp:sample_rates=${SR}:channel_layouts=stereo`;
-const parts = [`[0:a]${fmt},atrim=end=${DUR.toFixed(4)},asetpts=PTS-STARTPTS,afade=t=out:st=${(DUR - 1.5).toFixed(3)}:d=1.5,volume=0.8[song]`];
+const trim = START > 0 ? `atrim=start=${START.toFixed(4)}:end=${(START + DUR).toFixed(4)},asetpts=PTS-STARTPTS,afade=t=in:d=0.08`
+  : `atrim=end=${DUR.toFixed(4)},asetpts=PTS-STARTPTS`;
+const parts = [`[0:a]${fmt},${trim},afade=t=out:st=${(DUR - 1.5).toFixed(3)}:d=1.5,volume=0.8[song]`];
 const labels = ["[song]"];
 files.forEach((f, fi) => {
   const mine = cues.filter((c) => c[0] === f);
@@ -64,8 +71,8 @@ files.forEach((f, fi) => {
 parts.push(`${labels.join("")}amix=inputs=${labels.length}:duration=first:normalize=0,atrim=end=${DUR}[mix]`);
 ff(["-i", SONG, ...files.flatMap((f) => ["-i", path(f)]), "-filter_complex", parts.join(";"), "-map", "[mix]", "-c:a", "pcm_f32le", "audio/premix.wav"]);
 
-// 5. Two-pass loudness normalisation to -14 LUFS integrated (TP target below -1: linear mode overshoots a little).
-const LN = "loudnorm=I=-14:TP=-1.8:LRA=11";
+// 5. Two-pass loudness normalisation to LUFS integrated (TP target below -1: linear mode overshoots a little).
+const LN = `loudnorm=I=${LUFS}:TP=-1.8:LRA=11`;
 const pass1 = ff(["-i", "audio/premix.wav", "-af", `${LN}:print_format=json`, "-f", "null", "-"]);
 const m = JSON.parse(pass1.slice(pass1.lastIndexOf("{"), pass1.lastIndexOf("}") + 1));
 ff(["-i", "audio/premix.wav", "-af",
