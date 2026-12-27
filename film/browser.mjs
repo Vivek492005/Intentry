@@ -3,12 +3,14 @@
 //   npm install --prefix <folder> playwright-core
 //   FILM_TOOLS=<folder> node still.mjs 1.2 out/s_ask.png
 // CHROME may name a Chrome or Edge executable; otherwise the usual install paths are tried.
+// FILM_PAGE may name another page to open (for example ../teaser/teaser.html); the default is film.html.
 import { createRequire } from "node:module";
 import { existsSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 const here = dirname(fileURLToPath(import.meta.url));
+const PAGE = process.env.FILM_PAGE ? resolve(process.env.FILM_PAGE) : join(here, "film.html");
 
 function loadPlaywright() {
   const bases = [process.env.FILM_TOOLS && join(process.env.FILM_TOOLS, "x.js"), import.meta.url].filter(Boolean);
@@ -38,7 +40,7 @@ export async function openFilm() {
   const newPage = async () => {
     const page = await browser.newPage({ viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 1 });
     page.on("pageerror", (e) => console.error("page error:", e.message));
-    await page.goto(pathToFileURL(join(here, "film.html")).href);
+    await page.goto(pathToFileURL(PAGE).href);
     await page.evaluate(() => window.filmReady);
     return page;
   };

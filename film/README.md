@@ -12,7 +12,7 @@ Everything you see is drawn in HTML and CSS in [film.html](film.html). There is 
 - `window.seek(t)` in [scenes.js](scenes.js) draws the frame for time `t` in seconds. It is a pure function of `t`: no CSS transitions, timers or `requestAnimationFrame`. That is what makes frame-exact rendering possible.
 - Act 2 is spliced into the first cut at 9.98 s and is exactly 24 beats long (`ACT0`, `ACTX` in [scenes.js](scenes.js)), so every scene after it keeps its first-cut timing and stays on the beat.
 - One beat map drives picture and sound. The song runs at 129.7 BPM and film beat 12 (5.716 s) is the song's drop. `window.FILM` exposes the beat map and cue times; [mix.mjs](mix.mjs) reads them from the page, so the sound effects cannot drift from the picture.
-- [render.mjs](render.mjs) opens the page in headless Chrome, takes 8 subframes per output frame and blends them in ffmpeg (`tmix`) for motion blur.
+- [render.mjs](render.mjs) opens the page in headless Chrome, takes 8 subframes per output frame and blends them in ffmpeg (`tmix`) for motion blur. `--sub 1` turns the blur off, and `FILM_PAGE` points `render.mjs` and `still.mjs` at another page; the [teaser](../teaser/README.md) uses both.
 
 ## Rebuild
 

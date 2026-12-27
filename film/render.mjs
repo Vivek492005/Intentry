@@ -1,5 +1,6 @@
 // render.mjs: render the film at 60 fps with 8 subframes per frame, blended by ffmpeg tmix.
-//   FILM_TOOLS=<folder with playwright-core> node render.mjs [--workers 4] [--from 0] [--to 16.2] [--out out/picture.mp4]
+//   FILM_TOOLS=<folder with playwright-core> node render.mjs [--workers 4] [--from 0] [--to 16.2] [--out out/picture.mp4] [--sub 8]
+// --sub 1 turns the motion blur off (the teaser's dithered pixels stay crisp that way).
 // Each worker owns a browser and a contiguous frame range and pipes PNG subframes straight into ffmpeg,
 // so no subframe ever touches the disk. The parts are joined without re-encoding.
 import { spawn } from "node:child_process";
@@ -10,8 +11,9 @@ import { openFilm, shot } from "./browser.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const arg = (k, d) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : d; };
-const FPS = 60, SUB = 8;
+const FPS = 60;
 const workers = Number(arg("--workers", 4));
+const SUB = Number(arg("--sub", 8));
 const out = resolve(here, arg("--out", "out/picture.mp4"));
 mkdirSync(dirname(out), { recursive: true });
 

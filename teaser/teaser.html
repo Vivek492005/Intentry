@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Intentry teaser</title>
+<style>
+@font-face { font-family: "Geist"; src: url("../site/fonts/Geist-Variable.woff2") format("woff2"); font-weight: 100 900; }
+@font-face { font-family: "Geist Mono"; src: url("../site/fonts/GeistMono-Variable.woff2") format("woff2"); font-weight: 100 900; }
+@font-face { font-family: "Big Shoulders"; src: url("../site/fonts/BigShoulders-900.woff2") format("woff2"); font-weight: 900; }
+html, body { margin: 0; background: #0e0e10; overflow: hidden; }
+canvas { display: block; width: 1920px; height: 1080px; }
+</style>
+</head>
+<body>
+<!-- one canvas; window.seek(t) draws the frame at t seconds (see shots.js) -->
+<canvas id="c" width="1920" height="1080"></canvas>
+<script src="../film/lib.js"></script>
+<script src="shots.js"></script>
+</body>
+</html>
