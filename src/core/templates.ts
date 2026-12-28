@@ -1,4 +1,5 @@
 import type { ParsedError, Strategy } from "./types.js";
+import { UNPARSED } from "./errors.js";
 
 export interface TemplateCtx {
   draft?: string;
@@ -24,7 +25,7 @@ export function errorExcerpt(raw: string): string {
 
 function errorBlock(e: ParsedError, draft?: string): string {
   const loc = e.frames[0]?.file ? ` at ${e.frames[0].file}${e.frames[0].line ? ":" + e.frames[0].line : ""}` : "";
-  const summary = `${e.language} ${e.errorType}: ${e.message}${loc}`;
+  const summary = e.language === UNPARSED ? e.message : `${e.language} ${e.errorType}: ${e.message}${loc}`;
   const raw = e.raw?.trim() ?? "";
   // Single-line errors add nothing beyond the summary; an error parsed from the draft is already shown.
   if (!raw.includes("\n") || raw === draft?.trim()) return summary;

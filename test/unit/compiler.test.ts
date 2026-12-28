@@ -9,6 +9,21 @@ KeyError: 'name'`;
 const constraint: ContextItem = { id: "c1", type: "constraint", text: "Do not add new dependencies", createdAt: NOW.toISOString() };
 
 describe("compile (template mode, no LLM)", () => {
+  it("error brief carries error text it cannot parse (regression: it fell back to a next-step brief without the error)", async () => {
+    const err = "Build broke: webpack exited with code 2 after the vendor chunk step";
+    const out = await compile({ draft: "it crashes", errorText: err, mode: "error", items: [], now: NOW }, { trigger: "user_initiated" });
+    expect(out.parsedError).toBeUndefined(); // "detected" stays reserved for formats we recognize
+    expect(out.warnings.join(" ")).toMatch(/not in a recognized format/i);
+    expect(out.options.length).toBeGreaterThan(0);
+    for (const o of out.options) expect(o.text).toContain("webpack exited with code 2");
+    expect(out.options[0]!.text).not.toMatch(/unknown Error/);
+  });
+  it("routes to error mode and keeps every line when unparseable error text is given without a mode", async () => {
+    const err = "deploy step failed\nexit status 137\ncontainer was killed";
+    const out = await compile({ draft: "it crashes", errorText: err, items: [], now: NOW }, { trigger: "user_initiated" });
+    expect(out.mode).toBe("error");
+    for (const o of out.options) { expect(o.text).toContain("deploy step failed"); expect(o.text).toContain("exit status 137"); }
+  });
   it("error brief keeps the failing source line and function, not just a one-line summary (regression)", async () => {
     const out = await compile({ draft: "it crashes", errorText: PYERR, items: [], now: NOW }, { trigger: "user_initiated" });
     for (const o of out.options) {

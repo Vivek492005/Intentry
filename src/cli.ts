@@ -7,7 +7,7 @@ import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import {
   addFeedback, addItem, TEAM_FILE, TEAM_GITATTRIBUTES, parseTeamRules, renderTeamFile, exportTeam, planSync, shareableCheck, compile, defaultStorePath, loadStore, parseError, providerFromEnv, redact,
-  renderManagedBlock, EXPORT_TARGETS, CHECK_PRESETS, PATH_TARGETS, PATH_RULES_MARK, pathGroups, renderPathRules, type PathTarget, parseLearnings, ruleFileWarnings, isRuleFile, type Audience, renderRescueBrief, saveStore, selectContext, summarizeChat, upsertManagedBlock,
+  renderManagedBlock, EXPORT_TARGETS, CHECK_PRESETS, PATH_TARGETS, PATH_RULES_MARK, pathGroups, renderPathRules, type PathTarget, parseLearnings, ruleFileWarnings, isRuleFile, type Audience, renderRescueBrief, saveStore, searchContext, summarizeChat, upsertManagedBlock,
   updateItem, ledgerPathFor, readLedger, itemsAt, staleItems, historyOf, isUsable, extractFacts, extractFactsLLM, dedupeFacts,
   suggestCheck, runChecks, selfTestChecks, renderSelfTest, selfTestExitCode, ecosystemsOf,
   startShadow, addHits, labelHit, promotionDecision, promote, rolloutSummary, renderRollout, backtest, backtestHitsToRollout, shadowHitKey, DEFAULT_MIN_PRECISION, makeWaiver, revokeWaiver, renderWaivers, waiverState, proposeRenames, renderRenames, attribute, outcomeEntries, agentReport, renderAgentReport, buildReceipt, renderReceipt, abConfig, abResults, renderAbReport, abEligible, strategyPriors, verifyPatch, embedderFromEnv, semanticSims,
@@ -424,7 +424,7 @@ export async function run(argv: string[], io: IO = { out: (s) => console.log(s),
         const budget = v.budget ? Number(v.budget) : 800;
         if (!Number.isFinite(budget) || budget < 50) throw new Error("--budget must be a number >= 50");
         const items = loadStore(storePath).items;
-        const sel = selectContext(items, { query: q, budgetTokens: budget, semantic: await semantic(storePath, q, items, io) });
+        const sel = searchContext(items, { query: q, budgetTokens: budget, semantic: await semantic(storePath, q, items, io) });
         io.out(sel.length ? sel.map((s) => `[${s.item.type}] ${s.item.text}`).join("\n") : "No relevant stored context.");
         return 0;
       }

@@ -120,3 +120,48 @@ export function selectContext(allItems: ContextItem[], opts: SelectOptions): Sel
   }
   return chosen;
 }
+
+export interface SearchOptions {
+  query: string;
+  budgetTokens: number;
+  now?: Date;
+  /** items below this similarity to the query are left out, whatever their type (default 0.08) */
+  minSimilarity?: number;
+  /** optional semantic similarity per item id (embed.ts); blended 50/50 with lexical similarity */
+  semantic?: Map<string, number>;
+}
+
+/**
+ * Search stored context by relevance to the query. Unlike selectContext (which builds a brief and
+ * always pins constraints first), search ranks every type the same way: similarity first, then a
+ * small nudge for importance and recency. Pending, retired (stale) and expired items never appear.
+ */
+export function searchContext(allItems: ContextItem[], opts: SearchOptions): Selected[] {
+  const now = opts.now ?? new Date();
+  const minSim = opts.minSimilarity ?? 0.08;
+  const qv = tfVector(opts.query);
+  const items = markSuperseded(allItems).filter((i) =>
+    i.text.trim().length > 0 && i.status !== "pending" && i.status !== "stale" && !(i.expiresAt && new Date(i.expiresAt).getTime() <= now.getTime()));
+  const vecs = new Map(items.map((i) => [i.id, tfVector(i.text)] as const));
+  const ranked = items
+    .map((i) => {
+      const lex = cosine(qv, vecs.get(i.id)!);
+      const sem = opts.semantic?.get(i.id);
+      const sim = sem === undefined ? lex : 0.5 * lex + 0.5 * sem;
+      const imp = i.importance ?? TYPE_IMPORTANCE[i.type];
+      return { i, sim, score: sim + 0.05 * imp + 0.02 * recency(i, now) };
+    })
+    .filter((r) => r.sim >= minSim)
+    .sort((a, b) => b.score - a.score);
+
+  const out: Selected[] = [];
+  let used = 0;
+  for (const { i, score } of ranked) {
+    if (out.some((o) => cosine(vecs.get(i.id)!, vecs.get(o.item.id)!) >= 0.9)) continue; // near-duplicate
+    const tokens = estimateTokens(i.text);
+    if (used + tokens > opts.budgetTokens) continue;
+    out.push({ item: i, score, tokens, pinned: false });
+    used += tokens;
+  }
+  return out;
+}

@@ -51,7 +51,7 @@ Release by release: [CHANGELOG.md](CHANGELOG.md).
 | Feature | What it does |
 |---|---|
 | **Ledger** | Every change is an event in `.intentry/store.ledger.jsonl` with who (`human`, `claude-code`, `cursor`, ...) and when. Hook, MCP server and CLI can write at once without losing each other's items. `intentry history <id>`. |
-| **Conflict warnings** | "Use Zustand" when "Use Redux" is stored, or "Do not use X" vs "Use X", gets a warning instead of a silent overwrite. |
+| **Conflict warnings** | "Use Zustand" when "Use Redux" is stored, or "Do not use X" vs "Use X", gets a warning instead of a silent overwrite. Two tools named for the same purpose ("Use zod for validation" vs "Use yup for validation") warn too, even when neither tool is on Intentry's built-in list. Heuristic: it warns, you decide. |
 | **Hinglish** | Constraints, decisions and failures in Hinglish are recognised ("kabhi bhi main branch pe push mat karna"). |
 | **Task-scoped rules** | `remember --task --ttl 4h` for rules that only hold for the current job. |
 | **Import** | `intentry import` reads existing AGENTS.md, CLAUDE.md, .cursorrules and similar files. `--llm` finds more, but every extracted rule must be grounded in the source text. |

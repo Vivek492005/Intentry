@@ -110,7 +110,63 @@ function parseSql(text: string): ParsedError | null {
   return { language: "sql", errorType: m[1]!.split(/[ :(]/)[0]!, message: m[1]!, frames: [], raw: text };
 }
 
-const PARSERS = [parsePython, parseTypeScript, parseJava, parseNode, parseRust, parseGo, parseC, parseNpm, parsePip, parseSql];
+// Last resort for short pasted errors (one line, or one line inside a 2-3 line prompt).
+// Every pattern is anchored at the start of a line, so prose that merely mentions an error stays null.
+const ONE_LINE_MAX_CHARS = 600;
+const ONE_LINE_MAX_LINES = 3;
+const NAMED = /^(?:Uncaught\s+)?((?:[a-z_]\w*\.)*[A-Z]\w*(?:Error|Exception))(?:\s*\[[^\]]*\])?:\s+(.+)$/;
+const ERRNO = /^(E[A-Z]{3,}[A-Z0-9_]*):\s+(.+)$/;
+const CLI = /^(fatal|error)(?:\[([A-Z]?\d+)\])?:\s+(.{6,})$/;
+const INLINE_AT = /\s+at\s+(?:([\w$.<>[\]]+)\s+\()?([^\s()]+?):(\d+)(?::(\d+))?\)?\s*$/;
+const PY_NAMES = /^(?:ValueError|KeyError|IndexError|AttributeError|NameError|ImportError|ModuleNotFoundError|ZeroDivisionError|FileNotFoundError|IndentationError|TabError|StopIteration|RecursionError|UnboundLocalError|NotImplementedError)$/;
+const PY_HINTS = /NoneType|not subscriptable|unsupported operand|positional argument|object is not callable|can only concatenate|invalid syntax/;
+const JS_NAMES = /^(?:ReferenceError|RangeError|URIError|EvalError|AggregateError|DOMException)$/;
+const EXT_LANG: Record<string, string> = {
+  js: "javascript", mjs: "javascript", cjs: "javascript", jsx: "javascript", ts: "javascript", tsx: "javascript", mts: "javascript", cts: "javascript",
+  py: "python", go: "go", rs: "rust", java: "java", kt: "java", rb: "ruby", php: "php", c: "c/c++", cc: "c/c++", cpp: "c/c++", h: "c/c++", hpp: "c/c++",
+};
+
+function languageOfNamed(type: string, message: string, file?: string): string {
+  const ext = file?.split(".").pop()?.toLowerCase();
+  if (ext && EXT_LANG[ext]) return EXT_LANG[ext]!;
+  if (type.includes(".")) return "java";
+  if (PY_NAMES.test(type)) return "python";
+  if (JS_NAMES.test(type)) return "javascript";
+  if (type === "TypeError" || type === "SyntaxError") return PY_HINTS.test(message) ? "python" : "javascript";
+  return "unknown";
+}
+
+function parseOneLine(text: string): ParsedError | null {
+  if (text.length > ONE_LINE_MAX_CHARS) return null;
+  const lines = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  if (!lines.length || lines.length > ONE_LINE_MAX_LINES) return null;
+  for (const line of lines) {
+    const named = NAMED.exec(line);
+    if (named) {
+      let message = named[2]!.trim();
+      const frames: ErrorFrame[] = [];
+      const at = INLINE_AT.exec(message);
+      if (at) {
+        frames.push({ fn: at[1], file: at[2], line: Number(at[3]), col: at[4] ? Number(at[4]) : undefined });
+        message = message.slice(0, at.index).trim();
+      }
+      return { language: languageOfNamed(named[1]!, message, frames[0]?.file), errorType: named[1]!, message, frames, raw: text };
+    }
+    const errno = ERRNO.exec(line);
+    if (errno) return { language: "system", errorType: errno[1]!, message: errno[2]!.trim(), frames: [], raw: text };
+    const cli = CLI.exec(line);
+    if (cli) {
+      const language = cli[1] === "fatal" ? "git" : cli[2] ? "rust" : "unknown";
+      return { language, errorType: cli[2] ?? cli[1]!, message: cli[3]!.trim(), frames: [], raw: text };
+    }
+  }
+  return null;
+}
+
+/** `language` of a ParsedError built from error text no parser recognized (carried as-is). */
+export const UNPARSED = "unparsed";
+
+const PARSERS = [parsePython, parseTypeScript, parseJava, parseNode, parseRust, parseGo, parseC, parseNpm, parsePip, parseSql, parseOneLine];
 
 /** Returns the first parser match. Order matters: most specific first. */
 export function parseError(text: string): ParsedError | null {

@@ -61,6 +61,25 @@ describe("parseError", () => {
     expect(parseError("Please help me write a function that sorts a list.")).toBeNull();
     expect(parseError("")).toBeNull();
   });
+  describe("single-line errors (regression: \"No recognizable error format.\")", () => {
+    it("errno code", () => expect(parseError("ECONNRESET: socket hang up")).toMatchObject({ language: "system", errorType: "ECONNRESET", message: "socket hang up" }));
+    it("JS error with an inline location", () =>
+      expect(parseError("TypeError: Cannot read properties of undefined (reading 'map') at Cart.render (src/cart.js:42:17)")).toMatchObject({
+        language: "javascript", errorType: "TypeError", message: "Cannot read properties of undefined (reading 'map')",
+        frames: [{ fn: "Cart.render", file: "src/cart.js", line: 42, col: 17 }],
+      }));
+    it("git fatal", () => expect(parseError("fatal: not a git repository (or any of the parent directories): .git")).toMatchObject({ language: "git", errorType: "fatal" }));
+    it("python error name", () => expect(parseError("ModuleNotFoundError: No module named 'requests'")).toMatchObject({ language: "python", errorType: "ModuleNotFoundError" }));
+    it("rust error code", () => expect(parseError("error[E0425]: cannot find value `x` in this scope")).toMatchObject({ language: "rust", errorType: "E0425" }));
+    it("an error line inside a short prompt", () => expect(parseError("fix this please\nReferenceError: user is not defined")).toMatchObject({ language: "javascript", errorType: "ReferenceError", message: "user is not defined" }));
+    it("still returns null for prose that only mentions errors", () => {
+      for (const t of ["The TypeError happens when I click save", "Error handling: add retries to the fetch wrapper", "Note: ENOENT is not the issue here", "Use a TypeError when the input is wrong"]) expect(parseError(t), t).toBeNull();
+      expect(parseError("one\ntwo\nthree\nTypeError: too far down in a long message")).toBeNull();
+    });
+    it("multi-line traces still go to the specific parsers", () => {
+      expect(parseError(node)).toMatchObject({ language: "javascript", frames: [{ fn: "renderList" }, { fn: "Object.<anonymous>" }] });
+    });
+  });
   it("never throws on garbage / huge input", () => {
     expect(() => parseError("\u0000\u0001".repeat(1000))).not.toThrow();
     expect(parseError("x".repeat(300_000))).toBeNull();

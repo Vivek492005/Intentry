@@ -116,6 +116,40 @@ describe("conflicts (#9)", () => {
     expect(addItem(s, { type: "decision", text: "We use React for the frontend" }).conflictsWith).toBeUndefined();
     expect(findConflicts(s.items, "Write tests for every bug fix", "constraint")).toEqual([]);
   });
+  it("flags Redux vs Zustand for state management (regression: README promised it, nothing warned)", () => {
+    const s = loadStore(join(dir, "c4.json"));
+    const redux = addItem(s, { type: "decision", text: "Use Redux for state management" });
+    const zus = addItem(s, { type: "decision", text: "Use Zustand for state management" });
+    expect(zus.conflictsWith).toEqual([redux.id]);
+    expect(zus.conflicts![0]!.reason).toContain("state management");
+  });
+  it("flags new auth, queue and search choices", () => {
+    const s = loadStore(join(dir, "c5.json"));
+    addItem(s, { type: "decision", text: "We use Auth0 for login" });
+    addItem(s, { type: "decision", text: "Background jobs go through RabbitMQ" });
+    addItem(s, { type: "decision", text: "Product search runs on Elasticsearch" });
+    expect(findConflicts(s.items, "Switch sign-in to Clerk", "decision")[0]?.reason).toContain("auth");
+    expect(findConflicts(s.items, "Kafka handles the job queue", "decision")[0]?.reason).toContain("queue");
+    expect(findConflicts(s.items, "Move search to Meilisearch", "decision")[0]?.reason).toContain("search");
+  });
+  it("flags two tools for the same purpose even when neither is in a category list", () => {
+    const s = loadStore(join(dir, "c6.json"));
+    const zod = addItem(s, { type: "constraint", text: "Use zod for request validation." });
+    const yup = addItem(s, { type: "constraint", text: "Use yup for request validation and keep schemas in src/schemas" });
+    expect(yup.conflictsWith).toEqual([zod.id]);
+    expect(yup.conflicts![0]!.reason).toContain("request validation");
+    // Hinglish phrasing of the same purpose
+    expect(findConflicts(s.items, "request validation ke liye valibot use karo", "constraint").map((c) => c.id)).toContain(zod.id);
+  });
+  it("does not flag the same tool, a refinement of it, or different purposes", () => {
+    const s = loadStore(join(dir, "c7.json"));
+    addItem(s, { type: "decision", text: "Use Redux for state management" });
+    addItem(s, { type: "decision", text: "Use zod for validation" });
+    expect(findConflicts(s.items, "Use Redux for state management", "decision")).toEqual([]);
+    expect(findConflicts(s.items, "Use Redux Toolkit for state management", "decision")).toEqual([]);
+    expect(findConflicts(s.items, "Use pnpm for installs", "decision")).toEqual([]);
+    expect(findConflicts(s.items, "Use a helper for it", "decision")).toEqual([]);
+  });
 });
 
 describe("pending, task scope and expiry", () => {

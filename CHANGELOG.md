@@ -4,6 +4,22 @@ All notable changes. Versions follow [semver](https://semver.org/); before 1.0, 
 
 ## Unreleased
 
+### Fixed
+- Conflict warnings: "Use Zustand for state management" after "Use Redux for state management" saved silently,
+  although the README promised a warning. New categories (state management, auth, queue, search), plus a general rule:
+  two statements naming different tools for the same purpose ("use X for P" / "P ke liye X use karo") warn, unless one
+  tool name is a refinement of the other ("Redux Toolkit" vs "Redux").
+- Error briefs dropped error text no parser recognized and quietly fell back to a next-step brief. Error text given
+  with `--error` (or MCP `error_text`) now always reaches the brief as-is, with a warning; "detected" is still only
+  shown for formats Intentry recognizes.
+- `intentry search` and MCP `intentry_context_search` listed every constraint first, whatever the query. Search now
+  ranks all types by relevance to the query and leaves out unrelated items (and pending, retired or expired ones).
+  Briefs and the hook still always include the hard constraints.
+- Single-line errors ("ECONNRESET: socket hang up", "TypeError: ... at fn (file.js:42:17)", "fatal: not a git
+  repository", "error[E0425]: ...") gave "No recognizable error format." A last-resort parser now reads them. It only
+  looks at short text (up to 3 lines) and only at lines that start with the error, so prose that mentions an error is
+  not mistaken for one.
+
 ### Changed
 - Plugin pins `intentry` 0.9.1 (plugin version 0.9.1-plugin.1).
 - The repository's own PR workflow uses the v0.9.1 action.

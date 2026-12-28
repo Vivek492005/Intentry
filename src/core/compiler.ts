@@ -1,7 +1,7 @@
 import type {
   ChatMessage, Clarify, CompileInput, CompileOutput, ContextItem, Mode, Option, ParsedError, Strategy,
 } from "./types.js";
-import { parseError } from "./errors.js";
+import { parseError, UNPARSED } from "./errors.js";
 import { redact, mergeReports } from "./redact.js";
 import { selectContext } from "./select.js";
 import { estimateTokens, truncateToTokens } from "./tokens.js";
@@ -75,7 +75,7 @@ function buildUserPrompt(mode: Mode, draft: string, error: ParsedError | undefin
   return [
     `mode: ${mode}`,
     `<draft>${escapeTags(draft)}</draft>`,
-    error ? `<error>${escapeTags(`${error.language} ${error.errorType}: ${error.message} @ ${error.frames[0]?.file ?? "?"}:${error.frames[0]?.line ?? "?"}`)}</error>` : "",
+    error ? `<error>${escapeTags(error.language === UNPARSED ? truncateToTokens(error.raw, 400) : `${error.language} ${error.errorType}: ${error.message} @ ${error.frames[0]?.file ?? "?"}:${error.frames[0]?.line ?? "?"}`)}</error>` : "",
     `<context>\n${ctx}\n</context>`,
   ].filter(Boolean).join("\n");
 }
@@ -93,7 +93,15 @@ export async function compile(input: CompileInput, opts: CompileOptions = {}): P
   const baseItems: ContextItem[] = (input.items ?? []).map((i) => ({ ...i, text: rd(i.text) }));
 
   const parsedError = parseError(errorText) ?? parseError(draft) ?? undefined;
-  const mode: Mode = input.mode ?? routeMode({ draft, hasError: !!parsedError, messages });
+  // Error text the user handed over explicitly is never dropped: if no parser knows its format,
+  // the brief carries it as-is. `parsedError` (shown as "detected") stays reserved for real parses.
+  let briefError: ParsedError | undefined = parsedError;
+  if (!briefError && errorText.trim()) {
+    const firstLine = errorText.trim().split(/\r?\n/)[0]!.trim();
+    briefError = { language: UNPARSED, errorType: "Error", message: firstLine.slice(0, 300), frames: [], raw: errorText.trim() };
+    warnings.push("Error text is not in a recognized format; included as-is");
+  }
+  const mode: Mode = input.mode ?? routeMode({ draft, hasError: !!briefError, messages });
 
   const gate = shouldSuggest({
     draft,
@@ -117,16 +125,17 @@ export async function compile(input: CompileInput, opts: CompileOptions = {}): P
   }
 
   const items: ContextItem[] = [...baseItems, ...messagesToItems(messages, now)];
-  if (parsedError) {
-    items.push({ id: "err_current", type: "error", text: `${parsedError.language} ${parsedError.errorType}: ${parsedError.message}`, createdAt: now.toISOString(), importance: 1 });
+  if (briefError) {
+    const text = briefError.language === UNPARSED ? briefError.message : `${briefError.language} ${briefError.errorType}: ${briefError.message}`;
+    items.push({ id: "err_current", type: "error", text, createdAt: now.toISOString(), importance: 1 });
   }
-  const query = [draft, parsedError?.message ?? "", parsedError?.errorType ?? ""].join(" ");
+  const query = [draft, briefError?.message ?? "", parsedError?.errorType ?? ""].join(" ");
   const selected = selectContext(items, { query, budgetTokens: input.tokenBudget ?? 1500, now, pinTypes: ["constraint", "error"] });
   const usedItems = selected.map((s) => s.item.id);
   const byType = (t: ContextItem["type"]) => selected.filter((s) => s.item.type === t).map((s) => s.item.text);
   const tctx: TemplateCtx = {
     draft,
-    error: parsedError,
+    error: briefError,
     constraints: byType("constraint"),
     decisions: byType("decision"),
     extra: selected.filter((s) => ["message", "code", "doc", "summary", "artifact"].includes(s.item.type)).slice(0, 4).map((s) => truncateToTokens(s.item.text, 120)),
@@ -134,15 +143,15 @@ export async function compile(input: CompileInput, opts: CompileOptions = {}): P
 
   const strategies: Strategy[] = mode === "spec" ? ["plan"] : ["direct", "diagnose", "verify"];
   const templateOption = (s: Strategy): string =>
-    mode === "spec" ? renderSpecOption(tctx) : mode === "error" && parsedError ? renderErrorOption(s, tctx) : renderNextOption(s, tctx);
+    mode === "spec" ? renderSpecOption(tctx) : mode === "error" && briefError ? renderErrorOption(s, tctx) : renderNextOption(s, tctx);
 
   let source: "llm" | "template" = "template";
   const llmTexts = new Map<Strategy, { text: string; why: string[] }>();
-  let clarify = buildClarify(mode, draft, !!parsedError, selected.length > 0);
+  let clarify = buildClarify(mode, draft, !!briefError, selected.length > 0);
 
   if (opts.provider && mode !== "spec") {
     try {
-      const raw = await opts.provider.complete({ system: SYSTEM_PROMPT, user: buildUserPrompt(mode, draft, parsedError, selected.map((s) => s.item)), maxTokens: 900, temperature: 0.3 });
+      const raw = await opts.provider.complete({ system: SYSTEM_PROMPT, user: buildUserPrompt(mode, draft, briefError, selected.map((s) => s.item)), maxTokens: 900, temperature: 0.3 });
       const json = extractJson(raw) as { options?: { strategy?: string; text?: string; why?: string[] }[]; clarify?: Clarify };
       const valid = new Set<string>(["direct", "diagnose", "verify"]);
       for (const o of json.options ?? []) {

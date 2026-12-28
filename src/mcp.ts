@@ -5,7 +5,7 @@ import { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
 import {
   addItem, compile, defaultStorePath, loadStore, parseError, providerFromEnv, redact, renderManagedBlock,
-  renderRescueBrief, saveStore, selectContext, summarizeChat, strategyPriors, runChecks, isUsable, emphasis, stripHidden, suspiciousPhrases, type CompileOutput,
+  renderRescueBrief, saveStore, searchContext, summarizeChat, strategyPriors, runChecks, isUsable, emphasis, stripHidden, suspiciousPhrases, type CompileOutput,
 } from "./core/index.js";
 import { existsSync } from "node:fs";
 import { logEvent } from "./sessionlog.js";
@@ -112,7 +112,7 @@ export function buildServer(opts: { storePath?: string } = {}): McpServer {
     async (a) => {
       try {
         const store = loadStore(storePath);
-        const sel = selectContext(store.items, { query: a.query, budgetTokens: a.token_budget ?? 800 });
+        const sel = searchContext(store.items, { query: a.query, budgetTokens: a.token_budget ?? 800 });
         logEvent(storePath, { channel: "mcp", event: "search", actor, itemIds: sel.map((x) => x.item.id) });
         return text(sel.length ? sel.map((s) => `[${s.item.type}] ${s.item.text}${emphasis(s.item)}`).join("\n") : "No relevant stored context.");
       } catch (e) { return fail(e); }
