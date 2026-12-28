@@ -9,6 +9,8 @@ export interface InitOptions {
   hook: boolean;
   /** also log which rule files Claude Code loads (InstructionsLoaded, observe-only) */
   logLoads?: boolean;
+  /** also run the fast checks when Claude Code is about to stop, and hand failures back to it (A2, opt-in) */
+  stopChecks?: boolean;
 }
 export interface InitResult { changed: string[]; unchanged: string[] }
 
@@ -70,6 +72,14 @@ export function initProject(o: InitOptions): InitResult {
           .filter((g) => g.hooks.length > 0);
         keptLoads.push({ hooks: [{ type: "command", command: cmd, timeout: 10 }] });
         s.hooks.InstructionsLoaded = keptLoads;
+      }
+      if (o.stopChecks) {
+        const stops: any[] = Array.isArray(s.hooks.Stop) ? s.hooks.Stop : [];
+        const keptStops = stops
+          .map((g) => ({ ...g, hooks: Array.isArray(g?.hooks) ? g.hooks.filter((h: any) => !isOurs(h)) : [] }))
+          .filter((g) => g.hooks.length > 0);
+        keptStops.push({ hooks: [{ type: "command", command: cmd, timeout: 60 }] });
+        s.hooks.Stop = keptStops;
       }
       writeJsonIfChanged(sp, s, res);
     }

@@ -83,7 +83,7 @@ Briefs
   intentry map      [--query "..."] [--budget 800]
 
 Setup and diagnostics
-  intentry init     [--claude] [--cursor] [--vscode] [--codex] [--pre-commit] [--no-hook] [--npx] [--log-loads]
+  intentry init     [--claude] [--cursor] [--vscode] [--codex] [--pre-commit] [--no-hook] [--npx] [--log-loads] [--stop-checks]
   intentry doctor   [--live]
   intentry log      [--tail 20]
 
@@ -187,7 +187,7 @@ export async function run(argv: string[], io: IO = { out: (s) => console.log(s),
       live: { type: "boolean" }, task: { type: "boolean" }, ttl: { type: "string" }, "with-check": { type: "boolean" },
       pending: { type: "boolean" }, all: { type: "boolean" }, "dry-run": { type: "boolean" }, llm: { type: "boolean" },
       git: { type: "boolean" }, since: { type: "string" }, "text-file": { type: "string" },
-      kind: { type: "string" }, paths: { type: "string" }, preset: { type: "string" }, lockfiles: { type: "boolean" }, learnings: { type: "string" }, at: { type: "string" }, "log-loads": { type: "boolean" }, to: { type: "string" }, sarif: { type: "string" }, annotations: { type: "boolean" }, run: { type: "string" }, label: { type: "string" },
+      kind: { type: "string" }, paths: { type: "string" }, preset: { type: "string" }, lockfiles: { type: "boolean" }, learnings: { type: "string" }, at: { type: "string" }, "log-loads": { type: "boolean" }, "stop-checks": { type: "boolean" }, to: { type: "string" }, sarif: { type: "string" }, annotations: { type: "boolean" }, run: { type: "string" }, label: { type: "string" },
       base: { type: "string" }, staged: { type: "boolean" }, "checks-file": { type: "string" }, markdown: { type: "string" }, "no-record": { type: "boolean" }, "no-commands": { type: "boolean" }, strict: { type: "boolean" }, verbose: { type: "boolean" },
       until: { type: "string" }, share: { type: "string" }, "min-per-arm": { type: "string" }, "yes-withhold-rules": { type: "boolean" }, off: { type: "boolean" }, commands: { type: "boolean" }, days: { type: "string" }, reason: { type: "string" }, "all-files": { type: "boolean" }, shadow: { type: "boolean" }, "min-precision": { type: "string" }, force: { type: "boolean" }, commits: { type: "string" }, id: { type: "string" },
       query: { type: "string" }, tail: { type: "string" }, map: { type: "boolean" }, version: { type: "boolean", short: "v" }, fix: { type: "boolean" }, reveal: { type: "boolean" },
@@ -833,7 +833,7 @@ export async function run(argv: string[], io: IO = { out: (s) => console.log(s),
         if (v.cursor) targets.push("cursor");
         if (v.vscode) targets.push("vscode");
         const mode = v.npx ? "npx" : "node";
-        const r = initProject({ cwd, distDir, targets, mode, hook: !v["no-hook"], logLoads: !!v["log-loads"] });
+        const r = initProject({ cwd, distDir, targets, mode, hook: !v["no-hook"], logLoads: !!v["log-loads"], stopChecks: !!v["stop-checks"] });
         for (const c of r.changed) io.out(`updated  ${c}`);
         for (const u of r.unchanged) io.out(`ok       ${u} (already up to date)`);
         if (v["pre-commit"]) {

@@ -11,7 +11,7 @@ import { dirname, join } from "node:path";
 export interface LogEntry {
   at: string;
   channel: "hook" | "mcp" | "cli";
-  event: "inject" | "brief" | "verify" | "search" | "selftest" | "outcome" | "load";
+  event: "inject" | "brief" | "verify" | "search" | "selftest" | "outcome" | "load" | "stop-check";
   actor?: string;
   promptHash?: string;
   promptChars?: number;

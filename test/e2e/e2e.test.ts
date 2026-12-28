@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeAll } from "vitest";
-import { spawnSync } from "node:child_process";
+import { spawnSync, execFileSync } from "node:child_process";
 import { mkdtempSync, writeFileSync, readFileSync, existsSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -59,6 +59,22 @@ describe("hook binary (through a symlink, like npm bin)", () => {
       expect(ctx).toContain("Pinned rule");
       expect(ctx).not.toContain("Other rule");
     }
+  });
+  it("Stop event: blocks with one JSON object when a check fails, exit 0 (A2)", () => {
+    const repo = mkdtempSync(join(tmpdir(), "cx-stop-"));
+    const git = (...a: string[]) => execFileSync("git", a, { cwd: repo, stdio: "pipe" });
+    git("init", "-q"); git("config", "user.email", "t@t"); git("config", "user.name", "t"); git("config", "core.autocrlf", "false");
+    writeFileSync(join(repo, "package.json"), JSON.stringify({ name: "x", dependencies: { a: "1" } }));
+    writeFileSync(join(repo, "intentry.checks.json"), JSON.stringify({ version: 1, checks: [{ id: "deps", text: "No new dependencies", check: { kind: "no-new-deps" } }] }));
+    git("add", "-A"); git("commit", "-qm", "base");
+    writeFileSync(join(repo, "package.json"), JSON.stringify({ name: "x", dependencies: { a: "1", b: "1" } }));
+    const input = JSON.stringify({ hook_event_name: "Stop", cwd: repo, session_id: "e2e", stop_hook_active: false });
+    const r = node(join(DIST, "hook.js"), ["--intentry"], { input, env: { INTENTRY_STORE: join(repo, ".intentry", "store.json"), INTENTRY_LOG: "0" } });
+    expect(r.status).toBe(0);
+    expect(r.stdout.trim().split("\n")).toHaveLength(1);
+    const out = JSON.parse(r.stdout);
+    expect(out.decision).toBe("block");
+    expect(out.reason).toContain("No new dependencies");
   });
   it("is silent + exit 0 on garbage, empty, and huge stdin", () => {
     const dir = mkdtempSync(join(tmpdir(), "cx-hook2-"));

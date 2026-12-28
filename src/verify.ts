@@ -173,8 +173,13 @@ export function withFileWaivers<T extends { id: string; waivers?: Waiver[] }>(it
 }
 
 export function readChecksFile(path: string): ChecksFile["checks"] {
-  const j = JSON.parse(readFileSync(path, "utf8")) as ChecksFile;
-  if (j?.version !== 1 || !Array.isArray(j.checks)) throw new Error(`${path}: not an Intentry checks file`);
+  return parseChecksFile(readFileSync(path, "utf8"), path);
+}
+
+/** The checks in an intentry.checks.json text (e.g. as it stands at a commit). Throws if it is not one. */
+export function parseChecksFile(text: string, label = CHECKS_FILE): ChecksFile["checks"] {
+  const j = JSON.parse(text) as ChecksFile;
+  if (j?.version !== 1 || !Array.isArray(j.checks)) throw new Error(`${label}: not an Intentry checks file`);
   return j.checks.filter((c) => c && typeof c.id === "string" && c.check && typeof c.check.kind === "string");
 }
 

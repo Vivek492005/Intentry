@@ -114,6 +114,12 @@ async function main() {
     const raw = await readStdin();
     const input = raw.trim() ? JSON.parse(raw) : {};
     if (input?.hook_event_name === "InstructionsLoaded") { recordInstructionsLoaded(input); process.exit(0); }
+    if (input?.hook_event_name === "Stop") {
+      const { buildStopOutput } = await import("./stophook.js");
+      const out = buildStopOutput(input, process.env, { commands: process.argv.includes("--commands") });
+      if (out) process.stdout.write(out + "\n");
+      process.exit(0);
+    }
     const out = buildHookOutput(input);
     if (out) process.stdout.write(out + "\n");
   } catch {

@@ -2,6 +2,21 @@
 
 All notable changes. Versions follow [semver](https://semver.org/); before 1.0, minor versions may break things.
 
+## Unreleased
+
+### Added
+- *Experimental, opt-in:* checks before "done" (roadmap A2). `intentry init --stop-checks` adds a Claude Code Stop
+  hook: when the agent is about to finish, Intentry runs the fast checks on its uncommitted changes and, if one fails,
+  blocks the stop and hands back the rule, the file and a fix hint. At most 2 rounds in a row, then the agent may stop
+  and the user gets a message. Checks and waivers are read from HEAD, so editing `intentry.checks.json` does not switch
+  a check off. Command checks run only when the hook command has `--commands`. Results are not recorded on the rules
+  (an unfinished change is not a verdict); each run is logged as a `stop-check` event. Not in the Claude Code plugin
+  yet: the plugin pins a published version, and this needs the next npm release.
+
+### Changed
+- AGENTS.md invariant 2 now distinguishes the prompt hook (never blocks) from the opt-in Stop hook (blocks only on a
+  check violation, capped).
+
 ## 0.9.2 (2026-12-28)
 
 ### Fixed
