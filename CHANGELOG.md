@@ -2,7 +2,7 @@
 
 All notable changes. Versions follow [semver](https://semver.org/); before 1.0, minor versions may break things.
 
-## Unreleased
+## 0.9.2 (2026-12-28)
 
 ### Fixed
 - Conflict warnings: "Use Zustand for state management" after "Use Redux for state management" saved silently,
