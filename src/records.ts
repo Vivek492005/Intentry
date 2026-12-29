@@ -14,8 +14,8 @@ const PENDING = "last-staged-verify.json";
 const PENDING_TTL_MS = 24 * 3_600_000;
 const POST_MARK = "# intentry post-commit";
 
-const git = (root: string, args: string[], input?: string) =>
-  execFileSync("git", args, { cwd: root, encoding: "utf8", input, stdio: [input === undefined ? "ignore" : "pipe", "pipe", "pipe"], maxBuffer: 64 * 1024 * 1024 }).trim();
+const git = (root: string, args: string[], input?: string, env?: NodeJS.ProcessEnv) =>
+  execFileSync("git", args, { cwd: root, encoding: "utf8", input, env, stdio: [input === undefined ? "ignore" : "pipe", "pipe", "pipe"], maxBuffer: 64 * 1024 * 1024 }).trim();
 
 /** The tree the index would commit (writes tree objects git would write on commit anyway). */
 export function stagedTree(root: string): string | undefined {
@@ -34,8 +34,18 @@ export function readNote(root: string, sha: string): CommitRecord | undefined {
   try { return parseRecord(git(root, ["notes", "--ref", NOTES_REF, "show", sha])); } catch { return undefined; }
 }
 
+/**
+ * A note is stored as a commit on refs/notes/intentry, so git wants a committer. Where none is configured (CI
+ * runners, fresh containers) that commit is made as "Intentry"; who made the code commit is git's own record.
+ */
+function noteEnv(root: string): NodeJS.ProcessEnv | undefined {
+  try { git(root, ["var", "GIT_COMMITTER_IDENT"]); return undefined; } catch { /* no identity */ }
+  const name = "Intentry", email = "intentry@localhost";
+  return { ...process.env, GIT_COMMITTER_NAME: name, GIT_COMMITTER_EMAIL: email, GIT_AUTHOR_NAME: name, GIT_AUTHOR_EMAIL: email };
+}
+
 export function writeNote(root: string, sha: string, rec: CommitRecord): void {
-  git(root, ["notes", "--ref", NOTES_REF, "add", "-f", "-F", "-", sha], JSON.stringify(rec, null, 2) + "\n");
+  git(root, ["notes", "--ref", NOTES_REF, "add", "-f", "-F", "-", sha], JSON.stringify(rec, null, 2) + "\n", noteEnv(root));
 }
 
 /** Recent commits with their records (one git call). */
@@ -77,7 +87,7 @@ export function installPostCommit(root: string, command: string): { path: string
   let hooksDir = git(root, ["rev-parse", "--git-path", "hooks"]);
   if (!isAbsolute(hooksDir)) hooksDir = resolve(root, hooksDir);
   const path = join(hooksDir, "post-commit");
-  const script = `#!/bin/sh\n${POST_MARK}\n# Attaches Intentry's record (the checks this commit was held to, and the verdict) as a git note. Never blocks.\n${command} record --hook >/dev/null 2>&1 || true\n`;
+  const script = `#!/bin/sh\n${POST_MARK}\n# Attaches Intentry's record (the checks this commit was held to, and the verdict) as a git note. Never blocks.\n${command} record --hook || true\n`;
   if (existsSync(path)) {
     const cur = readFileSync(path, "utf8");
     if (cur === script) return { path, status: "unchanged" };

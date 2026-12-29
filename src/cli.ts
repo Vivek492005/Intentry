@@ -767,7 +767,10 @@ export async function run(argv: string[], io: IO = { out: (s) => console.log(s),
                 note: "Intentry's pre-commit check did not run for this commit (committed with --no-verify, without the pre-commit hook, or files changed after the check).",
               }));
             }
-          } catch { /* a record must never get in the way of a commit */ }
+          } catch (e) {
+            // never get in the way of a commit, but say so: a silent failure looks like a commit nobody checked
+            io.err(`intentry: could not attach the commit record: ${(e as Error).message.split("\n")[0]}`);
+          }
           return 0;
         }
         if (!root) throw new Error("record must run inside a git repository");

@@ -82,9 +82,15 @@ describe("commit record (B2): git and CLI", () => {
     git(dir, "add", "-A");
     git(dir, "commit", "-q", "--no-verify", "-m", "base");
     const prev = process.cwd(), prevStore = process.env.INTENTRY_STORE, prevLog = process.env.INTENTRY_LOG;
+    const prevGlobal = process.env.GIT_CONFIG_GLOBAL, prevNoSystem = process.env.GIT_CONFIG_NOSYSTEM;
     process.chdir(dir);
     process.env.INTENTRY_STORE = join(dir, ".intentry", "store.json");
     process.env.INTENTRY_LOG = "0";
+    // like a CI runner: no git identity anywhere (the test's own git calls pass one with -c)
+    const emptyConfig = join(dir, ".no-global-gitconfig");
+    writeFileSync(emptyConfig, "");
+    process.env.GIT_CONFIG_GLOBAL = emptyConfig;
+    process.env.GIT_CONFIG_NOSYSTEM = "1";
     const out: string[] = [];
     try {
       expect(await run(["remember", "--type", "constraint", "Do not add new dependencies", "--with-check"], io([]))).toBe(0);
@@ -93,6 +99,8 @@ describe("commit record (B2): git and CLI", () => {
       process.chdir(prev);
       if (prevStore === undefined) delete process.env.INTENTRY_STORE; else process.env.INTENTRY_STORE = prevStore;
       if (prevLog === undefined) delete process.env.INTENTRY_LOG; else process.env.INTENTRY_LOG = prevLog;
+      if (prevGlobal === undefined) delete process.env.GIT_CONFIG_GLOBAL; else process.env.GIT_CONFIG_GLOBAL = prevGlobal;
+      if (prevNoSystem === undefined) delete process.env.GIT_CONFIG_NOSYSTEM; else process.env.GIT_CONFIG_NOSYSTEM = prevNoSystem;
     }
   }
   const addDep = (dir: string) => writeFileSync(join(dir, "package.json"), JSON.stringify({ name: "x", dependencies: { "left-pad": "1.0.0", lodash: "4.17.21" } }, null, 2) + "\n");

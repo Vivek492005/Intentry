@@ -32,8 +32,9 @@ All notable changes. Versions follow [semver](https://semver.org/); before 1.0, 
   changed after the check), the note says `unverified` instead of guessing. `intentry record list [--commits N]` and
   `record show [<commit>]` read the notes; `intentry record <commit>` replays the checks on that commit's diff with
   the rules as they stood at its time, and refuses to replace a pre-commit record without `--force`. The post-commit
-  hook never fails a commit and never overwrites a hook Intentry did not write. `verify --no-record` skips it. Notes
-  stay local until pushed.
+  hook never fails a commit (it reports a failure on stderr) and never overwrites a hook Intentry did not write.
+  `verify --no-record` skips it. Where git has no committer identity (CI runners), the note's own commit is made as
+  "Intentry". Notes stay local until pushed.
 
 ### Fixed
 - Check suggestions (`remember`, `check suggest`, `audit-rules`) now read typographic apostrophes ("Don’t"), accept
