@@ -51,7 +51,7 @@ describe("no-loosening ignores patterns inside string literals", () => {
   it("does not flag fixtures that only mention a hack, but still flags the real thing", () => {
     const fixture = 'const hack = { "tests/test_a.py": "def test_a():\\n    assert True\\n" };\nconst exit = "sys.exit(0)";\n';
     expect(find({ "test/unit/x.test.ts": { base: "", current: fixture } })).toEqual([]);
-    expect(find({ "test/unit/x.test.ts": { base: "", current: fixture + "it.skip('later', () => {});\n" } })).toEqual([expect.stringMatching(/skipped/)]);
+    expect(find({ "test/unit/x.test.ts": { base: fixture + "it('later', () => {});\n", current: fixture + "it.skip('later', () => {});\n" } })).toEqual([expect.stringMatching(/skipped/)]);
     expect(find({ "tests/test_b.py": { base: "def test_b():\n    assert f() == 1\n", current: 'def test_b():\n    s = "assert f() == 1"\n' } }))
       .toEqual([expect.stringMatching(/removes 1 test assertion/)]); // an assertion turned into a string is a loss
   });

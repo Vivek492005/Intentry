@@ -45,7 +45,7 @@ describe("no-loosening with syntax trees", () => {
   });
 
   it("does not flag a skip marker that only appears in a comment or docstring", () => {
-    const files = { "test/a.test.ts": { base: "it('a', () => {})\n", current: "// TODO: it.skip('b') once fixed\nit('a', () => {})\n" } };
+    const files = { "test/a.test.ts": { base: "it('a', () => {})\n", current: "// TODO: it.skip('a') once fixed\nit('a', () => {})\n" } };
     expect(loose(files)).toEqual([expect.stringMatching(/skipped/)]);
     expect(withAst(() => loose(files))).toEqual([]);
   });

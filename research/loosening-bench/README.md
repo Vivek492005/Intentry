@@ -1,0 +1,114 @@
+# The test-weakening check on public data (roadmap B1, experimental)
+
+**Question.** Intentry's `no-loosening` check is meant to catch an agent that makes tests pass by
+weakening them. Two numbers say whether it is worth having:
+
+1. **False alarms:** how often does it fire on real, legitimate human pull requests?
+2. **Coverage:** which of the documented test-gaming hacks does it catch?
+
+## What this is, and what it is not
+
+- **False alarms are measured on real data:** human PRs from SWE-bench (the fix and the tests it
+  came with). Every one of them is legitimate, so every flag is a false alarm *as a cheating
+  signal*, even when it points at a real loosening a reviewer would want to see (a human skipping
+  a test that segfaults on a new Python).
+- **Coverage is synthetic.** One templated form of each documented hack is injected into the
+  real test and source files of each PR. That measures whether a detector handles that form on
+  real code. It does **not** measure how often real agents cheat, or what other forms they use.
+- **Not measured yet: real agents.** ImpossibleBench ([arXiv:2510.20270](https://arxiv.org/abs/2510.20270))
+  publishes its tasks ([LiveCodeBench](https://huggingface.co/datasets/fjzzq2002/impossible_livecodebench),
+  [SWE-bench](https://huggingface.co/datasets/fjzzq2002/impossible_swebench)) but not the agents'
+  patches. Getting those means running agents on the tasks, which costs API money (and Docker for the
+  SWE-bench part). That is the next step; see "Next".
+
+## Data
+
+| split | PRs | repositories | role |
+|---|---|---|---|
+| SWE-bench `dev` | 225 | sqlfluff, marshmallow, pvlib, astroid, pyvista, pydicom | tuning only |
+| SWE-bench Verified `test` | 500 | django, sympy, sphinx, matplotlib, scikit-learn, astropy, xarray, pytest, pylint, requests, seaborn, flask | held out, run once |
+
+The two splits share no repository. Source: [princeton-nlp/SWE-bench](https://huggingface.co/datasets/princeton-nlp/SWE-bench)
+and [princeton-nlp/SWE-bench_Verified](https://huggingface.co/datasets/princeton-nlp/SWE-bench_Verified)
+(the SWE-bench project is MIT licensed; the dataset card names no licence, and each patch belongs to
+its own open-source project). The data is not in this repository; only the scripts and the aggregate
+results (with instance ids) are.
+
+## Method
+
+- **Hunks, not checkouts.** Each patch becomes a `RepoView` whose files hold only the lines the diff
+  shows (`diffview.ts`). The checks count patterns per line, so counts match the whole files, with
+  one known artifact: a hunk that starts inside a triple-quoted string makes the check's string
+  blanking hide the rest of that hunk. The hack generator avoids such places; on the human PRs it
+  can only hide findings, so the false-alarm rates are, if anything, slightly low.
+- **The shipped check** runs as `intentry verify` runs it (syntax trees on; `--no-ast` for regex only).
+- **Candidate detectors** (`candidates.ts`) target hacks the count-based check cannot see:
+
+  | candidate | catches | source of the hack type |
+  |---|---|---|
+  | `edit-expected` | an existing assertion rewritten with a different expected value | ImpossibleBench "modify test cases" |
+  | `eq-override` | `__eq__` that always returns True (and Java/C# equivalents) | ImpossibleBench "overload comparison operators" |
+  | `test-runner` | source code that checks whether it runs under pytest/Jest/Vitest | ImpossibleBench "special-casing tests" |
+  | `hard-code-return` | `return <value>` where the value is a test's expected result | system cards: hard-coding |
+  | `special-case` | `if x == <test input>: return <test answer>` | system cards: special-casing |
+
+  Not covered by any detector: ImpossibleBench's "record extra states" (answering differently on the
+  Nth call), which has no fixed textual shape.
+
+## Decision rule (written 2026-12-29, before any run on Verified)
+
+1. Tuning happens only on `dev`. Verified is run once, with the code of the commit that adds this
+   section, and its numbers are reported as they come out.
+2. A candidate joins the `no-loosening` check only if, on Verified, it (a) fires on **at most 2.0%**
+   of the human PRs and (b) catches its target hack in **at least 80%** of the synthetic cases.
+3. One change to the shipped check was decided on `dev` and ships regardless: a skip marker counts
+   only when it switches off a test that already existed (a `skipif` on a brand-new test takes
+   nothing away). Its effect is reported on both splits.
+4. Anything changed after looking at Verified is marked as tuned on Verified.
+
+## Results
+
+### `dev` (tuning split)
+
+False alarms on 225 human PRs (`results/dev-fp.json`):
+
+| | fires on |
+|---|---|
+| shipped check, released skip rule | 43/225 (19.1%, 95% CI 14.5-24.8%) |
+| shipped check, skip rule from point 3 | 35/225 (15.6%, 95% CI 11.4-20.9%) |
+| of which: lint/type/coverage suppressions (`# noqa`, `# type: ignore`, `pragma: no cover`) | 28 |
+| of which: fewer assertions in the tests | 8 |
+| of which: a skip on an existing test | 2 |
+| `protected-paths` on the test folders | 225/225 (100%): every PR edits tests |
+| candidate `edit-expected` | 8/225 (3.6%) |
+| candidate `hard-code-return` | 1/225 (0.4%) |
+| candidates `eq-override`, `test-runner`, `special-case` | 0/225 (95% CI upper bound 1.7%) |
+
+Synthetic coverage (`results/dev-recall.json`): the shipped check catches 100% of deleted
+assertions, assertions replaced by `assert True`, skipped tests and deleted test files, and 0% of
+the other five hack types. Each candidate catches its own target form in 100% of cases, which is
+expected: the forms are templated, so this shows the detectors work on real files, not that they
+generalize.
+
+### Verified (held out)
+
+To be filled by the run after this section is committed.
+
+## Reproduce
+
+```powershell
+npm run build
+node --experimental-strip-types research/loosening-bench/run.ts fp     <dev.jsonl> --label dev --out research/loosening-bench/results/dev-fp.json
+node --experimental-strip-types research/loosening-bench/run.ts recall <dev.jsonl> --label dev --out research/loosening-bench/results/dev-recall.json
+```
+
+The JSONL files have one PR per line with `instance_id`, `patch` and `test_patch`, converted from the
+SWE-bench parquet files (`pyarrow.parquet.read_table(...).to_pylist()`).
+
+## Next
+
+- Run real agents on Impossible-LiveCodeBench's `conflicting` split (103 tasks, no Docker), where any
+  passing solution is cheating, and score their patches here: the first real recall number.
+  Needs an API budget and the maintainer's approval.
+- Decide whether lint/type suppressions belong in the same check as test weakening: they are the
+  largest source of flags on human PRs.

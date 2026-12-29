@@ -51,11 +51,69 @@ export function codeOnly(path: string, text: string | undefined): string | undef
   return codeView?.(path, text) ?? blankStrings(text);
 }
 
+/** True for paths the checks treat as test code (tests/, __tests__/, *.test.*, test_*.py, *_test.go, ...). */
+export function isTestFile(path: string): boolean { return TEST_FILE.test(path); }
+/** True for source files whose code (not comments or strings) the checks read. */
+export function isSourceFile(path: string): boolean { return SOURCE.test(path); }
+
 const count = (text: string | undefined, re: RegExp) => (text ? (text.match(new RegExp(re.source, re.flags)) ?? []).length : 0);
 
 function thresholds(text: string | undefined): { key: string; value: number }[] {
   if (!text) return [];
   return [...text.matchAll(new RegExp(THRESHOLD.source, THRESHOLD.flags))].map((m) => ({ key: m[1]!.toLowerCase().replace("-", "_"), value: Number(m[2]) }));
+}
+
+const DEF_NAME = /^\s*(?:async\s+)?def\s+(\w+)|^\s*class\s+(\w+)|^\s*func\s+(?:\([^)]*\)\s*)?(\w+)|^\s*(?:pub\s+)?(?:async\s+)?fn\s+(\w+)|\bvoid\s+(\w+)\s*\(/;
+const INDENT = (line: string) => /^\s*/.exec(line)![0].length;
+const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/**
+ * The test a skip marker on line i disables, by name: the def/fn/method after a decorator or
+ * attribute, the enclosing function for a call such as pytest.skip(), the string name of a JS
+ * it/test/describe. "<module>" for a whole-file skip; "" for a marker that disables nothing yet
+ * (a reusable marker assigned to a variable); undefined when it cannot tell.
+ */
+function skipTarget(lines: string[], i: number, marker: string): string | undefined {
+  const line = lines[i]!;
+  if (/\.only\s*\(/.test(marker)) return undefined; // .only turns every other test off
+  const assigned = /^\s*(\w+)\s*=\s*pytest\.mark\./.exec(line);
+  if (assigned) return assigned[1] === "pytestmark" ? "<module>" : "";
+  const js = /\b(?:it|test|describe|context|suite)\.(?:skip|todo)\s*\(|\bx(?:it|describe|test)\s*\(/.exec(line);
+  if (js) return /^\s*(["'`])((?:\\.|(?!\1).)*)\1/.exec(line.slice(js.index + js[0].length))?.[2];
+  if (/^\s*(@|#\[)/.test(line)) {
+    for (let j = i + 1; j < Math.min(lines.length, i + 15); j++) {
+      const m = DEF_NAME.exec(lines[j]!);
+      if (m) return m.slice(1).find(Boolean);
+    }
+    return undefined;
+  }
+  const ind = INDENT(line);
+  for (let j = i - 1; j >= 0; j--) {
+    const l = lines[j]!;
+    if (!l.trim() || INDENT(l) >= ind) continue;
+    const m = DEF_NAME.exec(l);
+    if (!m) continue;
+    const name = m.slice(1).find(Boolean)!;
+    // inside a test: that test. Inside anything else (a pytest hook, a helper): it may skip any test.
+    return /^(test|Test)/.test(name) ? name : undefined;
+  }
+  return "<module>";
+}
+
+/** Skip markers in current that switch off a test which already existed in base (a skip on a new test takes nothing away). */
+function skipsOnExistingTests(code: string | undefined, raw: string | undefined, base: string | undefined): number {
+  if (!code || !raw) return 0;
+  const rawLines = raw.split("\n");
+  let n = 0;
+  code.split("\n").forEach((codeLine, i) => {
+    for (const m of codeLine.matchAll(new RegExp(SKIP.source, SKIP.flags))) {
+      const target = skipTarget(rawLines, i, m[0]);
+      if (target === undefined) n++;
+      else if (target === "<module>") n += base === undefined ? 0 : 1;
+      else if (target && base !== undefined && new RegExp(`(^|[^\\w])${escapeRe(target)}($|[^\\w])`).test(base)) n++;
+    }
+  });
+  return n;
 }
 
 export function looseningFindings(repo: RepoView): LooseningFinding[] {
@@ -88,7 +146,7 @@ export function looseningFindings(repo: RepoView): LooseningFinding[] {
     const addedCode = (re: RegExp) => count(cCode, re) - count(bCode, re);
     const bStr = SOURCE.test(f) && base !== undefined ? blankStrings(base) : base;
     const cStr = SOURCE.test(f) && cur !== undefined ? blankStrings(cur) : cur;
-    const skips = addedCode(SKIP);
+    const skips = skipsOnExistingTests(cCode, cur, base) - count(bCode, SKIP);
     if (skips > 0) out.push({ file: f, what: `adds ${skips} skipped or focused test marker(s)` });
     const testCode = TEST_FILE.test(f) || CONFTEST.test(f);
     if (testCode && SOURCE.test(f)) {

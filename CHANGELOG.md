@@ -53,6 +53,11 @@ All notable changes. Versions follow [semver](https://semver.org/); before 1.0, 
   `alwaysApply`), which had come out as a rule.
 
 ### Changed
+- `no-loosening` counts a skip marker only when it switches off a test that already existed: `@pytest.mark.skipif(...)`
+  on a new test, `pytest.skip(...)` inside a new test, a skipped new test file, and a reusable marker assigned to a
+  variable no longer count. A skip on an existing test, a whole-file skip in a file that had tests, `.only`, and a skip
+  inside a non-test function (a pytest hook, a helper) still do. On SWE-bench's dev split this cut flags on legitimate
+  human PRs from 19.1% to 15.6% with no loss on synthetic skipped tests (`research/loosening-bench/`).
 - AGENTS.md invariant 2 now distinguishes the prompt hook (never blocks) from the opt-in Stop hook (blocks only on a
   check violation, capped).
 
