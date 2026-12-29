@@ -75,6 +75,12 @@ describe("hook binary (through a symlink, like npm bin)", () => {
     const out = JSON.parse(r.stdout);
     expect(out.decision).toBe("block");
     expect(out.reason).toContain("No new dependencies");
+    // Codex sends the same Stop protocol with its own extra fields; init writes `--agent codex` into .codex/hooks.json
+    const codex = JSON.stringify({ hook_event_name: "Stop", cwd: repo, session_id: "e2e-codex", turn_id: "t1", model: "m", permission_mode: "default", stop_hook_active: false, last_assistant_message: "Done." });
+    const rc = node(join(DIST, "hook.js"), ["--intentry", "--agent", "codex"], { input: codex, env: { INTENTRY_STORE: join(repo, ".intentry", "store.json") } });
+    expect(rc.status).toBe(0);
+    expect(JSON.parse(rc.stdout).decision).toBe("block");
+    expect(readFileSync(join(repo, ".intentry", "session.log.jsonl"), "utf8")).toContain('"actor":"codex"');
   });
   it("is silent + exit 0 on garbage, empty, and huge stdin", () => {
     const dir = mkdtempSync(join(tmpdir(), "cx-hook2-"));

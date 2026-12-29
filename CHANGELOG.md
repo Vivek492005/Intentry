@@ -12,6 +12,10 @@ All notable changes. Versions follow [semver](https://semver.org/); before 1.0, 
   a check off. Command checks run only when the hook command has `--commands`. Results are not recorded on the rules
   (an unfinished change is not a verdict); each run is logged as a `stop-check` event. Not in the Claude Code plugin
   yet: the plugin pins a published version, and this needs the next npm release.
+- Codex too: `intentry init --codex --stop-checks` writes the hook into the project's `.codex/hooks.json` (keeping
+  other hooks; never the user-global `~/.codex`). Codex's Stop protocol matches Claude Code's, so the same hook binary
+  answers it; `--agent codex` labels its log entries. Codex loads project hooks only in trusted projects and after the
+  user reviews each hook with `/hooks`; it has no continuation limit of its own, so Intentry's 2-round cap applies.
 
 ### Changed
 - AGENTS.md invariant 2 now distinguishes the prompt hook (never blocks) from the opt-in Stop hook (blocks only on a

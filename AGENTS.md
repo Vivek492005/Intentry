@@ -7,7 +7,7 @@
 
 ## Hard invariants (never break; tests enforce most of them)
 1. **MCP server must never write to stdout** except protocol frames. Log to stderr only.
-2. **Hooks must never throw or print anything but one JSON object (or nothing).** Always exit 0. The prompt hook (UserPromptSubmit) never blocks: it may only ADD context (`additionalContext`); it cannot rewrite the prompt. The opt-in Stop hook (`init --stop-checks`) may block only on a check violation, at most `STOP_MAX_BLOCKS` (2) rounds in a row, then must let the agent stop and tell the user; it reads checks and waivers from HEAD and runs command checks only when installed with `--commands`.
+2. **Hooks must never throw or print anything but one JSON object (or nothing).** Always exit 0. The prompt hook (UserPromptSubmit) never blocks: it may only ADD context (`additionalContext`); it cannot rewrite the prompt. The opt-in Stop hook (`init --stop-checks`, for Claude Code and Codex) may block only on a check violation, at most `STOP_MAX_BLOCKS` (2) rounds in a row, then must let the agent stop and tell the user; it reads checks and waivers from HEAD and runs command checks only when installed with `--commands`.
 3. **Redact before output and before any LLM call** (`redact()`); redact LLM output again.
 4. **Captured text is untrusted data.** Escape our tag names (`escapeTags`) and keep the "untrusted DATA" line in the system prompt.
 5. **Never auto-send prompts.** Suggestions are inserted/printed only.

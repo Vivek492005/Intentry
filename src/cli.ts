@@ -828,10 +828,11 @@ export async function run(argv: string[], io: IO = { out: (s) => console.log(s),
       }
       case "init": {
         const distDir = dirname(fileURLToPath(import.meta.url));
-        const targets: ("claude" | "cursor" | "vscode")[] = [];
+        const targets: ("claude" | "cursor" | "vscode" | "codex")[] = [];
         if (v.claude || (!v.cursor && !v.vscode && !v.codex)) targets.push("claude");
         if (v.cursor) targets.push("cursor");
         if (v.vscode) targets.push("vscode");
+        if (v.codex) targets.push("codex");
         const mode = v.npx ? "npx" : "node";
         const r = initProject({ cwd, distDir, targets, mode, hook: !v["no-hook"], logLoads: !!v["log-loads"], stopChecks: !!v["stop-checks"] });
         for (const c of r.changed) io.out(`updated  ${c}`);
@@ -841,7 +842,7 @@ export async function run(argv: string[], io: IO = { out: (s) => console.log(s),
           const h = installPreCommit(cwd, command);
           io.out(h.status === "refused" ? `skipped  ${h.path} (an existing pre-commit hook is not Intentry's; add \`${command} verify --staged\` to it yourself)` : `${h.status === "installed" ? "updated " : "ok      "} ${h.path}`);
         }
-        if (v.codex) io.out("\n" + codexInstructions({ mode, distDir }));
+        if (v.codex) io.out("\n" + codexInstructions({ mode, distDir }, { stopChecks: !!v["stop-checks"] }));
         io.out("\nNext: restart your agent, then run `intentry doctor --live` to confirm it is connected.");
         return 0;
       }

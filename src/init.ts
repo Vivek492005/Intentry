@@ -4,7 +4,7 @@ import { dirname, join } from "node:path";
 export interface InitOptions {
   cwd: string;
   distDir: string;
-  targets: ("claude" | "cursor" | "vscode")[];
+  targets: ("claude" | "cursor" | "vscode" | "codex")[];
   mode: "node" | "npx";
   hook: boolean;
   /** also log which rule files Claude Code loads (InstructionsLoaded, observe-only) */
@@ -100,6 +100,22 @@ export function initProject(o: InitOptions): InitResult {
     writeJsonIfChanged(p, j, res);
   }
 
+  if (o.targets.includes("codex") && o.stopChecks) {
+    // Codex reads project hooks from .codex/hooks.json (in trusted projects, after the user reviews each hook);
+    // its Stop protocol matches Claude Code's, so the same hook binary answers it
+    const p = join(o.cwd, ".codex", "hooks.json");
+    const j = readJson(p);
+    j.hooks = j.hooks ?? {};
+    const isOurs = (h: any) => typeof h?.command === "string" && h.command.includes("--intentry");
+    const stops: any[] = Array.isArray(j.hooks.Stop) ? j.hooks.Stop : [];
+    const kept = stops
+      .map((g) => ({ ...g, hooks: Array.isArray(g?.hooks) ? g.hooks.filter((h: any) => !isOurs(h)) : [] }))
+      .filter((g) => g.hooks.length > 0);
+    kept.push({ hooks: [{ type: "command", command: `${hookCommand(o)} --agent codex`, timeout: 60, statusMessage: "Intentry: checking your changes" }] });
+    j.hooks.Stop = kept;
+    writeJsonIfChanged(p, j, res);
+  }
+
   // keep the local store out of git (it may contain project details)
   const gi = join(o.cwd, ".gitignore");
   const cur = existsSync(gi) ? readFileSync(gi, "utf8") : "";
@@ -113,8 +129,14 @@ export function initProject(o: InitOptions): InitResult {
 }
 
 /** Codex reads MCP servers from the user-global ~/.codex/config.toml, which init never edits. */
-export function codexInstructions(o: Pick<InitOptions, "mode" | "distDir">): string {
+export function codexInstructions(o: Pick<InitOptions, "mode" | "distDir">, opts: { stopChecks?: boolean } = {}): string {
   const e = mcpEntry(o, "codex");
+  const stop = opts.stopChecks ? [
+    "",
+    "Codex Stop hook: written to .codex/hooks.json in this project. Codex loads project hooks only when you trust",
+    "the project, and runs a hook only after you review it: open Codex here, run /hooks and trust the Intentry hook.",
+    "Codex has no limit of its own on Stop continuations; Intentry stops asking after 2 rounds.",
+  ] : [];
   return [
     "Codex: add this to ~/.codex/config.toml yourself (Intentry does not edit user-global files):",
     "",
@@ -124,5 +146,6 @@ export function codexInstructions(o: Pick<InitOptions, "mode" | "distDir">): str
     "env = { INTENTRY_AGENT = \"codex\" }",
     "",
     "Codex also reads AGENTS.md: run `intentry export` to keep the managed rules block there current.",
+    ...stop,
   ].join("\n");
 }

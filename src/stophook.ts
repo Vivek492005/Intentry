@@ -6,10 +6,10 @@ import { hookStorePath } from "./hook.js";
 import { logEvent } from "./sessionlog.js";
 
 /**
- * Claude Code Stop hook (A2): run the project's fast checks on the agent's uncommitted changes before it
+ * Claude Code and Codex Stop hook (A2): run the project's fast checks on the agent's uncommitted changes before it
  * finishes, and hand any failure back to the agent so it can fix it in the same turn.
  *
- * Contract (Claude Code hook docs): stdin carries `stop_hook_active` (true when Claude is already continuing
+ * Contract (Claude Code and Codex hook docs, which agree on it): stdin carries `stop_hook_active` (true when Claude is already continuing
  * because a Stop hook blocked). Printing {"decision":"block","reason":"..."} with exit 0 makes Claude keep
  * working with the reason; printing nothing lets it stop.
  *
@@ -24,7 +24,7 @@ const STATE_FILE = "stop-hook.json";
 const STATE_TTL_MS = 24 * 3_600_000;
 
 export interface StopInput { hook_event_name?: string; cwd?: string; session_id?: string; stop_hook_active?: boolean }
-export interface StopOptions { commands?: boolean; maxBlocks?: number }
+export interface StopOptions { commands?: boolean; maxBlocks?: number; /** agent name for the log (`--agent codex`); default INTENTRY_AGENT, else claude-code */ agent?: string }
 
 type State = { version: 1; sessions: Record<string, { rounds: number; at: string }> };
 
@@ -101,7 +101,7 @@ export function buildStopOutput(input: StopInput, env: NodeJS.ProcessEnv = proce
     const statePath = join(dirname(storePath), STATE_FILE);
     const now = new Date();
     const max = opts.maxBlocks ?? STOP_MAX_BLOCKS;
-    const log = (result: string) => logEvent(storePath, { channel: "hook", event: "stop-check", actor: env.INTENTRY_AGENT || "claude-code", session, result, itemIds: failed.map((r) => r.id) }, env);
+    const log = (result: string) => logEvent(storePath, { channel: "hook", event: "stop-check", actor: opts.agent || env.INTENTRY_AGENT || "claude-code", session, result, itemIds: failed.map((r) => r.id) }, env);
 
     if (!failed.length) { writeRounds(statePath, session, 0, now); log(`pass / ${results.length}`); return ""; }
     const prev = input.stop_hook_active === true ? (readState(statePath).sessions[session]?.rounds ?? 0) : 0;

@@ -116,7 +116,9 @@ async function main() {
     if (input?.hook_event_name === "InstructionsLoaded") { recordInstructionsLoaded(input); process.exit(0); }
     if (input?.hook_event_name === "Stop") {
       const { buildStopOutput } = await import("./stophook.js");
-      const out = buildStopOutput(input, process.env, { commands: process.argv.includes("--commands") });
+      const ai = process.argv.indexOf("--agent");
+      const agent = ai >= 0 ? process.argv[ai + 1]?.replace(/[^\w.-]/g, "").slice(0, 32) || undefined : undefined;
+      const out = buildStopOutput(input, process.env, { commands: process.argv.includes("--commands"), agent });
       if (out) process.stdout.write(out + "\n");
       process.exit(0);
     }

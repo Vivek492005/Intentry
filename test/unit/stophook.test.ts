@@ -1,10 +1,11 @@
 import { describe, it, expect, beforeEach } from "vitest";
-import { mkdtempSync, writeFileSync, readFileSync } from "node:fs";
+import { mkdtempSync, writeFileSync, readFileSync, mkdirSync, existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { execFileSync } from "node:child_process";
 import { buildStopOutput, STOP_MAX_BLOCKS } from "../../src/stophook.js";
-import { initProject } from "../../src/init.js";
+import { initProject, codexInstructions } from "../../src/init.js";
+import { readAllLog } from "../../src/sessionlog.js";
 
 // A repo whose checks live in intentry.checks.json at HEAD; the agent's work is the uncommitted tree.
 let dir = "", store = "";
@@ -112,5 +113,53 @@ describe("init --stop-checks", () => {
     expect(hooks.Stop[0].hooks[0].command).toContain("--intentry");
     expect(hooks.Stop[0].hooks[0].timeout).toBeGreaterThanOrEqual(30);
     expect(hooks.UserPromptSubmit).toHaveLength(1);
+  });
+});
+
+describe("Codex Stop hook", () => {
+  const codexInput = { hook_event_name: "Stop", session_id: "codex-1", turn_id: "t-9", model: "some-model", permission_mode: "default", stop_hook_active: false, last_assistant_message: "Done." };
+  it("answers Codex's Stop event in the same format and logs the agent as codex", () => {
+    addDep();
+    const out = parse(buildStopOutput({ ...codexInput, cwd: dir }, env({ INTENTRY_LOG: "1" }), { agent: "codex" }));
+    expect(out.decision).toBe("block");
+    expect(out.reason).toContain("No new dependencies without asking");
+    const e = readAllLog(store).filter((x) => x.event === "stop-check");
+    expect(e.at(-1)?.actor).toBe("codex");
+    expect(e.at(-1)?.session).toBe("codex-1");
+  });
+
+  it("init --codex --stop-checks writes .codex/hooks.json, keeps other hooks, once", () => {
+    const d = mkdtempSync(join(tmpdir(), "intentry-init-codex-"));
+    initProject({ cwd: d, distDir: "/x/dist", targets: ["codex"], mode: "node", hook: true });
+    expect(existsSync(join(d, ".codex", "hooks.json"))).toBe(false); // only when asked
+    mkdirSync(join(d, ".codex"), { recursive: true });
+    writeFileSync(join(d, ".codex", "hooks.json"), JSON.stringify({ hooks: { Stop: [{ hooks: [{ type: "command", command: "python3 mine.py", timeout: 30 }] }], PreToolUse: [{ matcher: "Bash", hooks: [{ type: "command", command: "x" }] }] } }));
+    initProject({ cwd: d, distDir: "/x/dist", targets: ["codex"], mode: "node", hook: true, stopChecks: true });
+    initProject({ cwd: d, distDir: "/x/dist", targets: ["codex"], mode: "node", hook: true, stopChecks: true }); // idempotent
+    const hooks = JSON.parse(readFileSync(join(d, ".codex", "hooks.json"), "utf8")).hooks;
+    expect(hooks.PreToolUse).toHaveLength(1);
+    expect(hooks.Stop).toHaveLength(2);
+    expect(hooks.Stop[0].hooks[0].command).toBe("python3 mine.py");
+    const ours = hooks.Stop[1].hooks[0];
+    expect(ours.type).toBe("command");
+    expect(ours.command).toContain("--intentry");
+    expect(ours.command).toContain("--agent codex");
+    expect(ours.timeout).toBeGreaterThanOrEqual(30);
+    expect(existsSync(join(d, ".claude", "settings.json"))).toBe(false); // --codex alone does not touch Claude Code
+  });
+
+  it("refuses to overwrite an invalid .codex/hooks.json", () => {
+    const d = mkdtempSync(join(tmpdir(), "intentry-init-codex-bad-"));
+    mkdirSync(join(d, ".codex"), { recursive: true });
+    writeFileSync(join(d, ".codex", "hooks.json"), "{ not json");
+    expect(() => initProject({ cwd: d, distDir: "/x/dist", targets: ["codex"], mode: "node", hook: true, stopChecks: true })).toThrow(/not valid JSON/);
+    expect(readFileSync(join(d, ".codex", "hooks.json"), "utf8")).toBe("{ not json");
+  });
+
+  it("tells the user Codex must trust the hook before it runs", () => {
+    const t = codexInstructions({ mode: "node", distDir: "/x/dist" }, { stopChecks: true });
+    expect(t).toContain(".codex/hooks.json");
+    expect(t).toContain("/hooks");
+    expect(codexInstructions({ mode: "node", distDir: "/x/dist" })).not.toContain("/hooks");
   });
 });
