@@ -192,6 +192,31 @@ describe("CLI binary", () => {
     expect(wrong.stderr).toContain("--error-file");
     expect(cli(["error", "--error-file", "err.txt"]).stdout).toContain("KeyError");
   }, 60_000); // spawns ~15 CLI processes; slow on Windows runners
+  it("init --records: real git commits run both hooks and get a record as a git note", () => {
+    const dir = mkdtempSync(join(tmpdir(), "cx-rec-"));
+    const env = { ...process.env, INTENTRY_PROVIDER: "none", INTENTRY_STORE: join(dir, ".intentry", "store.json"), INTENTRY_LOG: "0" };
+    const git = (...args: string[]) => spawnSync("git", ["-c", "user.email=t@example.com", "-c", "user.name=t", ...args], { cwd: dir, encoding: "utf8", env });
+    git("init", "-q");
+    writeFileSync(join(dir, "package.json"), JSON.stringify({ name: "x", dependencies: {} }) + "\n");
+    git("add", "-A"); git("commit", "-q", "-m", "base");
+    expect(node(join(DIST, "cli.js"), ["remember", "--type", "constraint", "Do not add new dependencies", "--with-check"], { env, cwd: dir }).status).toBe(0);
+    expect(node(join(DIST, "cli.js"), ["init", "--no-hook", "--records"], { env, cwd: dir }).status).toBe(0);
+
+    writeFileSync(join(dir, "README.md"), "# x\n");
+    git("add", "-A");
+    expect(git("commit", "-q", "-m", "docs").status).toBe(0);
+    const ok = JSON.parse(git("notes", "--ref", "intentry", "show", "HEAD").stdout);
+    expect(ok).toMatchObject({ gate: "pre-commit", verdict: "pass", commit: git("rev-parse", "HEAD").stdout.trim() });
+
+    writeFileSync(join(dir, "package.json"), JSON.stringify({ name: "x", dependencies: { lodash: "4.17.21" } }) + "\n");
+    git("add", "-A");
+    expect(git("commit", "-q", "-m", "add lodash").status).not.toBe(0); // the pre-commit hook blocks it
+    expect(git("commit", "-q", "--no-verify", "-m", "add lodash").status).toBe(0);
+    const bad = JSON.parse(git("notes", "--ref", "intentry", "show", "HEAD").stdout);
+    expect(bad).toMatchObject({ gate: "pre-commit", verdict: "violation" });
+    expect(bad.checks[0].details).toContain("package.json: added lodash");
+  });
+
   it("doctor fails loudly on bad provider config", () => {
     const r = node(join(DIST, "cli.js"), ["doctor"], { env: { INTENTRY_PROVIDER: "openai", INTENTRY_STORE: join(mkdtempSync(join(tmpdir(), "cx-d-")), "s.json") } });
     expect(r.status).toBe(1);

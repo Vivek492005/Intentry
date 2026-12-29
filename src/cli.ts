@@ -11,14 +11,16 @@ import {
   updateItem, ledgerPathFor, readLedger, itemsAt, staleItems, historyOf, isUsable, extractFacts, extractFactsLLM, dedupeFacts,
   suggestCheck, runChecks, selfTestChecks, renderSelfTest, selfTestExitCode, ecosystemsOf,
   startShadow, addHits, labelHit, promotionDecision, promote, rolloutSummary, renderRollout, backtest, backtestHitsToRollout, shadowHitKey, DEFAULT_MIN_PRECISION, makeWaiver, revokeWaiver, renderWaivers, waiverState, proposeRenames, renderRenames, attribute, outcomeEntries, agentReport, renderAgentReport, buildReceipt, renderReceipt, abConfig, abResults, renderAbReport, abEligible, strategyPriors, verifyPatch, embedderFromEnv, semanticSims,
+  buildRecord, unverifiedRecord, renderRecord, recordSummary,
   findHidden, describeHidden, stripHidden, suspiciousPhrases, auditRules, renderAudit, type AuditReport, type ExistingCheck,
   type ChatMessage, type CompileOutput, type CheckSpec, type ContextItem, type StoreData, type EmbedCache,
 } from "./core/index.js";
 import { instructionFiles, scanTargets, fixFile, renderScan, lintItems, renderLint, wordingHints } from "./scan.js";
 import { initProject, codexInstructions } from "./init.js";
-import { gitRepoView, gitRoot, WAIVERS_FILE, parseWaivers, readWaiversFile, writeWaiversFile, withFileWaivers, detectTestCommand, exportChecks, readChecksFile, renderReport, renderMarkdown, renderSarif, renderAnnotations, exitCodeFor, installPreCommit, checksFileFor, writeChecksFile, trackedFiles, recentCommits, fileRenames, branchInfo, CHECKS_FILE } from "./verify.js";
+import { gitRepoView, gitRoot, WAIVERS_FILE, parseWaivers, readWaiversFile, writeWaiversFile, withFileWaivers, detectTestCommand, exportChecks, readChecksFile, renderReport, renderMarkdown, renderSarif, renderAnnotations, exitCodeFor, installPreCommit, checksFileFor, writeChecksFile, parseChecksFile, commitRepoView, trackedFiles, recentCommits, fileRenames, branchInfo, CHECKS_FILE } from "./verify.js";
 import { liveDoctor, renderFindings } from "./doctor.js";
 import { findRulesFiles, readSource, rel, gitCommitText } from "./sources.js";
+import { NOTES_REF, stagedTree, commitInfo, readNote, writeNote, listRecords, savePending, takePending, installPostCommit } from "./records.js";
 import { logEvent, readLog, logPathFor, readAllLog } from "./sessionlog.js";
 import { buildRepoMap, renderRepoMap } from "./repomap.js";
 import { readAb, writeAb } from "./abconfig.js";
@@ -75,6 +77,8 @@ Checks and verification
   intentry checks rollout [--json]          checks in shadow mode, their hits and precision
   intentry audit-rules [files...] [--write] [--all] [--json]   which rules in AGENTS.md, CLAUDE.md, .cursor/rules, ... a check can verify;
                                             --write adds those checks to intentry.checks.json in shadow mode (warn only)
+  intentry record   [<commit>] [--dry-run] [--force] [--json]   replay the checks for a commit and attach the record as a git note
+  intentry record   show [<commit>] [--json] | list [--commits 20] [--json]   what each commit was held to, and the verdict
   intentry verify   [--base REF] [--staged] [--checks-file F] [--json] [--markdown F] [--sarif F] [--annotations] [--no-commands] [--no-record]
 
 Briefs
@@ -85,7 +89,7 @@ Briefs
   intentry map      [--query "..."] [--budget 800]
 
 Setup and diagnostics
-  intentry init     [--claude] [--cursor] [--vscode] [--codex] [--pre-commit] [--no-hook] [--npx] [--log-loads] [--stop-checks]
+  intentry init     [--claude] [--cursor] [--vscode] [--codex] [--pre-commit] [--records] [--no-hook] [--npx] [--log-loads] [--stop-checks]
   intentry doctor   [--live]
   intentry log      [--tail 20]
 
@@ -221,7 +225,7 @@ export async function run(argv: string[], io: IO = { out: (s) => console.log(s),
       kind: { type: "string" }, paths: { type: "string" }, preset: { type: "string" }, lockfiles: { type: "boolean" }, learnings: { type: "string" }, at: { type: "string" }, "log-loads": { type: "boolean" }, "stop-checks": { type: "boolean" }, to: { type: "string" }, sarif: { type: "string" }, annotations: { type: "boolean" }, run: { type: "string" }, label: { type: "string" },
       base: { type: "string" }, staged: { type: "boolean" }, "checks-file": { type: "string" }, markdown: { type: "string" }, "no-record": { type: "boolean" }, "no-commands": { type: "boolean" }, strict: { type: "boolean" }, verbose: { type: "boolean" },
       until: { type: "string" }, share: { type: "string" }, "min-per-arm": { type: "string" }, "yes-withhold-rules": { type: "boolean" }, off: { type: "boolean" }, commands: { type: "boolean" }, days: { type: "string" }, reason: { type: "string" }, "all-files": { type: "boolean" }, shadow: { type: "boolean" }, "min-precision": { type: "string" }, force: { type: "boolean" }, commits: { type: "string" }, id: { type: "string" },
-      query: { type: "string" }, tail: { type: "string" }, map: { type: "boolean" }, version: { type: "boolean", short: "v" }, fix: { type: "boolean" }, reveal: { type: "boolean" }, write: { type: "boolean" },
+      query: { type: "string" }, tail: { type: "string" }, map: { type: "boolean" }, version: { type: "boolean", short: "v" }, fix: { type: "boolean" }, reveal: { type: "boolean" }, write: { type: "boolean" }, records: { type: "boolean" }, hook: { type: "boolean" },
     },
   });
   const [cmd, ...rest] = positionals;
@@ -749,6 +753,66 @@ export async function run(argv: string[], io: IO = { out: (s) => console.log(s),
         io.out(`wrote ${f.checks.length} check(s) to ${file}. Commit it so CI (intentry verify) can use it.`);
         return 0;
       }
+      case "record": {
+        // commit records (B2): which checks a commit was held to, and the verdict, as a git note
+        const root = gitRoot(cwd);
+        if (v.hook) {
+          // post-commit hook: attach the pre-commit result if it saw exactly this tree; never fail, never get in the way
+          try {
+            const head = root ? commitInfo(root, "HEAD") : undefined;
+            if (root && head) {
+              const pending = takePending(storePath, head.tree);
+              writeNote(root, head.sha, pending ? { ...pending, commit: head.sha } : unverifiedRecord({
+                commit: head.sha, tree: head.tree, at: new Date(), version: VERSION,
+                note: "Intentry's pre-commit check did not run for this commit (committed with --no-verify, without the pre-commit hook, or files changed after the check).",
+              }));
+            }
+          } catch { /* a record must never get in the way of a commit */ }
+          return 0;
+        }
+        if (!root) throw new Error("record must run inside a git repository");
+        const sub = rest[0];
+        if (sub === "show") {
+          const c = commitInfo(root, rest[1] ?? "HEAD");
+          if (!c) throw new Error(`no such commit: ${rest[1] ?? "HEAD"}`);
+          const rec = readNote(root, c.sha);
+          io.out(v.json ? JSON.stringify(rec ?? null, null, 2) : rec ? renderRecord(rec) : `No Intentry record for ${c.sha.slice(0, 11)}. Replay the checks to make one: intentry record ${c.sha.slice(0, 11)}`);
+          return 0;
+        }
+        if (sub === "list") {
+          const n = Math.max(1, Math.min(500, Number(v.commits ?? 20) || 20));
+          const rows = listRecords(root, n);
+          if (v.json) { io.out(JSON.stringify(rows, null, 2)); return 0; }
+          for (const r of rows) io.out(`${r.sha.slice(0, 11)}  ${(r.record?.verdict ?? "no record").padEnd(10)}  ${(r.record ? recordSummary(r.record) : "").padEnd(18)}  ${r.subject}`);
+          if (!rows.some((r) => r.record)) io.out(`\nNo records yet. Record new commits: intentry init --records. Replay an old one: intentry record <commit>. Records pushed by others: git fetch origin refs/notes/${NOTES_REF}:refs/notes/${NOTES_REF}`);
+          return 0;
+        }
+        const c = commitInfo(root, sub ?? "HEAD");
+        if (!c) throw new Error(`no such commit: ${sub}`);
+        const prior = readNote(root, c.sha);
+        if (prior?.gate === "pre-commit" && !v.force && !v["dry-run"]) {
+          io.out(`${c.sha.slice(0, 11)} already has a record from the pre-commit hook, which saw exactly this commit's files. To replace it with a replay: intentry record ${c.sha.slice(0, 11)} --force`);
+          return 1;
+        }
+        const repo = commitRepoView(root, c.sha);
+        // git times have one-second resolution: a rule added in the commit's own second counts as in force
+        const asOf = new Date(c.at.getTime() + 999);
+        const events = readLedger(ledgerPathFor(storePath)).events;
+        let items: Parameters<typeof runChecks>[0] = events.length ? itemsAt(events, asOf).filter((i) => i.type === "constraint" && i.check) : [];
+        let source: "store" | "checks-file" = "store";
+        if (!items.length) {
+          const t = repo.readBase(CHECKS_FILE);
+          if (t) { try { items = parseChecksFile(t); source = "checks-file"; } catch { /* not a checks file at that commit */ } }
+        }
+        items = withFileWaivers(items, parseWaivers(repo.readBase(WAIVERS_FILE)));
+        const results = runChecks(items, repo, asOf);
+        const now = new Date();
+        const rec = buildRecord({ commit: c.sha, tree: c.tree, gate: "replay", at: now, asOf, version: VERSION, source, items, results,
+          note: `Checks replayed on ${now.toISOString().slice(0, 10)} against the commit's own diff, with the rules as they stood at ${c.at.toISOString()}.` });
+        if (!v["dry-run"]) writeNote(root, c.sha, rec);
+        io.out(v.json ? JSON.stringify(rec, null, 2) : renderRecord(rec) + (v["dry-run"] ? "\n\n(dry run: no note written)" : `\n\nwritten to refs/notes/${NOTES_REF}`));
+        return 0;
+      }
       case "verify": {
         const root = gitRoot(cwd);
         if (!root) throw new Error("verify must run inside a git repository");
@@ -764,6 +828,11 @@ export async function run(argv: string[], io: IO = { out: (s) => console.log(s),
           ? `note: ${WAIVERS_FILE} changes in this diff. Waivers apply only as they stand on the base${v.base ? ` (${v.base})` : ""}, so commit or merge that file first; a change cannot waive its own checks.`
           : undefined;
         const results = runChecks(items, repo);
+        if (v.staged && !v["no-record"]) {
+          // the post-commit hook attaches this to the commit as its record (B2), if the commit has exactly this tree
+          const tree = stagedTree(root);
+          if (tree) savePending(storePath, buildRecord({ tree, gate: "pre-commit", at: new Date(), version: VERSION, source: chosen === fromStore ? "store" : "checks-file", items, results }));
+        }
         if (!v["no-record"] && fromStore.length) {
           for (const r of results) {
             const it = store.items.find((i) => i.id === r.id);
@@ -868,10 +937,15 @@ export async function run(argv: string[], io: IO = { out: (s) => console.log(s),
         const r = initProject({ cwd, distDir, targets, mode, hook: !v["no-hook"], logLoads: !!v["log-loads"], stopChecks: !!v["stop-checks"] });
         for (const c of r.changed) io.out(`updated  ${c}`);
         for (const u of r.unchanged) io.out(`ok       ${u} (already up to date)`);
-        if (v["pre-commit"]) {
+        if (v["pre-commit"] || v.records) {
           const command = mode === "npx" ? "npx -y intentry" : `node "${join(distDir, "cli.js")}"`;
           const h = installPreCommit(cwd, command);
           io.out(h.status === "refused" ? `skipped  ${h.path} (an existing pre-commit hook is not Intentry's; add \`${command} verify --staged\` to it yourself)` : `${h.status === "installed" ? "updated " : "ok      "} ${h.path}`);
+          if (v.records) {
+            const p = installPostCommit(gitRoot(cwd)!, command);
+            io.out(p.status === "refused" ? `skipped  ${p.path} (an existing post-commit hook is not Intentry's; add \`${command} record --hook\` to it yourself)` : `${p.status === "installed" ? "updated " : "ok      "} ${p.path}`);
+            io.out(`\nCommit records go to git notes (refs/notes/${NOTES_REF}); they stay on this machine until you push them: git push origin refs/notes/${NOTES_REF}\nTo keep them through rebase: git config notes.rewriteRef refs/notes/${NOTES_REF}`);
+          }
         }
         if (v.codex) io.out("\n" + codexInstructions({ mode, distDir }, { stopChecks: !!v["stop-checks"] }));
         try {

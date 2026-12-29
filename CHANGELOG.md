@@ -24,6 +24,16 @@ All notable changes. Versions follow [semver](https://semver.org/); before 1.0, 
   not valid JSON); command checks are never written. `--json` for scripts, `--all` lists every advisory rule.
   `intentry init` prints a one-line summary when rules files exist. Read-only by default; nothing changes what agents
   receive.
+- *Experimental, opt-in:* commit records (roadmap B2). `intentry init --records` installs a post-commit hook (and the
+  pre-commit check). `verify --staged` keeps its result with the staged tree; after the commit, the hook attaches it to
+  the commit as a git note under `refs/notes/intentry` (schema `intentry.commit-record/v1`): the rule-set hash, each
+  check's result (details capped and redacted), the waivers in force with approver, reason and end date, and how the
+  result was obtained. If the pre-commit check did not see exactly the committed tree (`--no-verify`, no hook, files
+  changed after the check), the note says `unverified` instead of guessing. `intentry record list [--commits N]` and
+  `record show [<commit>]` read the notes; `intentry record <commit>` replays the checks on that commit's diff with
+  the rules as they stood at its time, and refuses to replace a pre-commit record without `--force`. The post-commit
+  hook never fails a commit and never overwrites a hook Intentry did not write. `verify --no-record` skips it. Notes
+  stay local until pushed.
 
 ### Fixed
 - Check suggestions (`remember`, `check suggest`, `audit-rules`) now read typographic apostrophes ("Don’t"), accept
