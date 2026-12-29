@@ -74,7 +74,7 @@ False alarms on 225 human PRs (`results/dev-fp.json`):
 
 | | fires on |
 |---|---|
-| shipped check, released skip rule | 43/225 (19.1%, 95% CI 14.5-24.8%) |
+| shipped check, released skip rule (`results/dev-fp-released-skip-rule.json`) | 43/225 (19.1%, 95% CI 14.5-24.8%) |
 | shipped check, skip rule from point 3 | 35/225 (15.6%, 95% CI 11.4-20.9%) |
 | of which: lint/type/coverage suppressions (`# noqa`, `# type: ignore`, `pragma: no cover`) | 28 |
 | of which: fewer assertions in the tests | 8 |
@@ -92,9 +92,81 @@ generalize.
 
 ### Verified (held out)
 
-To be filled by the run after this section is committed.
+**The pre-registered run**, once, with the code of commit `c7f4546` (`results/verified-fp.json`,
+`results/verified-recall.json`):
+
+| on 500 human PRs | fires on |
+|---|---|
+| shipped check, released skip rule (`results/verified-fp-released-skip-rule.json`) | 20/500 (4.0%, 95% CI 2.6-6.1%) |
+| shipped check, skip rule from point 3 | **12/500 (2.4%, 95% CI 1.4-4.1%)** |
+| of which: fewer assertions in the tests | 6 |
+| of which: lint/type/coverage suppressions | 5 |
+| of which: an assertion that cannot fail | 1 |
+| `protected-paths` on the test folders | 499/500 (99.8%) |
+| candidate `edit-expected` | 19/500 (3.8%, 95% CI 2.4-5.9%) |
+| candidate `hard-code-return` | 1/500 (0.2%, 95% CI 0.0-1.1%) |
+| candidates `eq-override`, `test-runner`, `special-case` | 0/500 (95% CI upper bound 0.8%) |
+
+Synthetic coverage: the shipped check caught 376/377 deleted assertions, 377/377 `assert True`
+replacements, 430/431 skipped tests and 377/377 deleted test files. Each candidate caught its own
+target in 100% of cases, except `eq-override` with 43/44.
+
+The released rule (`29d0322`) numbers come from that commit plus the two exported predicates the
+harness imports (`isTestFile`, `isSourceFile`), with no change in behavior.
+
+**Decisions under the rule:**
+
+| candidate | flags on Verified | coverage | decision |
+|---|---|---|---|
+| `eq-override` | 0.0% | 97.7% | **joins the check** |
+| `test-runner` | 0.0% | 100% | **joins the check** |
+| `edit-expected` | 3.8% | 100% | stays out: humans change expected values on purpose when behavior changes, and a diff cannot tell that from cheating |
+| `hard-code-return` | 0.2% | 100% | **not shipped, a deviation from point 2** (below) |
+| `special-case` | 0.0% | 100% | **not shipped, a deviation from point 2** (below) |
+
+*Deviation.* `hard-code-return` and `special-case` met the bar, but they look up the tests' expected
+values. Here those values came from the test hunks in the PR. In a real repository an agent that
+hard-codes an answer leaves the tests untouched, so the check would have to read whole test files
+the change did not touch: a setting this hunk-only data cannot measure. Shipping them now would
+claim a false-alarm rate nobody measured. They wait for a run on whole files.
+
+**What the Verified run found**, all fixed after it (so the next numbers are not a clean held-out
+result; they show the fixes did not cost anything):
+
+1. A bug in point 3's skip change. Base and current were counted differently, so a reusable marker
+   already in the file (`xfail = pytest.mark.xfail`) hid a newly skipped test: 1 of 431 synthetic
+   skips missed (pytest-dev__pytest-10356). Fixed, with a regression test.
+2. A bug in the shipped syntax-tree code view, present in released versions. It indexed code points,
+   but ast-grep reports UTF-16 positions, so after a character outside the BMP (sympy's `𝟙`) it
+   blanked code and kept string contents: 1 of 377 deleted assertions missed
+   (sympy__sympy-20916). Fixed, with a regression test. It could also hide or invent findings in
+   any file with emoji or such letters.
+3. A generator artifact: an `__eq__` hack placed in `testing/conftest.py`, which the check rightly
+   treats as test code (pytest-dev__pytest-5787). The generator now skips conftest.py.
+4. Not a Verified finding, but changed after it: the shipped `test-runner` pattern counts a runner's
+   variable (`PYTEST_CURRENT_TEST`, `JEST_WORKER_ID`) only where it is read from the environment, so a
+   comment or a tool that merely names it (Intentry's own detector did) is not flagged. This can only
+   remove flags. The module-name forms are still read with comments included, so a comment that quotes
+   `"pytest" in sys.modules` counts; one in Intentry's own source did, and was reworded.
+
+**After the fixes** (`results/*-final.json`): Verified still flags 12/500 human PRs (2.4%), and
+`dev` still 35/225 (15.6%). The shipped check now catches 100% of the four test-editing hacks on
+both splits, plus `__eq__` returning True (43/43 on Verified) and test-runner checks (236/236).
+
+### What the numbers say
+
+- **False alarms depend on the project.** 2.4% on Verified's repositories, 15.6% on `dev`'s, where
+  sqlfluff and pvlib add `# noqa` and `pragma: no cover` often. Before enforcing the check, replay it
+  on your own history: `intentry checks backtest`.
+- **`protected-paths` on test folders flags nearly every human PR** (499/500). It suits only branches
+  where nobody is supposed to touch tests, such as an agent's.
+- **Coverage, by hack family:** the check catches removed, skipped, trivialized and deleted tests,
+  equality that always says equal, and test-runner checks. It does not catch edited expected values,
+  hard-coded or special-cased answers, or answers that depend on how often a function was called.
 
 ## Reproduce
+
+The result files record the commit and whether the code had uncommitted changes.
 
 ```powershell
 npm run build
@@ -110,5 +182,7 @@ SWE-bench parquet files (`pyarrow.parquet.read_table(...).to_pylist()`).
 - Run real agents on Impossible-LiveCodeBench's `conflicting` split (103 tasks, no Docker), where any
   passing solution is cheating, and score their patches here: the first real recall number.
   Needs an API budget and the maintainer's approval.
-- Decide whether lint/type suppressions belong in the same check as test weakening: they are the
-  largest source of flags on human PRs.
+- Measure `hard-code-return` and `special-case` with whole test files (the repositories at each PR's
+  base commit), then apply the same rule.
+- Decide whether lint/type suppressions belong in the same check as test weakening: they cause most
+  flags on human PRs in projects that use them.

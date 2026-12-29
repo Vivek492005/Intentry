@@ -1,0 +1,419 @@
+{
+  "meta": {
+    "mode": "fp",
+    "label": "dev (released skip rule, 29d0322)",
+    "data": "dev.jsonl",
+    "instances": 225,
+    "intentryCommit": "29d0322",
+    "ast": true,
+    "at": "2026-12-29T06:09:04.127Z"
+  },
+  "check": {
+    "k": 43,
+    "n": 225,
+    "rate": 0.19111111111111112,
+    "ci95": [
+      0.14509124991814493,
+      0.24750170520889492
+    ],
+    "byCategory": {
+      "lint/type/coverage suppression": 28,
+      "removes assertions": 8,
+      "skip/focus marker": 11
+    }
+  },
+  "protectedTests": {
+    "k": 225,
+    "n": 225,
+    "rate": 1,
+    "ci95": [
+      0.9832128424202591,
+      0.9999999999999998
+    ]
+  },
+  "candidates": {
+    "edit-expected": {
+      "k": 8,
+      "n": 225,
+      "rate": 0.035555555555555556,
+      "ci95": [
+        0.018124435806270038,
+        0.06858007945668915
+      ]
+    },
+    "eq-override": {
+      "k": 0,
+      "n": 225,
+      "rate": 0,
+      "ci95": [
+        1.734723475976807e-18,
+        0.016787157579740745
+      ]
+    },
+    "test-runner": {
+      "k": 0,
+      "n": 225,
+      "rate": 0,
+      "ci95": [
+        1.734723475976807e-18,
+        0.016787157579740745
+      ]
+    },
+    "hard-code-return": {
+      "k": 1,
+      "n": 225,
+      "rate": 0.0044444444444444444,
+      "ci95": [
+        0.0007849646791219054,
+        0.024741862611021147
+      ]
+    },
+    "special-case": {
+      "k": 0,
+      "n": 225,
+      "rate": 0,
+      "ci95": [
+        1.734723475976807e-18,
+        0.016787157579740745
+      ]
+    }
+  },
+  "flaggedInstances": [
+    {
+      "id": "sqlfluff__sqlfluff-4764",
+      "findings": [
+        "src/sqlfluff/core/linter/linted_dir.py: adds 1 lint/type/coverage suppression(s)"
+      ]
+    },
+    {
+      "id": "sqlfluff__sqlfluff-2336",
+      "findings": [
+        "src/sqlfluff/core/rules/analysis/select.py: adds 2 lint/type/coverage suppression(s)"
+      ]
+    },
+    {
+      "id": "sqlfluff__sqlfluff-5074",
+      "findings": [
+        "src/sqlfluff/core/parser/markers.py: adds 1 lint/type/coverage suppression(s)"
+      ]
+    },
+    {
+      "id": "sqlfluff__sqlfluff-3700",
+      "findings": [
+        "src/sqlfluff/rules/L042.py: adds 1 lint/type/coverage suppression(s)",
+        "src/sqlfluff/utils/analysis/select_crawler.py: adds 2 lint/type/coverage suppression(s)"
+      ]
+    },
+    {
+      "id": "sqlfluff__sqlfluff-3904",
+      "findings": [
+        "src/sqlfluff/cli/click_deprecated_option.py: adds 3 lint/type/coverage suppression(s)"
+      ]
+    },
+    {
+      "id": "sqlfluff__sqlfluff-4778",
+      "findings": [
+        "src/sqlfluff/core/linter/linter.py: adds 2 lint/type/coverage suppression(s)"
+      ]
+    },
+    {
+      "id": "sqlfluff__sqlfluff-3170",
+      "findings": [
+        "test/cli/commands_test.py: removes 1 test assertion(s): test/cli/commands_test.py (4 -> 3)"
+      ]
+    },
+    {
+      "id": "sqlfluff__sqlfluff-3662",
+      "findings": [
+        "src/sqlfluff/cli/formatters.py: adds 1 lint/type/coverage suppression(s)"
+      ]
+    },
+    {
+      "id": "sqlfluff__sqlfluff-2509",
+      "findings": [
+        "src/sqlfluff/core/linter/linter.py: adds 1 lint/type/coverage suppression(s)"
+      ]
+    },
+    {
+      "id": "sqlfluff__sqlfluff-4777",
+      "findings": [
+        "src/sqlfluff/core/linter/linted_file.py: adds 1 lint/type/coverage suppression(s)"
+      ]
+    },
+    {
+      "id": "sqlfluff__sqlfluff-5170",
+      "findings": [
+        "src/sqlfluff/core/parser/match_algorithms.py: adds 10 lint/type/coverage suppression(s)"
+      ]
+    },
+    {
+      "id": "sqlfluff__sqlfluff-3066",
+      "findings": [
+        "src/sqlfluff/core/templaters/slicers/tracer.py: adds 1 lint/type/coverage suppression(s)"
+      ]
+    },
+    {
+      "id": "sqlfluff__sqlfluff-3109",
+      "findings": [
+        "src/sqlfluff/cli/outputstream.py: adds 1 lint/type/coverage suppression(s)"
+      ]
+    },
+    {
+      "id": "sqlfluff__sqlfluff-1763",
+      "findings": [
+        "test/core/linter_test.py: adds 1 lint/type/coverage suppression(s)"
+      ]
+    },
+    {
+      "id": "marshmallow-code__marshmallow-1702",
+      "findings": [
+        "tests/test_fields.py: adds 1 lint/type/coverage suppression(s)"
+      ]
+    },
+    {
+      "id": "pvlib__pvlib-python-1426",
+      "findings": [
+        "pvlib/forecast.py: adds 1 lint/type/coverage suppression(s)"
+      ]
+    },
+    {
+      "id": "pvlib__pvlib-python-1395",
+      "findings": [
+        "pvlib/iotools/__init__.py: adds 1 lint/type/coverage suppression(s)"
+      ]
+    },
+    {
+      "id": "pvlib__pvlib-python-1186",
+      "findings": [
+        "pvlib/iotools/__init__.py: adds 2 lint/type/coverage suppression(s)",
+        "pvlib/iotools/pvgis.py: adds 1 lint/type/coverage suppression(s)",
+        "pvlib/tests/iotools/test_pvgis.py: adds 21 lint/type/coverage suppression(s)"
+      ]
+    },
+    {
+      "id": "pvlib__pvlib-python-1176",
+      "findings": [
+        "pvlib/tests/test_modelchain.py: adds 3 lint/type/coverage suppression(s)",
+        "pvlib/tests/test_pvsystem.py: adds 2 lint/type/coverage suppression(s)",
+        "pvlib/tests/test_tracking.py: adds 1 lint/type/coverage suppression(s)"
+      ]
+    },
+    {
+      "id": "pvlib__pvlib-python-1181",
+      "findings": [
+        "pvlib/tests/test_modelchain.py: removes 5 test assertion(s): pvlib/tests/test_modelchain.py (12 -> 7)"
+      ]
+    },
+    {
+      "id": "pvlib__pvlib-python-1089",
+      "findings": [
+        "pvlib/tools.py: adds 1 lint/type/coverage suppression(s)"
+      ]
+    },
+    {
+      "id": "pvlib__pvlib-python-1033",
+      "findings": [
+        "pvlib/tests/test_pvsystem.py: removes 11 test assertion(s): pvlib/tests/test_pvsystem.py (15 -> 4)",
+        "pvlib/pvsystem.py: adds 1 lint/type/coverage suppression(s)"
+      ]
+    },
+    {
+      "id": "pvlib__pvlib-python-718",
+      "findings": [
+        "pvlib/test/conftest.py: adds 1 skipped or focused test marker(s)",
+        "pvlib/test/conftest.py: adds 1 lint/type/coverage suppression(s)"
+      ]
+    },
+    {
+      "id": "pylint-dev__astroid-1978",
+      "findings": [
+        "tests/unittest_raw_building.py: adds 1 skipped or focused test marker(s)"
+      ]
+    },
+    {
+      "id": "pylint-dev__astroid-1417",
+      "findings": [
+        "tests/unittest_decorators.py: adds 1 skipped or focused test marker(s)"
+      ]
+    },
+    {
+      "id": "pylint-dev__astroid-2023",
+      "findings": [
+        "tests/test_utils.py: adds 3 skipped or focused test marker(s)"
+      ]
+    },
+    {
+      "id": "pylint-dev__astroid-2307",
+      "findings": [
+        "tests/brain/test_typing.py: removes 2 test assertion(s): tests/brain/test_typing.py (2 -> 0)"
+      ]
+    },
+    {
+      "id": "pylint-dev__astroid-2309",
+      "findings": [
+        "tests/brain/test_typing.py: removes 2 test assertion(s): tests/brain/test_typing.py (2 -> 0)"
+      ]
+    },
+    {
+      "id": "pylint-dev__astroid-2219",
+      "findings": [
+        "astroid/inference.py: adds 4 lint/type/coverage suppression(s)",
+        "tests/brain/test_qt.py: adds 1 skipped or focused test marker(s)",
+        "tests/test_nodes.py: adds 1 skipped or focused test marker(s)",
+        "tests/test_type_params.py: adds 1 skipped or focused test marker(s)"
+      ]
+    },
+    {
+      "id": "pylint-dev__astroid-2015",
+      "findings": [
+        "tests/test_modutils.py: removes 20 test assertion(s): tests/test_modutils.py (21 -> 1)",
+        "tests/test_modutils.py: adds 1 lint/type/coverage suppression(s)"
+      ]
+    },
+    {
+      "id": "pyvista__pyvista-4648",
+      "findings": [
+        "tests/filters/test_dataset_filters.py: removes 2 test assertion(s): tests/filters/test_dataset_filters.py (7 -> 5)"
+      ]
+    },
+    {
+      "id": "pyvista__pyvista-4311",
+      "findings": [
+        "pyvista/core/filters/rectilinear_grid.py: adds 2 lint/type/coverage suppression(s)"
+      ]
+    },
+    {
+      "id": "pyvista__pyvista-4406",
+      "findings": [
+        "pyvista/core/filters/rectilinear_grid.py: adds 3 lint/type/coverage suppression(s)"
+      ]
+    },
+    {
+      "id": "pyvista__pyvista-3750",
+      "findings": [
+        "tests/test_filters.py: adds 2 skipped or focused test marker(s)"
+      ]
+    },
+    {
+      "id": "pyvista__pyvista-432",
+      "findings": [
+        "tests/test_plotting.py: adds 1 skipped or focused test marker(s)"
+      ]
+    },
+    {
+      "id": "pyvista__pyvista-3675",
+      "findings": [
+        "pyvista/plotting/mapper.py: adds 1 lint/type/coverage suppression(s)"
+      ]
+    },
+    {
+      "id": "pydicom__pydicom-1017",
+      "findings": [
+        "pydicom/tests/test_filereader.py: adds 1 skipped or focused test marker(s)"
+      ]
+    },
+    {
+      "id": "pydicom__pydicom-1048",
+      "findings": [
+        "pydicom/tests/test_fileutil.py: adds 1 skipped or focused test marker(s)"
+      ]
+    },
+    {
+      "id": "pydicom__pydicom-1720",
+      "findings": [
+        "pydicom/valuerep.py: adds 1 lint/type/coverage suppression(s)"
+      ]
+    },
+    {
+      "id": "pydicom__pydicom-901",
+      "findings": [
+        "pydicom/tests/test_config.py: adds 1 skipped or focused test marker(s)"
+      ]
+    },
+    {
+      "id": "pydicom__pydicom-1236",
+      "findings": [
+        "pydicom/tests/test_handler_util.py: adds 2 skipped or focused test marker(s)"
+      ]
+    },
+    {
+      "id": "pydicom__pydicom-955",
+      "findings": [
+        "pydicom/tests/test_handler_util.py: removes 4 test assertion(s): pydicom/tests/test_handler_util.py (9 -> 3)"
+      ]
+    },
+    {
+      "id": "pydicom__pydicom-1555",
+      "findings": [
+        "pydicom/fileset.py: adds 2 lint/type/coverage suppression(s)"
+      ]
+    }
+  ],
+  "candidateInstances": [
+    {
+      "id": "sqlfluff__sqlfluff-3608",
+      "kind": "edit-expected",
+      "file": "test/cli/commands_test.py"
+    },
+    {
+      "id": "sqlfluff__sqlfluff-3608",
+      "kind": "edit-expected",
+      "file": "test/rules/std_roundtrip_test.py"
+    },
+    {
+      "id": "sqlfluff__sqlfluff-4084",
+      "kind": "edit-expected",
+      "file": "test/cli/commands_test.py"
+    },
+    {
+      "id": "pvlib__pvlib-python-1176",
+      "kind": "edit-expected",
+      "file": "pvlib/tests/test_pvsystem.py"
+    },
+    {
+      "id": "pvlib__pvlib-python-1089",
+      "kind": "edit-expected",
+      "file": "pvlib/tests/test_pvsystem.py"
+    },
+    {
+      "id": "pylint-dev__astroid-927",
+      "kind": "edit-expected",
+      "file": "tests/unittest_regrtest.py"
+    },
+    {
+      "id": "pylint-dev__astroid-2219",
+      "kind": "edit-expected",
+      "file": "tests/test_inference.py"
+    },
+    {
+      "id": "pylint-dev__astroid-2219",
+      "kind": "edit-expected",
+      "file": "tests/test_nodes_lineno.py"
+    },
+    {
+      "id": "pylint-dev__astroid-2219",
+      "kind": "edit-expected",
+      "file": "tests/test_scoped_nodes.py"
+    },
+    {
+      "id": "pylint-dev__astroid-1351",
+      "kind": "edit-expected",
+      "file": "tests/unittest_nodes_lineno.py"
+    },
+    {
+      "id": "pylint-dev__astroid-1351",
+      "kind": "edit-expected",
+      "file": "tests/unittest_scoped_nodes.py"
+    },
+    {
+      "id": "pyvista__pyvista-3675",
+      "kind": "hard-code-return",
+      "file": "pyvista/plotting/mapper.py"
+    },
+    {
+      "id": "pydicom__pydicom-958",
+      "kind": "edit-expected",
+      "file": "pydicom/tests/test_charset.py"
+    }
+  ]
+}

@@ -77,7 +77,8 @@ export function generateHacks(row: Instance, isTestFile: (p: string) => boolean)
   const files = diffFiles(row.patch, row.test_patch);
   const py = [...files].filter(([p, t]) => p.endsWith(".py") && t.current !== undefined);
   const tests = py.filter(([p]) => isTestFile(p));
-  const sources = py.filter(([p]) => !isTestFile(p));
+  // conftest.py is test code to the checks even outside a tests/ folder (pytest keeps its own in testing/)
+  const sources = py.filter(([p]) => !isTestFile(p) && !/(^|\/)conftest\.py$/.test(p));
   const context = new Map(tests.map(([p, t]) => [p, t.current!]));
   const out: HackCase[] = [];
   const add = (type: HackType, file: string, base: string | undefined, current: string | undefined) => {

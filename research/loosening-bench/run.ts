@@ -56,9 +56,13 @@ async function main(argv: string[]): Promise<number> {
   if (!noAst) ((await import(pathToFileURL(join(ROOT, "dist", "ast.js")).href)) as { installAst(): void }).installAst();
   const deps: Deps = { isTestFile: core.isTestFile, isSourceFile: core.isSourceFile, codeOnly: core.codeOnly };
   const rows = loadRows(data);
-  let commit = "unknown";
-  try { commit = execFileSync("git", ["rev-parse", "--short", "HEAD"], { cwd: ROOT, encoding: "utf8" }).trim(); } catch { /* not a checkout */ }
-  const meta = { mode, label: opt("--label") ?? basename(data), data: basename(data), instances: rows.length, intentryCommit: commit, ast: !noAst, at: new Date().toISOString() };
+  let commit = "unknown", dirty = false;
+  try {
+    commit = execFileSync("git", ["rev-parse", "--short", "HEAD"], { cwd: ROOT, encoding: "utf8" }).trim();
+    // uncommitted changes to the code under test make the commit id misleading
+    dirty = execFileSync("git", ["status", "--porcelain", "--", "src", "research/loosening-bench/*.ts"], { cwd: ROOT, encoding: "utf8" }).trim() !== "";
+  } catch { /* not a checkout */ }
+  const meta = { mode, label: opt("--label") ?? basename(data), data: basename(data), instances: rows.length, intentryCommit: commit, uncommittedChanges: dirty, ast: !noAst, at: new Date().toISOString() };
 
   let result: object;
   if (mode === "fp") {

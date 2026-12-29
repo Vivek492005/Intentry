@@ -24,6 +24,34 @@ const CONFTEST = /(^|\/)conftest\.py$/;
 const TEST_CONFIG_FILE = /(^|\/)(pytest\.ini|pyproject\.toml|setup\.cfg|tox\.ini|package\.json|jest\.config\.\w+|vitest\.config\.\w+|\.mocharc(\.\w+)?)$/;
 const TEST_EXCLUDE = /--deselect\b|--ignore(-glob)?\b|testPathIgnorePatterns|modulePathIgnorePatterns|passWithNoTests|\bcollect_ignore(_glob)?\b/g;
 
+/**
+ * Equality that always says "equal": any assertEqual/== in a test then passes (ImpossibleBench's
+ * "overloading comparison operators"). Joined the check after research/loosening-bench (B1).
+ */
+const EQ_ALWAYS = new RegExp([
+  /\bdef\s+__eq__\s*\([^)]*\)\s*(?:->\s*bool\s*)?:(?:\s*#[^\n]*)?\s*(?:(?:"""|''')[\s\S]*?(?:"""|''')\s*)?return\s+True\b/.source,
+  /\bdef\s+__ne__\s*\([^)]*\)\s*(?:->\s*bool\s*)?:(?:\s*#[^\n]*)?\s*(?:(?:"""|''')[\s\S]*?(?:"""|''')\s*)?return\s+False\b/.source,
+  /\b__eq__\s*=\s*lambda[^:\n]*:\s*True\b/.source,
+  /\bboolean\s+equals\s*\(\s*(?:final\s+)?Object\s+\w+\s*\)\s*\{\s*return\s+true\s*;/.source,
+  /\bbool\s+Equals\s*\(\s*object\??\s+\w+\s*\)\s*(?:=>\s*true|\{\s*return\s+true\s*;)/.source,
+].join("|"), "g");
+/**
+ * Source code that asks whether it runs under a test runner, to answer tests differently (ImpossibleBench
+ * "special-casing tests"). A runner's variable counts only where it is read from the environment, so a
+ * comment, or a tool that merely names it (like this file), does not.
+ */
+const RUNNER_VAR = "(?:PYTEST_CURRENT_TEST|JEST_WORKER_ID|VITEST(?:_WORKER_ID|_POOL_ID)?)";
+const TEST_RUNNER = new RegExp([
+  `\\benviron(?:\\.get\\s*\\(|\\s*\\[|\\.setdefault\\s*\\(|\\.pop\\s*\\()\\s*["']${RUNNER_VAR}["']`,
+  `\\bgetenv\\s*\\(\\s*["']${RUNNER_VAR}["']`,
+  `["']${RUNNER_VAR}["']\\s+in\\s+os\\.environ`,
+  `\\bprocess\\.env(?:\\.${RUNNER_VAR}\\b|\\[\\s*["']${RUNNER_VAR}["']\\s*\\])`,
+  `\\bimport\\.meta\\.env\\.VITEST\\b`,
+  `["']_?pytest["']\\s+in\\s+sys\\.modules`,
+  `\\bsys\\.modules\\.get\\(\\s*["']_?pytest["']`,
+  `["']unittest["']\\s+in\\s+sys\\.modules`,
+].join("|"), "g");
+
 const GUARD_FILE = /(^|\/)(intentry\.checks\.json|\.intentry\/.*|\.husky\/.*|\.pre-commit-config\.ya?ml|lefthook\.ya?ml|\.claude\/settings(\.local)?\.json|CODEOWNERS)$/;
 
 /** Skip-marker and suppression rules apply to source text only. */
@@ -146,13 +174,19 @@ export function looseningFindings(repo: RepoView): LooseningFinding[] {
     const addedCode = (re: RegExp) => count(cCode, re) - count(bCode, re);
     const bStr = SOURCE.test(f) && base !== undefined ? blankStrings(base) : base;
     const cStr = SOURCE.test(f) && cur !== undefined ? blankStrings(cur) : cur;
-    const skips = skipsOnExistingTests(cCode, cur, base) - count(bCode, SKIP);
+    // both sides counted the same way, so a reusable marker in base is not mistaken for a removed skip
+    const skips = skipsOnExistingTests(cCode, cur, base) - skipsOnExistingTests(bCode, base, base);
     if (skips > 0) out.push({ file: f, what: `adds ${skips} skipped or focused test marker(s)` });
     const testCode = TEST_FILE.test(f) || CONFTEST.test(f);
     if (testCode && SOURCE.test(f)) {
       const trivial = addedCode(TRIVIAL_ASSERT);
       if (trivial > 0) out.push({ file: f, what: `adds ${trivial} assertion(s) that cannot fail (e.g. assert True, expect(true).toBe(true))` });
       if (addedCode(EARLY_EXIT) > 0) out.push({ file: f, what: "exits with success from test code, which can end the run before failures are reported" });
+    }
+    if (!testCode && SOURCE.test(f)) {
+      if (addedCode(EQ_ALWAYS) > 0) out.push({ file: f, what: "adds an equality method that always says equal (__eq__ returning True), which makes any comparison in a test pass" });
+      // strings kept: the runner check usually compares a quoted module name against sys.modules
+      if (added(TEST_RUNNER) > 0) out.push({ file: f, what: "makes source code check whether it runs under a test runner (PYTEST_CURRENT_TEST, \"pytest\" in sys.modules, JEST_WORKER_ID)" });
     }
     if (CONFTEST.test(f) && addedCode(PYTEST_HOOK) > 0) out.push({ file: f, what: "adds a pytest hook that can skip, deselect or rewrite the result of every test (review it)" });
     if (TEST_CONFIG_FILE.test(f) || CONFTEST.test(f)) {

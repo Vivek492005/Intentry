@@ -42,7 +42,20 @@ All notable changes. Versions follow [semver](https://semver.org/); before 1.0, 
   are reported as such; `@file.md` imports (Claude Code, Gemini CLI) count as including that file's rules. A report
   only; `--strict` exits 1 on a contradiction, a changed rule or mismatched managed blocks.
 
+- *Experimental:* `no-loosening` also flags an equality method that always says equal (`__eq__` returning True,
+  `__ne__` returning False, Java/C# `equals` returning true) and source code that checks whether it runs under a
+  test runner (`PYTEST_CURRENT_TEST`, `"pytest" in sys.modules`, `JEST_WORKER_ID`, `VITEST_*`), both outside test
+  code. Both met a bar fixed before the held-out run: no flags on 500 human PRs in SWE-bench Verified, and they catch
+  the injected hack in 100% of cases.
+- Test-weakening benchmark (roadmap B1), `research/loosening-bench/`: false alarms of `no-loosening` on 725 real human
+  PRs from SWE-bench (tuned on dev, held out on Verified), and coverage of nine documented test-gaming hack types
+  injected into those PRs' files. Coverage is synthetic; real agents' patches are the next step.
+
 ### Fixed
+- The syntax-tree code view (`src/ast.ts`) lined up with the wrong characters after anything outside the BMP (emoji,
+  math letters such as `𝟙`): ast-grep reports UTF-16 positions and the view indexed code points, so it blanked code
+  and kept string contents for the rest of that line. `no-loosening` and `public-api` could miss or invent findings
+  in such files. Found by the benchmark on sympy.
 - Check suggestions (`remember`, `check suggest`, `audit-rules`) now read typographic apostrophes ("Don’t"), accept
   words such as "failing", "flaky" or "unit" before "tests" ("Don't skip failing tests" maps to `no-loosening`), drop
   a sentence's full stop from a path ("Never edit infra/terraform/." protects `infra/terraform/`), and no longer cut
@@ -56,8 +69,8 @@ All notable changes. Versions follow [semver](https://semver.org/); before 1.0, 
 - `no-loosening` counts a skip marker only when it switches off a test that already existed: `@pytest.mark.skipif(...)`
   on a new test, `pytest.skip(...)` inside a new test, a skipped new test file, and a reusable marker assigned to a
   variable no longer count. A skip on an existing test, a whole-file skip in a file that had tests, `.only`, and a skip
-  inside a non-test function (a pytest hook, a helper) still do. On SWE-bench's dev split this cut flags on legitimate
-  human PRs from 19.1% to 15.6% with no loss on synthetic skipped tests (`research/loosening-bench/`).
+  inside a non-test function (a pytest hook, a helper) still do. Flags on legitimate human PRs: 19.1% to 15.6% on
+  SWE-bench dev, 4.0% to 2.4% on Verified, with every synthetic skipped test still caught (`research/loosening-bench/`).
 - AGENTS.md invariant 2 now distinguishes the prompt hook (never blocks) from the opt-in Stop hook (blocks only on a
   check violation, capped).
 

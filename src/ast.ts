@@ -54,12 +54,14 @@ export function astCode(path: string, text: string): string | undefined {
     if (root.find({ rule: { kind: "ERROR" } })) return undefined; // half-parsed: trust the regex view instead
     const kinds = lang === "python" ? ["comment", "string_content"] : ["comment", "string_fragment", "regex_pattern"];
     const nodes = root.findAll({ rule: { any: kinds.map((kind) => ({ kind })) } });
-    const chars = [...text]; // code points, which is how the parser counts
+    // ast-grep positions count UTF-16 code units (JS string indexes), not code points: indexing by
+    // code point shifted the blanking after any character outside the BMP (emoji, math letters).
+    const units = text.split("");
     for (const n of nodes) {
       const { start, end } = n.range();
-      for (let i = start.index; i < end.index; i++) if (chars[i] !== "\n" && chars[i] !== "\r") chars[i] = " ".repeat(chars[i]!.length); // keep UTF-16 length
+      for (let i = start.index; i < end.index; i++) if (units[i] !== "\n" && units[i] !== "\r") units[i] = " ";
     }
-    return chars.join("");
+    return units.join("");
   } catch {
     return undefined;
   }

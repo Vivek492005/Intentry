@@ -26,6 +26,15 @@ describe("syntax-tree code view", () => {
     expect(out).not.toMatch(/expect\(x\)/);
   });
 
+  it("lines up with characters outside the BMP (found by the B1 benchmark on sympy)", () => {
+    // ast-grep counts UTF-16 units; counting code points shifted the blanking into the code after "𝟙"
+    const ts = "expect(f('\u{1D7D9}a')).toBe('b')\n";
+    expect(astCode("a.test.ts", ts)).toBe("expect(f('   ')).toBe(' ')\n");
+    const py = 'def test_a():\n    assert f("w\u{1D7D9}") == ("w", ["\u{1D7D9}"])\n';
+    const out = astCode("tests/test_a.py", py);
+    if (out !== undefined) expect(out).toBe('def test_a():\n    assert f("   ") == (" ", ["  "])\n'); // undefined if the Python grammar did not load
+  });
+
   it("gives up on files that do not parse, so the regex view is used", () => {
     expect(astCode("a.test.ts", "it('a', () => { expect(1).toBe(1)\n")).toBeUndefined();
   });

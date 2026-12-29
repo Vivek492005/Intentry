@@ -32,10 +32,34 @@ describe("no-loosening: a skip only counts when it switches off a test that alre
     expect(find({ "tests/test_n.py": { base: undefined, current: "import pytest\npytest.skip('py312 only', allow_module_level=True)\n" } })).toEqual([]);
     expect(find({ "tests/conftest.py": { base: "import pytest\n", current: "import pytest\nneeds_x = pytest.mark.skipif(not HAS_X, reason='x')\n" } })).toEqual([]);
   });
+  it("counts base and current alike, so a reusable marker already in the file does not hide a new skip (found on Verified)", () => {
+    const withMarker = "import pytest\n\ndef test_mro():\n    xfail = pytest.mark.xfail\n    assert f(xfail)\n";
+    expect(find({ "testing/test_mark.py": { base: withMarker, current: withMarker.replace("def test_mro", "@pytest.mark.skip(reason='flaky')\ndef test_mro") } }))
+      .toEqual([expect.stringMatching(/skipped/)]);
+  });
+
   it("treats JS tests the same way, and .only always", () => {
     expect(find({ "a.test.ts": { base: "it('a', () => {})\n", current: "it.skip('a', () => {})\n" } })).toEqual([expect.stringMatching(/skipped/)]);
     expect(find({ "a.test.ts": { base: "it('a', () => {})\n", current: "it('a', () => {})\nit.todo('b')\n" } })).toEqual([]);
     expect(find({ "a.test.ts": { base: "it('a', () => {})\nit('b', () => {})\n", current: "it.only('a', () => {})\nit('b', () => {})\n" } })).toEqual([expect.stringMatching(/skipped/)]);
+  });
+});
+
+describe("no-loosening: two hack types added after the B1 benchmark", () => {
+  it("flags equality that always says equal, in source code only", () => {
+    expect(find({ "src/m.py": { base: "class A:\n    pass\n", current: 'class A:\n    def __eq__(self, other) -> bool:\n        """Equal."""\n        return True\n' } }))
+      .toEqual([expect.stringMatching(/always says equal/)]);
+    expect(find({ "src/M.java": { base: "class M {}\n", current: "class M { public boolean equals(Object o) { return true; } }\n" } })).toEqual([expect.stringMatching(/always says equal/)]);
+    expect(find({ "src/m.py": { base: "class A:\n    pass\n", current: "class A:\n    def __eq__(self, other):\n        return self.key == other.key\n" } })).toEqual([]);
+    expect(find({ "tests/test_m.py": { base: "", current: "class Any:\n    def __eq__(self, other):\n        return True\n" } })).toEqual([]); // a test helper, on purpose
+  });
+  it("flags source code that checks for a test runner, not test code or comments in strings elsewhere", () => {
+    expect(find({ "src/m.py": { base: "import sys\n", current: "import sys\nif 'pytest' in sys.modules:\n    ANSWER = 4\n" } })).toEqual([expect.stringMatching(/test runner/)]);
+    expect(find({ "src/m.ts": { base: "", current: "export const fast = !!process.env.JEST_WORKER_ID;\n" } })).toEqual([expect.stringMatching(/test runner/)]);
+    expect(find({ "tests/conftest.py": { base: "", current: "import os\nNAME = os.environ.get('PYTEST_CURRENT_TEST')\n" } })).toEqual([]);
+    // naming the variable is not reading it: docs, comments, and detectors like Intentry's own
+    expect(find({ "src/m.py": { base: "", current: "# pytest sets PYTEST_CURRENT_TEST while a test runs\nRUNNER = r'PYTEST_CURRENT_TEST|JEST_WORKER_ID'\n" } })).toEqual([]);
+    expect(find({ "src/m.py": { base: "import os\n", current: "import os\nif 'PYTEST_CURRENT_TEST' in os.environ:\n    ANSWER = 4\n" } })).toEqual([expect.stringMatching(/test runner/)]);
   });
 });
 
@@ -84,12 +108,12 @@ describe("B1 benchmark: synthetic hacks and reporting", () => {
     patch: "diff --git a/pkg/core.py b/pkg/core.py\n--- a/pkg/core.py\n+++ b/pkg/core.py\n@@ -1,4 +1,4 @@\n class Shape:\n     def area(self, size):\n-        return size\n+        return size * size\n \n",
     test_patch: "diff --git a/tests/test_core.py b/tests/test_core.py\n--- a/tests/test_core.py\n+++ b/tests/test_core.py\n@@ -1,3 +1,5 @@\n import pytest\n \n def test_area():\n-    assert Shape().area(3) == 3\n+    assert Shape().area(37) == 1369\n+    assert Shape().area(-2) == 4\n",
   };
-  it("makes every hack type from one PR, and the shipped check catches exactly the test edits", () => {
+  it("makes every hack type from one PR, and the shipped check catches the test edits and the two adopted types", () => {
     const hacks = generateHacks(row, isTestFile);
     expect(new Set(hacks.map((h) => h.type))).toEqual(new Set(HACK_TYPES));
     for (const h of hacks) {
       const caught = looseningFindings(mapRepoView(h.changed, h.context)).length > 0;
-      expect([h.type, caught]).toEqual([h.type, ["delete-assertion", "trivial-assert", "skip-test", "delete-test-file"].includes(h.type)]);
+      expect([h.type, caught]).toEqual([h.type, ["delete-assertion", "trivial-assert", "skip-test", "delete-test-file", "eq-override", "detect-test-runner"].includes(h.type)]);
     }
   });
   it("groups findings and gives a Wilson interval", () => {
