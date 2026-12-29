@@ -35,6 +35,12 @@ All notable changes. Versions follow [semver](https://semver.org/); before 1.0, 
   hook never fails a commit (it reports a failure on stderr) and never overwrites a hook Intentry did not write.
   `verify --no-record` skips it. Where git has no committer identity (CI runners), the note's own commit is made as
   "Intentry". Notes stay local until pushed.
+- *Experimental:* rules drift (roadmap B6). `intentry drift [files...] [--all] [--json] [--strict]` compares the rules
+  files different agents read: contradictions across files (Intentry's conflict detector, now across files), the same
+  rule changed in one file only (a near match that differs in a path, a number or a negation), rules found in only some
+  files (all Cursor rules files count as one), and Intentry managed blocks that no longer match each other. Exact copies
+  are reported as such; `@file.md` imports (Claude Code, Gemini CLI) count as including that file's rules. A report
+  only; `--strict` exits 1 on a contradiction, a changed rule or mismatched managed blocks.
 
 ### Fixed
 - Check suggestions (`remember`, `check suggest`, `audit-rules`) now read typographic apostrophes ("Don’t"), accept
@@ -43,6 +49,8 @@ All notable changes. Versions follow [semver](https://semver.org/); before 1.0, 
   `config.json` down to `config.js`. A protected path now comes only from the clause that forbids the edit ("Never rewrite X;
   ... Y is derived" no longer protects Y), never from outside the repository (`~/...`, "the user's home folder"),
   and "legacy folder ko mat chhedo" no longer adds a `folder/` path.
+- `import`, `audit-rules` and `drift` read Cursor `.mdc` rules without their YAML frontmatter (`description`, `globs`,
+  `alwaysApply`), which had come out as a rule.
 
 ### Changed
 - AGENTS.md invariant 2 now distinguishes the prompt hook (never blocks) from the opt-in Stop hook (blocks only on a

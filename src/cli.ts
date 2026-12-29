@@ -11,7 +11,7 @@ import {
   updateItem, ledgerPathFor, readLedger, itemsAt, staleItems, historyOf, isUsable, extractFacts, extractFactsLLM, dedupeFacts,
   suggestCheck, runChecks, selfTestChecks, renderSelfTest, selfTestExitCode, ecosystemsOf,
   startShadow, addHits, labelHit, promotionDecision, promote, rolloutSummary, renderRollout, backtest, backtestHitsToRollout, shadowHitKey, DEFAULT_MIN_PRECISION, makeWaiver, revokeWaiver, renderWaivers, waiverState, proposeRenames, renderRenames, attribute, outcomeEntries, agentReport, renderAgentReport, buildReceipt, renderReceipt, abConfig, abResults, renderAbReport, abEligible, strategyPriors, verifyPatch, embedderFromEnv, semanticSims,
-  buildRecord, unverifiedRecord, renderRecord, recordSummary,
+  buildRecord, unverifiedRecord, renderRecord, recordSummary, detectDrift, renderDrift,
   findHidden, describeHidden, stripHidden, suspiciousPhrases, auditRules, renderAudit, type AuditReport, type ExistingCheck,
   type ChatMessage, type CompileOutput, type CheckSpec, type ContextItem, type StoreData, type EmbedCache,
 } from "./core/index.js";
@@ -77,6 +77,8 @@ Checks and verification
   intentry checks rollout [--json]          checks in shadow mode, their hits and precision
   intentry audit-rules [files...] [--write] [--all] [--json]   which rules in AGENTS.md, CLAUDE.md, .cursor/rules, ... a check can verify;
                                             --write adds those checks to intentry.checks.json in shadow mode (warn only)
+  intentry drift    [files...] [--all] [--json] [--strict]   rules that contradict or differ between AGENTS.md, CLAUDE.md,
+                                            GEMINI.md, Cursor, Copilot and Windsurf rules (--strict: exit 1 on a contradiction)
   intentry record   [<commit>] [--dry-run] [--force] [--json]   replay the checks for a commit and attach the record as a git note
   intentry record   show [<commit>] [--json] | list [--commits 20] [--json]   what each commit was held to, and the verdict
   intentry verify   [--base REF] [--staged] [--checks-file F] [--json] [--markdown F] [--sarif F] [--annotations] [--no-commands] [--no-record]
@@ -962,6 +964,15 @@ export async function run(argv: string[], io: IO = { out: (s) => console.log(s),
         } catch { /* ignore */ }
         io.out("\nNext: restart your agent, then run `intentry doctor --live` to confirm it is connected.");
         return 0;
+      }
+      case "drift": {
+        // rules files that different agents read, compared with each other (B6); a report only
+        const root = gitRoot(cwd) ?? cwd;
+        const files = rest.length ? rest.map((f) => resolve(f)) : findRulesFiles(root);
+        if (!files.length) { io.out(NO_RULES_FILES); return 0; }
+        const report = detectDrift(files.map((f) => ({ path: rel(root, f), text: readSource(f) })));
+        io.out(v.json ? JSON.stringify(report, null, 2) : renderDrift(report, { all: !!v.all }));
+        return v.strict && (report.conflicts.length || report.diverged.length || report.managedBlocksDiffer) ? 1 : 0;
       }
       case "audit-rules": {
         const root = gitRoot(cwd) ?? cwd;

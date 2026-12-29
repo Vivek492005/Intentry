@@ -63,7 +63,8 @@ function blocks(md: string): Block[] {
 export function extractFacts(text: string): Fact[] {
   // rules come out as the visible text: hidden Unicode (and a byte-order mark) is dropped here, and the
   // caller warns about the file (A4); addItem would refuse a rule that still carried it
-  const clean = stripHidden(text).replace(BLOCK, "").replace(/```[\s\S]*?```/g, " ");
+  // YAML frontmatter (Cursor .mdc rules: description, globs, alwaysApply) is settings, not rules
+  const clean = stripHidden(text).replace(/^\uFEFF?---\r?\n[\s\S]*?\r?\n---[ \t]*(\r?\n|$)/, "").replace(BLOCK, "").replace(/```[\s\S]*?```/g, " ");
   const out: Fact[] = [];
   for (const b of blocks(clean)) {
     const plain = stripInlineMarkdown(b.text).replace(/\s+/g, " ").trim();

@@ -28,6 +28,7 @@ export * from "./abtest.js";
 export * from "./extract.js";
 export * from "./audit.js";
 export * from "./commitrecord.js";
+export * from "./drift.js";
 export * from "./learn.js";
 export * from "./embed.js";
 export * from "./validity.js";
