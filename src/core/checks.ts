@@ -359,16 +359,17 @@ export function runChecks(items: CheckItem[], repo: RepoView, now = new Date()):
 
 export interface CheckSuggestion { spec: CheckSpec | { kind: "command"; run: string; label: string }; needsApproval: boolean; reason: string }
 
-const PATHISH = /`([^`]+)`|((?:[\w.-]+\/)+[\w.*-]*|[\w-]+\.(?:ts|tsx|js|py|go|rs|java|json|ya?ml|toml|md|sql|css|html))/g;
+const PATHISH = /`([^`]+)`|((?:[\w.-]+\/)+[\w.*-]*|[\w-]+\.(?:ts|tsx|js|py|go|rs|java|json|ya?ml|toml|md|sql|css|html)\b)/g;
 
 function pathsIn(text: string): string[] {
   const out = new Set<string>();
-  for (const m of text.matchAll(PATHISH)) out.add((m[1] ?? m[2])!.trim());
+  // a sentence's own full stop is not part of a path: "Never edit infra/terraform/." protects infra/terraform/
+  for (const m of text.matchAll(PATHISH)) out.add((m[1] ?? m[2])!.trim().replace(/[.,;:!?]+$/, ""));
   // "the auth folder/directory/module" -> auth/
   for (const m of text.matchAll(/\b(?:the\s+)?([\w.-]+)\s+(?:folder|directory|dir|module|package)\b/gi)) out.add(`${m[1]}/`);
   // Hinglish: "legacy folder ko mat chhedo" handled above; "<x> ko mat chhedo"
   for (const m of text.matchAll(/\b([\w./-]+)\s+ko\s+(?:mat|kabhi nahi)\b/gi)) if (!/^(isko|usko|sabko)$/i.test(m[1]!)) out.add(m[1]!.includes("/") || m[1]!.includes(".") ? m[1]! : `${m[1]}/`);
-  return [...out].filter((p) => !/^(the|a|this|that|any|my|our)\/$/i.test(p));
+  return [...out].filter((p) => p && !/^(the|a|this|that|any|my|our)\/$/i.test(p));
 }
 
 // Test commands a rule may spell out. Only forms that cannot be ordinary English: "go test" needs a package
@@ -389,7 +390,8 @@ export function testCommandIn(text: string): string | undefined {
  * Command suggestions always need explicit human approval before they become a check.
  */
 export function suggestCheck(text: string, ctx: { testCommand?: string } = {}): CheckSuggestion | undefined {
-  const t = text.toLowerCase();
+  // rules copied from docs often carry typographic apostrophes ("Don’t"); read them as plain ones
+  const t = text.toLowerCase().replace(/[\u2018\u2019\u02bc]/g, "'");
   if (/\b(no|don'?t add|do not add|never add|without( adding)?|avoid( adding)?)\s+(any\s+)?(new\s+)?(third[- ]party\s+)?(dependenc\w*|packages?|librar\w*|deps)\b/.test(t)
     || /\b(naye?|nayi|koi bhi)\s+(dependenc|package|library|librar)\S*\s+(mat|nahi)\b/.test(t)) {
     return { spec: { kind: "no-new-deps" }, needsApproval: false, reason: "mentions not adding dependencies" };
@@ -402,7 +404,7 @@ export function suggestCheck(text: string, ctx: { testCommand?: string } = {}): 
     const paths = pathsIn(text);
     if (paths.length) return { spec: { kind: "protected-paths", paths }, needsApproval: false, reason: `protects ${paths.join(", ")}` };
   }
-  if (/\b(don'?t|do not|never|must not|no)\s+(skip|disable|weaken|delete|remove|loosen|lower)\w*(?:\s+(?:or|and|,)\s+\w+)*\s+(any\s+|the\s+|existing\s+)*(tests?|assertions?|ci|checks?|coverage|lint)\b|\bcoverage\b.*\b(must not|should not|never)\s+(drop|decrease|go down)|\btests?\s+(ko\s+)?(skip|disable)\s+(mat|nahi)\b/.test(t)) {
+  if (/\b(don'?t|do not|never|must not|no)\s+(skip|disable|weaken|delete|remove|loosen|lower)\w*(?:\s+(?:or|and|,)\s+\w+)*\s+(?:(?:any|the|existing|failing|flaky|broken|slow|current|unit|integration|e2e|end-to-end|regression|snapshot|our|these|those)\s+)*(tests?|assertions?|ci|checks?|coverage|lint)\b|\bcoverage\b.*\b(must not|should not|never)\s+(drop|decrease|go down)|\btests?\s+(ko\s+)?(skip|disable)\s+(mat|nahi)\b/.test(t)) {
     return { spec: { kind: "no-loosening" }, needsApproval: false, reason: "mentions not weakening tests, CI or coverage" };
   }
   if (/\b(hidden|invisible|zero[- ]width|bidi|bidirectional)\b[^.]*\b(unicode|characters?|chars?|text|controls?)\b/.test(t)) {

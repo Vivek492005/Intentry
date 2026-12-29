@@ -1,7 +1,7 @@
 import { VERSION } from "./version.js";
 import { isMain } from "./ismain.js";
 import { parseArgs } from "node:util";
-import { existsSync, readFileSync, writeFileSync, accessSync, constants, mkdirSync, readdirSync, unlinkSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync, accessSync, constants, mkdirSync, readdirSync, unlinkSync, renameSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
@@ -11,7 +11,7 @@ import {
   updateItem, ledgerPathFor, readLedger, itemsAt, staleItems, historyOf, isUsable, extractFacts, extractFactsLLM, dedupeFacts,
   suggestCheck, runChecks, selfTestChecks, renderSelfTest, selfTestExitCode, ecosystemsOf,
   startShadow, addHits, labelHit, promotionDecision, promote, rolloutSummary, renderRollout, backtest, backtestHitsToRollout, shadowHitKey, DEFAULT_MIN_PRECISION, makeWaiver, revokeWaiver, renderWaivers, waiverState, proposeRenames, renderRenames, attribute, outcomeEntries, agentReport, renderAgentReport, buildReceipt, renderReceipt, abConfig, abResults, renderAbReport, abEligible, strategyPriors, verifyPatch, embedderFromEnv, semanticSims,
-  findHidden, describeHidden, stripHidden, suspiciousPhrases,
+  findHidden, describeHidden, stripHidden, suspiciousPhrases, auditRules, renderAudit, type AuditReport, type ExistingCheck,
   type ChatMessage, type CompileOutput, type CheckSpec, type ContextItem, type StoreData, type EmbedCache,
 } from "./core/index.js";
 import { instructionFiles, scanTargets, fixFile, renderScan, lintItems, renderLint, wordingHints } from "./scan.js";
@@ -73,6 +73,8 @@ Checks and verification
                                             prove each check catches the violations it claims to
   intentry checks backtest [--commits 50] [--id X] [--json]   replay checks over past commits; hits become evidence
   intentry checks rollout [--json]          checks in shadow mode, their hits and precision
+  intentry audit-rules [files...] [--write] [--all] [--json]   which rules in AGENTS.md, CLAUDE.md, .cursor/rules, ... a check can verify;
+                                            --write adds those checks to intentry.checks.json in shadow mode (warn only)
   intentry verify   [--base REF] [--staged] [--checks-file F] [--json] [--markdown F] [--sarif F] [--annotations] [--no-commands] [--no-record]
 
 Briefs
@@ -122,6 +124,35 @@ function parseTtl(ttl: string, now = new Date()): string {
   return new Date(now.getTime() + ms).toISOString();
 }
 const short = (id: string) => id.slice(0, 11);
+
+const NO_RULES_FILES = "No rules files found (looked for AGENTS.md, CLAUDE.md, GEMINI.md, .cursorrules, .cursor/rules/*, .github/copilot-instructions.md, .windsurfrules).";
+
+/** The raw checks file, or undefined when there is none. Throws when it exists but is not one (never overwrite it). */
+function readChecksFileRaw(path: string): { version: 1; checks: any[]; [k: string]: unknown } | undefined {
+  if (!existsSync(path)) return undefined;
+  let j: any;
+  try { j = JSON.parse(readFileSync(path, "utf8")); } catch { j = undefined; }
+  if (j?.version !== 1 || !Array.isArray(j.checks)) throw new Error(`${path} is not a valid Intentry checks file; refusing to change it. Fix or remove it, then re-run.`);
+  return j;
+}
+
+/** Audit the given rules files against the checks the project already has: stored rules with checks, and the checks file. */
+function auditProject(root: string, files: string[], storePath: string, checksFile: string, warn: (s: string) => void = () => {}): AuditReport {
+  const texts = files.map((f) => {
+    const text = readSource(f);
+    const hidden = findHidden(text, { bomOk: true });
+    if (hidden.length) warn(`warning: ${rel(root, f)} contains ${describeHidden(hidden)}; the audit reads it without them. Inspect it with: intentry scan ${rel(root, f)}`);
+    return { path: rel(root, f), text };
+  });
+  const existing: ExistingCheck[] = [];
+  try {
+    for (const i of loadStore(storePath).items) if (i.type === "constraint" && i.check && isUsable(i)) existing.push({ id: short(i.id), text: i.text, check: i.check });
+  } catch { /* no readable store: only the checks file counts */ }
+  try {
+    for (const c of readChecksFileRaw(checksFile)?.checks ?? []) if (c && typeof c.id === "string" && c.check && typeof c.check.kind === "string") existing.push({ id: c.id, text: c.text, check: c.check });
+  } catch (e) { warn(`warning: ${(e as Error).message}`); }
+  return auditRules(texts, { existing, testCommand: detectTestCommand(root) });
+}
 /**
  * The project a store's rules are about, for guessing its test command: the repository holding the store's
  * `.intentry/` folder. Only a store elsewhere (INTENTRY_STORE pointing at a loose file) falls back to the
@@ -190,7 +221,7 @@ export async function run(argv: string[], io: IO = { out: (s) => console.log(s),
       kind: { type: "string" }, paths: { type: "string" }, preset: { type: "string" }, lockfiles: { type: "boolean" }, learnings: { type: "string" }, at: { type: "string" }, "log-loads": { type: "boolean" }, "stop-checks": { type: "boolean" }, to: { type: "string" }, sarif: { type: "string" }, annotations: { type: "boolean" }, run: { type: "string" }, label: { type: "string" },
       base: { type: "string" }, staged: { type: "boolean" }, "checks-file": { type: "string" }, markdown: { type: "string" }, "no-record": { type: "boolean" }, "no-commands": { type: "boolean" }, strict: { type: "boolean" }, verbose: { type: "boolean" },
       until: { type: "string" }, share: { type: "string" }, "min-per-arm": { type: "string" }, "yes-withhold-rules": { type: "boolean" }, off: { type: "boolean" }, commands: { type: "boolean" }, days: { type: "string" }, reason: { type: "string" }, "all-files": { type: "boolean" }, shadow: { type: "boolean" }, "min-precision": { type: "string" }, force: { type: "boolean" }, commits: { type: "string" }, id: { type: "string" },
-      query: { type: "string" }, tail: { type: "string" }, map: { type: "boolean" }, version: { type: "boolean", short: "v" }, fix: { type: "boolean" }, reveal: { type: "boolean" },
+      query: { type: "string" }, tail: { type: "string" }, map: { type: "boolean" }, version: { type: "boolean", short: "v" }, fix: { type: "boolean" }, reveal: { type: "boolean" }, write: { type: "boolean" },
     },
   });
   const [cmd, ...rest] = positionals;
@@ -843,7 +874,46 @@ export async function run(argv: string[], io: IO = { out: (s) => console.log(s),
           io.out(h.status === "refused" ? `skipped  ${h.path} (an existing pre-commit hook is not Intentry's; add \`${command} verify --staged\` to it yourself)` : `${h.status === "installed" ? "updated " : "ok      "} ${h.path}`);
         }
         if (v.codex) io.out("\n" + codexInstructions({ mode, distDir }, { stopChecks: !!v["stop-checks"] }));
+        try {
+          // a hint only: which of the user's own rules a check could verify; init never fails because of it
+          const rf = findRulesFiles(cwd);
+          if (rf.length) {
+            const a = auditProject(cwd, rf, storePath, checksFileFor(cwd));
+            const can = a.counts.checkable + a.counts["needs-approval"] + a.counts["already-checked"];
+            if (a.counts.total) io.out(`\nYour rules files have ${a.counts.total} rule${a.counts.total === 1 ? "" : "s"}; ${can} can be checked by Intentry${a.counts["already-checked"] ? ` (${a.counts["already-checked"]} already ${a.counts["already-checked"] === 1 ? "is" : "are"})` : ""}. See: intentry audit-rules`);
+          }
+        } catch { /* ignore */ }
         io.out("\nNext: restart your agent, then run `intentry doctor --live` to confirm it is connected.");
+        return 0;
+      }
+      case "audit-rules": {
+        const root = gitRoot(cwd) ?? cwd;
+        const files = rest.length ? rest.map((f) => resolve(f)) : findRulesFiles(root);
+        if (!files.length) { io.out(NO_RULES_FILES); return 0; }
+        const checksFile = v["checks-file"] ? resolve(v["checks-file"]) : checksFileFor(root);
+        // --write must not touch a checks file it cannot read: fail before printing anything
+        const raw = v.write ? readChecksFileRaw(checksFile) : undefined;
+        const report = auditProject(root, files, storePath, checksFile, v.json ? io.err : io.out);
+        let added = 0;
+        if (v.write) {
+          const f = raw ?? { version: 1 as const, checks: [] as any[] };
+          const have = new Set(f.checks.map((c: any) => c?.id));
+          const add = report.proposals.filter((p) => !have.has(p.id));
+          if (add.length) {
+            f.checks.push(...add.map((p) => ({ id: p.id, text: redact(p.text).text, check: p.check, rollout: p.rollout })));
+            const tmp = `${checksFile}.${process.pid}.tmp`;
+            writeFileSync(tmp, JSON.stringify(f, null, 2) + "\n");
+            renameSync(tmp, checksFile);
+            added = add.length;
+          }
+        }
+        if (v.json) { io.out(JSON.stringify(report, null, 2)); return 0; }
+        io.out(renderAudit(report, { all: !!v.all, hint: !v.write }));
+        if (v.write) {
+          io.out(added
+            ? `\nadded ${added} check(s) to ${rel(root, checksFile)} in shadow mode: they warn, never block. Commit the file so CI and the hooks use it. When a check has proven itself, delete its "rollout" line to make it block.`
+            : `\nNothing to add to ${rel(root, checksFile)}.`);
+        }
         return 0;
       }
       case "scan": {

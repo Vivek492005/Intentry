@@ -16,6 +16,20 @@ All notable changes. Versions follow [semver](https://semver.org/); before 1.0, 
   other hooks; never the user-global `~/.codex`). Codex's Stop protocol matches Claude Code's, so the same hook binary
   answers it; `--agent codex` labels its log entries. Codex loads project hooks only in trusted projects and after the
   user reviews each hook with `/hooks`; it has no continuation limit of its own, so Intentry's 2-round cap applies.
+- *Experimental:* rules audit (roadmap A5). `intentry audit-rules [files...]` reads the project's hand-written rules
+  files (AGENTS.md, CLAUDE.md, GEMINI.md, .cursorrules, .cursor/rules, Copilot and Windsurf rules) and sorts each rule
+  into: a check can verify it, an existing check (stored or in `intentry.checks.json`) already does, it needs a command
+  check a human must approve, or advisory text. A rule repeated across files counts once. `--write` adds one shadow-mode
+  entry per distinct check to `intentry.checks.json` (stable ids, so a second run adds nothing; refuses a file that is
+  not valid JSON); command checks are never written. `--json` for scripts, `--all` lists every advisory rule.
+  `intentry init` prints a one-line summary when rules files exist. Read-only by default; nothing changes what agents
+  receive.
+
+### Fixed
+- Check suggestions (`remember`, `check suggest`, `audit-rules`) now read typographic apostrophes ("Don’t"), accept
+  words such as "failing", "flaky" or "unit" before "tests" ("Don't skip failing tests" maps to `no-loosening`), drop
+  a sentence's full stop from a path ("Never edit infra/terraform/." protects `infra/terraform/`), and no longer cut
+  `config.json` down to `config.js`.
 
 ### Changed
 - AGENTS.md invariant 2 now distinguishes the prompt hook (never blocks) from the opt-in Stop hook (blocks only on a
