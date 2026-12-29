@@ -365,11 +365,14 @@ function pathsIn(text: string): string[] {
   const out = new Set<string>();
   // a sentence's own full stop is not part of a path: "Never edit infra/terraform/." protects infra/terraform/
   for (const m of text.matchAll(PATHISH)) out.add((m[1] ?? m[2])!.trim().replace(/[.,;:!?]+$/, ""));
-  // "the auth folder/directory/module" -> auth/
-  for (const m of text.matchAll(/\b(?:the\s+)?([\w.-]+)\s+(?:folder|directory|dir|module|package)\b/gi)) out.add(`${m[1]}/`);
+  // "the auth folder/directory/module" -> auth/; not words that name a place rather than a folder in the repo
+  for (const m of text.matchAll(/\b(?:the\s+)?([\w.-]+)\s+(?:folder|directory|dir|module|package)\b/gi)) {
+    if (!/^(home|user|users|system|project|repo|repository|working|current|same|parent|root|temp|tmp|this|that|any|my|our|your|their|a|the)$/i.test(m[1]!)) out.add(`${m[1]}/`);
+  }
   // Hinglish: "legacy folder ko mat chhedo" handled above; "<x> ko mat chhedo"
-  for (const m of text.matchAll(/\b([\w./-]+)\s+ko\s+(?:mat|kabhi nahi)\b/gi)) if (!/^(isko|usko|sabko)$/i.test(m[1]!)) out.add(m[1]!.includes("/") || m[1]!.includes(".") ? m[1]! : `${m[1]}/`);
-  return [...out].filter((p) => p && !/^(the|a|this|that|any|my|our)\/$/i.test(p));
+  for (const m of text.matchAll(/\b([\w./-]+)\s+ko\s+(?:mat|kabhi nahi)\b/gi)) if (!/^(isko|usko|sabko|folder|directory|dir|module|package)$/i.test(m[1]!)) out.add(m[1]!.includes("/") || m[1]!.includes(".") ? m[1]! : `${m[1]}/`);
+  // a protected-paths check sees only files in the repository: home-folder and drive paths cannot match
+  return [...out].filter((p) => p && !/^(the|a|this|that|any|my|our)\/$/i.test(p) && !/^(~|[a-z]:[\\/])/i.test(p));
 }
 
 // Test commands a rule may spell out. Only forms that cannot be ordinary English: "go test" needs a package
@@ -383,6 +386,19 @@ export function testCommandIn(text: string): string | undefined {
     if (/^[\w./-]+(\s|$)/.test(cmd) && /\btest\b/.test(cmd)) return cmd;
   }
   return RUNNER_TEST.exec(text)?.[1]?.replace(/\s+/g, " ");
+}
+
+const TOUCH = /\b(don'?t|do not|never|avoid|must not)\s+(touch|modify|edit|change|alter|delete|rewrite)\b|\b(leave|keep)\b.*\b(alone|untouched|as is)\b|\bmat\s+(chhedo|chhuo|badlo|chhedna)\b|\bread[- ]only\b/i;
+
+/** The clause around a position: text between the nearest ";" or sentence end on either side. */
+function clauseAt(text: string, index: number): string {
+  const ends = /;|[.!?](?=\s|$)/g;
+  let start = 0, end = text.length, m: RegExpExecArray | null;
+  while ((m = ends.exec(text))) {
+    if (m.index < index) start = m.index + 1;
+    else { end = m.index; break; }
+  }
+  return text.slice(start, end);
 }
 
 /**
@@ -400,8 +416,10 @@ export function suggestCheck(text: string, ctx: { testCommand?: string } = {}): 
     && /\b(keep|don'?t|do not|never|no|must|stable|same|preserve|mat)\b/.test(t)) {
     return { spec: { kind: "public-api" }, needsApproval: false, reason: "mentions keeping the public API stable" };
   }
-  if (/\b(don'?t|do not|never|avoid|must not)\s+(touch|modify|edit|change|alter|delete|rewrite)\b|\b(leave|keep)\b.*\b(alone|untouched|as is)\b|\bmat\s+(chhedo|chhuo|badlo|chhedna)\b|\bread[- ]only\b/.test(t)) {
-    const paths = pathsIn(text);
+  const touch = TOUCH.exec(text.replace(/[\u2018\u2019\u02bc]/g, "'"));
+  if (touch) {
+    // only the clause that forbids the edit names what to protect: "Never rewrite X; ... Y is derived" protects X, not Y
+    const paths = pathsIn(clauseAt(text, touch.index));
     if (paths.length) return { spec: { kind: "protected-paths", paths }, needsApproval: false, reason: `protects ${paths.join(", ")}` };
   }
   if (/\b(don'?t|do not|never|must not|no)\s+(skip|disable|weaken|delete|remove|loosen|lower)\w*(?:\s+(?:or|and|,)\s+\w+)*\s+(?:(?:any|the|existing|failing|flaky|broken|slow|current|unit|integration|e2e|end-to-end|regression|snapshot|our|these|those)\s+)*(tests?|assertions?|ci|checks?|coverage|lint)\b|\bcoverage\b.*\b(must not|should not|never)\s+(drop|decrease|go down)|\btests?\s+(ko\s+)?(skip|disable)\s+(mat|nahi)\b/.test(t)) {

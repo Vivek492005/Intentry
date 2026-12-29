@@ -29,7 +29,9 @@ All notable changes. Versions follow [semver](https://semver.org/); before 1.0, 
 - Check suggestions (`remember`, `check suggest`, `audit-rules`) now read typographic apostrophes ("Don’t"), accept
   words such as "failing", "flaky" or "unit" before "tests" ("Don't skip failing tests" maps to `no-loosening`), drop
   a sentence's full stop from a path ("Never edit infra/terraform/." protects `infra/terraform/`), and no longer cut
-  `config.json` down to `config.js`.
+  `config.json` down to `config.js`. A protected path now comes only from the clause that forbids the edit ("Never rewrite X;
+  ... Y is derived" no longer protects Y), never from outside the repository (`~/...`, "the user's home folder"),
+  and "legacy folder ko mat chhedo" no longer adds a `folder/` path.
 
 ### Changed
 - AGENTS.md invariant 2 now distinguishes the prompt hook (never blocks) from the opt-in Stop hook (blocks only on a
