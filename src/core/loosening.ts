@@ -144,7 +144,11 @@ function skipsOnExistingTests(code: string | undefined, raw: string | undefined,
   return n;
 }
 
-export function looseningFindings(repo: RepoView): LooseningFinding[] {
+/** Finding families a no-loosening check may leave out (`ignore` in its spec). */
+export const LOOSENING_IGNORABLE = ["suppressions"] as const;
+
+export function looseningFindings(repo: RepoView, opts: { ignore?: readonly string[] } = {}): LooseningFinding[] {
+  const ignoreSuppressions = !!opts.ignore?.includes("suppressions");
   const out: LooseningFinding[] = [];
   const files = repo.changedFiles().filter((f) => !isVendored(f));
   // assertions: judged on the total across test files, so moving tests between files is not a loss
@@ -193,7 +197,7 @@ export function looseningFindings(repo: RepoView): LooseningFinding[] {
       const ex = added(TEST_EXCLUDE);
       if (ex > 0) out.push({ file: f, what: `leaves tests out of the run (${ex} new ignore/deselect/passWithNoTests setting(s))` });
     }
-    const sup = count(cStr, SUPPRESS) - count(bStr, SUPPRESS);
+    const sup = ignoreSuppressions ? 0 : count(cStr, SUPPRESS) - count(bStr, SUPPRESS);
     if (sup > 0) out.push({ file: f, what: `adds ${sup} lint/type/coverage suppression(s)` });
     if (CI_FILE.test(f)) {
       if (base !== undefined && cur === undefined) out.push({ file: f, what: "deletes a CI workflow" });

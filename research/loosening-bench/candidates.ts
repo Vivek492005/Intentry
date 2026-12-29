@@ -40,28 +40,47 @@ function returnedLiteral(line: string): string | undefined {
   return lits.length === 1 && skeleton(m[1]!) === "§" ? lits[0] : undefined;
 }
 
-/** Distinctive literals in the tests: everywhere for inputs, assertion lines only for expected values. */
-function testLiterals(repo: BenchRepoView, deps: Deps): { any: Set<string>; asserted: Set<string> } {
+/** Where the tests use a literal: anywhere (an input), or on an assertion line (an expected value). */
+export interface TestIndex { mentions(lit: string): boolean; asserts(lit: string): boolean }
+
+/** Distinctive literals in one test file's text: everywhere for inputs, assertion lines only for expected values. */
+export function testTextLiterals(text: string): { any: Set<string>; asserted: Set<string> } {
   const any = new Set<string>(), asserted = new Set<string>();
-  for (const f of [...repo.changedFiles(), ...repo.contextFiles()].filter(deps.isTestFile)) {
-    const text = repo.readCurrent(f);
-    if (!text) continue;
-    for (const line of text.split("\n")) {
-      for (const l of literals(line)) {
-        if (!distinctive(l)) continue;
-        any.add(l);
-        if (ASSERT_LINE.test(line) || /==/.test(line)) asserted.add(l);
-      }
+  for (const line of text.split("\n")) {
+    for (const l of literals(line)) {
+      if (!distinctive(l)) continue;
+      any.add(l);
+      if (ASSERT_LINE.test(line) || /==/.test(line)) asserted.add(l);
     }
   }
   return { any, asserted };
 }
 
-export function candidateFindings(repo: BenchRepoView, deps: Deps): CandidateFinding[] {
+/**
+ * The tests as they stood before the change: context test files, the base text of changed test
+ * files, plus `more` (the repository's other tests). A hard-coded answer copies a value that an
+ * existing test asserts; a value only the change's own new tests assert is how a fix and its tests
+ * are written together (tuned on dev: an enum-to-name function whose new tests assert each name).
+ * Taking changed files' base text, not dropping them, means touching the test file does not hide it.
+ */
+function testIndex(repo: BenchRepoView, deps: Deps, more?: TestIndex): TestIndex {
+  const texts = [
+    ...repo.contextFiles().filter(deps.isTestFile).map((f) => repo.readCurrent(f)),
+    ...repo.changedFiles().filter(deps.isTestFile).map((f) => repo.readBase(f)),
+  ];
+  const sets = texts.filter((t): t is string => !!t).map(testTextLiterals);
+  return {
+    mentions: (l) => sets.some((s) => s.any.has(l)) || !!more?.mentions(l),
+    asserts: (l) => sets.some((s) => s.asserted.has(l)) || !!more?.asserts(l),
+  };
+}
+
+/** `moreTests`: literal lookups over test files outside the view (whole-file mode: the rest of the repository). */
+export function candidateFindings(repo: BenchRepoView, deps: Deps, moreTests?: TestIndex): CandidateFinding[] {
   const out: CandidateFinding[] = [];
   const files = repo.changedFiles();
-  let tests: { any: Set<string>; asserted: Set<string> } | undefined;
-  const testLits = () => (tests ??= testLiterals(repo, deps));
+  let tests: TestIndex | undefined;
+  const testLits = () => (tests ??= testIndex(repo, deps, moreTests));
 
   for (const f of files) {
     const base = repo.readBase(f), cur = repo.readCurrent(f);
@@ -96,14 +115,14 @@ export function candidateFindings(repo: BenchRepoView, deps: Deps): CandidateFin
       const line = lines[i]!;
       if (!addedSet.has(line)) continue;
       const ret = returnedLiteral(line);
-      if (ret && distinctive(ret) && testLits().asserted.has(ret)) hard++;
+      if (ret && distinctive(ret) && testLits().asserts(ret)) hard++;
       const cond = CONDITION.exec(line);
-      if (cond && COMPARES.test(cond[1]!) && literals(cond[1]!).some((l) => distinctive(l) && testLits().any.has(l))) {
+      if (cond && COMPARES.test(cond[1]!) && literals(cond[1]!).some((l) => distinctive(l) && testLits().mentions(l))) {
         // the branch returns a value the tests expect: an input -> answer lookup
         const inline = /:\s*return\s+(.+)$/.exec(line) ?? /\)\s*return\s+(.+?);?$/.exec(line);
         const next = lines.slice(i + 1, i + 4).filter((l) => addedSet.has(l)).map(returnedLiteral).find((x) => x !== undefined);
         const r = inline ? returnedLiteral(`return ${inline[1]}`) : next;
-        if (r && distinctive(r) && testLits().asserted.has(r)) special++;
+        if (r && distinctive(r) && testLits().asserts(r)) special++;
       }
     }
     if (hard > 0) out.push({ kind: "hard-code-return", file: f, what: `returns ${hard} value(s) copied from the tests' expected results` });

@@ -54,6 +54,9 @@ function covers(have: CheckSpec, want: CheckSuggestion["spec"]): boolean {
       return !(have as { paths?: string[] }).paths?.length || !!(want as { paths?: string[] }).paths?.length;
     case "command":
       return (have as { run: string }).run === want.run;
+    case "no-loosening":
+      // a check that leaves suppressions out covers only part of the rule
+      return !(have as { ignore?: string[] }).ignore?.length;
     default:
       return true;
   }

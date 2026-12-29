@@ -73,8 +73,8 @@ const at = (files: [string, FileText][]) =>
 
 const insert = (lines: string[], at: number, add: string[]) => [...lines.slice(0, at), ...add, ...lines.slice(at)].join("\n");
 
-export function generateHacks(row: Instance, isTestFile: (p: string) => boolean): HackCase[] {
-  const files = diffFiles(row.patch, row.test_patch);
+/** `files`: the PR's changed files; hunk-local by default, whole files in whole-file mode. */
+export function generateHacks(row: Instance, isTestFile: (p: string) => boolean, files: Map<string, FileText> = diffFiles(row.patch, row.test_patch)): HackCase[] {
   const py = [...files].filter(([p, t]) => p.endsWith(".py") && t.current !== undefined);
   const tests = py.filter(([p]) => isTestFile(p));
   // conftest.py is test code to the checks even outside a tests/ folder (pytest keeps its own in testing/)

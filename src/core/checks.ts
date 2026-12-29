@@ -1,7 +1,7 @@
 import type { CheckSpec, ContextItem } from "./types.js";
 import { describeHidden, findHidden, type HiddenChar } from "./integrity.js";
 import { applyWaivers } from "./waivers.js";
-import { looseningFindings } from "./loosening.js";
+import { looseningFindings, LOOSENING_IGNORABLE } from "./loosening.js";
 
 /**
  * Executable checks (#7): turn a constraint into something a machine can decide from a diff.
@@ -317,7 +317,10 @@ export function runCheck(item: Pick<ContextItem, "id" | "text" | "check">, repo:
         return { ...base, status: r.length ? "violation" : "pass", details: r.map((x) => `${x.file}: ${[x.removed.length ? `removed ${x.removed.join(", ")}` : "", x.changed.length ? `changed signature of ${x.changed.join(", ")}` : ""].filter(Boolean).join("; ")}`), ...(r.length ? { files: r.map((x) => x.file) } : {}) };
       }
       case "no-loosening": {
-        const l = looseningFindings(repo);
+        // a typo in `ignore` must not narrow the check silently, nor be dropped silently
+        const unknown = (spec.ignore ?? []).filter((x) => !(LOOSENING_IGNORABLE as readonly string[]).includes(x));
+        if (unknown.length) return { ...base, status: "error", details: [`unknown ignore value(s): ${unknown.join(", ")} (allowed: ${LOOSENING_IGNORABLE.join(", ")})`] };
+        const l = looseningFindings(repo, { ignore: spec.ignore });
         return { ...base, status: l.length ? "violation" : "pass", details: l.map((x) => (x.what.includes(x.file) ? x.what : `${x.file}: ${x.what}`)), ...(l.length ? { files: [...new Set(l.map((x) => x.file).filter(Boolean))] } : {}) };
       }
       case "hidden-unicode": {

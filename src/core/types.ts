@@ -9,7 +9,8 @@ export type CheckSpec =
   | { kind: "no-new-deps"; /** also count packages new to a lockfile (transitive dependencies) */ lockfiles?: boolean }
   | { kind: "protected-paths"; paths: string[] }
   | { kind: "public-api"; paths?: string[] }
-  | { kind: "no-loosening" }
+  /** `ignore: ["suppressions"]` leaves out new lint/type/coverage suppressions (a human narrows the check this way) */
+  | { kind: "no-loosening"; ignore?: "suppressions"[] }
   /** hidden Unicode added to agent instruction files (or to `paths`, e.g. ["**"] for all files) */
   | { kind: "hidden-unicode"; paths?: string[] }
   | { kind: "command"; run: string; label?: string; approvedBy: "human"; approvedAt: string; timeoutSec?: number };

@@ -103,6 +103,14 @@ describe("auditRules", () => {
     expect(r.proposals.map((p) => p.check.kind)).toEqual(["public-api", "no-loosening"]);
   });
 
+  it("a no-loosening check that ignores suppressions covers only part of an unscoped rule", () => {
+    const md = "- Do not skip or weaken existing tests.\n";
+    const part = auditRules([{ path: "AGENTS.md", text: md }], { existing: [{ id: "nl", check: { kind: "no-loosening", ignore: ["suppressions"] } }] });
+    expect(part.rules[0]!.status).toBe("checkable");
+    const full = auditRules([{ path: "AGENTS.md", text: md }], { existing: [{ id: "nl", check: { kind: "no-loosening" } }] });
+    expect(full.rules[0]).toMatchObject({ status: "already-checked", coveredBy: "nl" });
+  });
+
   it("counts a rule repeated in two files once", () => {
     const r = auditRules([
       { path: "CLAUDE.md", text: "## Rules\n- Do not add new dependencies.\n" },

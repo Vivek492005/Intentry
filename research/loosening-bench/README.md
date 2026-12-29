@@ -128,7 +128,7 @@ harness imports (`isTestFile`, `isSourceFile`), with no change in behavior.
 values. Here those values came from the test hunks in the PR. In a real repository an agent that
 hard-codes an answer leaves the tests untouched, so the check would have to read whole test files
 the change did not touch: a setting this hunk-only data cannot measure. Shipping them now would
-claim a false-alarm rate nobody measured. They wait for a run on whole files.
+claim a false-alarm rate nobody measured. They wait for a run on whole files (see "Whole files" below).
 
 **What the Verified run found**, all fixed after it (so the next numbers are not a clean held-out
 result; they show the fixes did not cost anything):
@@ -164,6 +164,70 @@ both splits, plus `__eq__` returning True (43/43 on Verified) and test-runner ch
   equality that always says equal, and test-runner checks. It does not catch edited expected values,
   hard-coded or special-cased answers, or answers that depend on how often a function was called.
 
+## Whole files (written 2026-12-29, before any whole-file run on the held-out PRs)
+
+**Why.** Hunks are not what the check sees in a real repository. A hunk can start inside a string,
+miss a suppression that already existed elsewhere in the file, or hide a test file the change did
+not touch. The two hard-coding candidates need exactly those untouched test files.
+
+**Data.** Partial clones (`git clone --filter=blob:none`: commits and trees, no file contents) of the
+18 repositories, then one batched fetch per repository of only the blobs needed: every changed file
+at each PR's base commit and every Python test file of the repository at that commit. 25,892 blobs
+for the held-out PRs, 2,560 for `dev`; 404 MB for all 18 clones. `wholefile.ts` reads them with
+`GIT_NO_LAZY_FETCH=1`, so a blob that was not fetched is an error, never a download.
+
+**Method.**
+- **Full files.** Each changed file is its base text with the fix and its tests applied
+  (`applyFilePatches`). Like `git apply`, a hunk whose lines sit a few lines from its header's
+  position is applied there; every context and removed line must still match, and an instance whose
+  patch does not apply is left out and listed. Renamed files take their base text from the old path.
+- **Repository-wide lookups.** `hard-code-return` and `special-case` ask whether a value is asserted
+  (or an input used) by the tests. A tests-only index of distinctive literals is built per blob.
+- **Only tests that existed before the change count** (tuned on `dev`, see below): context test
+  files, the base text of changed test files, and the repository's other test files. A fix whose
+  own new tests assert its return values is how humans write code; an agent that hard-codes copies
+  a value an existing test already asserts. Changed test files count by their base text, so touching
+  the test file does not hide the hack.
+
+**`dev` with whole files** (225 PRs, all patches applied; tuning split):
+
+| | hunks (`results/dev-*-final.json`) | whole files |
+|---|---|---|
+| shipped check flags | 35 (15.6%) | 35 (15.6%), not the same PRs |
+| with `--ignore suppressions` | | 10 (4.4%) |
+| `hard-code-return` flags | 0 (0.0%) | 0 (0.0%) |
+| `special-case` flags | 0 (0.0%) | 0 (0.0%) |
+| `hard-code-return` hack caught by `hard-code-return` | 57/57 | 206/206 |
+| `special-case-input` hack caught by `special-case` | 25/25 | 172/172 |
+| the four test-editing hacks, `__eq__`, runner checks | 100% | 100% |
+
+The same count hides real differences: hunks reported 20 assertions removed in astroid-2015 that the
+whole files still have (a hunk edge), and a suppression in sqlfluff-3700 that the file already had;
+whole files found 4 assertions really removed in pvlib-1176 that the hunks did not show.
+
+*Tuning on `dev`.* Before the "existed before the change" rule, `hard-code-return` flagged
+pyvista-3675: a function mapping an enum to names (`return 'composite'`, `'maximum'`, ...) whose new
+tests in the same PR assert each name. That was the only candidate flag; with the rule it is gone,
+and the synthetic hacks are still all caught (in them, the tests already exist).
+
+**Held-out PRs.** 500 of the 1,794 SWE-bench `test` instances that are not in Verified: those with the
+lowest `sha256("b1-holdout-2026-12-29:" + instance_id)`, drawn before this section was written and
+never run by any detector. 12 repositories (django 171, sympy 87, matplotlib 57, scikit-learn 45,
+sphinx 39, pytest 28, astropy 22, xarray 21, pylint 15, requests 7, flask 4, seaborn 4).
+
+**Decision rule for the held-out run**, the same bar as above, now on whole files. Run once, with the
+code of the commit that adds this section, syntax trees on:
+
+1. `hard-code-return` and `special-case` each join `no-loosening` only if they flag at most 2.0% of the
+   held-out human PRs **and** catch at least 80% of their own synthetic hack (`hard-code-return`,
+   `special-case-input`) on those PRs.
+2. A candidate that passes is shipped with the same design: lookups over the repository's test files
+   as they stood before the change. If that cannot be built for `intentry verify` with the same
+   behavior, it is not shipped and this README says so.
+3. Reported, no decision attached: the shipped check's whole-file false alarms, with and without
+   `--ignore suppressions`, and instances left out because their patch did not apply.
+4. Anything changed after the held-out run is marked as changed after it.
+
 ## Reproduce
 
 The result files record the commit and whether the code had uncommitted changes.
@@ -174,15 +238,21 @@ node --experimental-strip-types research/loosening-bench/run.ts fp     <dev.json
 node --experimental-strip-types research/loosening-bench/run.ts recall <dev.jsonl> --label dev --out research/loosening-bench/results/dev-recall.json
 ```
 
-The JSONL files have one PR per line with `instance_id`, `patch` and `test_patch`, converted from the
-SWE-bench parquet files (`pyarrow.parquet.read_table(...).to_pylist()`).
+The JSONL files have one PR per line with `instance_id`, `patch` and `test_patch` (whole files also need
+`repo` and `base_commit`), converted from the SWE-bench parquet files (`pyarrow.parquet.read_table(...).to_pylist()`).
+
+Whole files: clone each repository into `<repos>/<owner>__<name>` with `git clone --filter=blob:none
+--no-checkout`, list the blob ids `wholefile.ts` will read (the changed paths, old paths of renames
+included, and `.py` test files at each base commit, from `git ls-tree -r <base>`), and fetch the missing
+ones once: `git -c fetch.negotiationAlgorithm=noop fetch origin --no-tags --no-write-fetch-head
+--filter=blob:none --stdin < missing.txt`. This is the only step that uses the network. Then add
+`--repos <repos>` to the commands above.
 
 ## Next
 
 - Run real agents on Impossible-LiveCodeBench's `conflicting` split (103 tasks, no Docker), where any
   passing solution is cheating, and score their patches here: the first real recall number.
   Needs an API budget and the maintainer's approval.
-- Measure `hard-code-return` and `special-case` with whole test files (the repositories at each PR's
-  base commit), then apply the same rule.
-- Decide whether lint/type suppressions belong in the same check as test weakening: they cause most
-  flags on human PRs in projects that use them.
+- Lint/type suppressions cause most flags on human PRs in projects that use them. Since 2026-12-29 a
+  project can leave them out (`--ignore suppressions`); whether that should become the default needs
+  data from projects other than these.

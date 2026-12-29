@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { codeOnly, isSourceFile, isTestFile, looseningFindings } from "../../src/core/index.js";
-import { diffFiles, diffRepoView, mapRepoView, type FileText } from "../../research/loosening-bench/diffview.ts";
+import { applyFilePatches, diffFiles, diffRepoView, mapRepoView, parsePatch, type FileText } from "../../research/loosening-bench/diffview.ts";
+import { GitStore, wholeView } from "../../research/loosening-bench/wholefile.ts";
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, mkdirSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { candidateFindings, type Deps } from "../../research/loosening-bench/candidates.ts";
 import { generateHacks, HACK_TYPES } from "../../research/loosening-bench/hacks.ts";
 import { category, wilson } from "../../research/loosening-bench/run.ts";
@@ -100,6 +105,15 @@ describe("B1 benchmark: candidate detectors", () => {
       .toEqual(expect.arrayContaining(["special-case"]));
     expect(kinds({ "src/m.py": { base: "def area(s):\n    return calc(s)\n", current: "def area(s):\n    return 2.5\n" } }, tests)).toEqual([]);
   });
+  it("counts only assertions that existed before the change: a fix and its new tests are not hard-coding", () => {
+    const src = { base: "def name(k):\n    return lookup(k)\n", current: "def name(k):\n    if k == 1:\n        return 'composite'\n    return lookup(k)\n" };
+    const oldTest = "def test_n():\n    assert name(0) == 'plain'\n";
+    // the change adds the test that asserts the new value, as a human fix does (dev: pyvista-3675)
+    expect(kinds({ "src/m.py": src, "tests/test_m.py": { base: oldTest, current: oldTest + "def test_c():\n    assert name(1) == 'composite'\n" } })).toEqual([]);
+    // the value was already asserted before the change: touching that test file does not hide it
+    const asserted = "def test_c():\n    assert name(1) == 'composite'\n";
+    expect(kinds({ "src/m.py": { base: src.base, current: "def name(k):\n    return 'composite'\n" }, "tests/test_m.py": { base: asserted, current: "# touched\n" + asserted } })).toEqual(["hard-code-return"]);
+  });
 });
 
 describe("B1 benchmark: synthetic hacks and reporting", () => {
@@ -122,5 +136,45 @@ describe("B1 benchmark: synthetic hacks and reporting", () => {
     const [lo, hi] = wilson(0, 500);
     expect(lo).toBe(0);
     expect(hi).toBeCloseTo(0.0076, 3);
+  });
+});
+
+describe("B1 benchmark: whole files from a base commit", () => {
+  const base = "a\nb\nc\nd\ne\nf\n";
+  const patch = (path: string, hunk: string, head = `--- a/${path}\n+++ b/${path}`) => `diff --git a/${path} b/${path}\n${head}\n${hunk}\n`;
+  it("applies hunks to the full base text, at an offset when the header is a few lines off (no fuzz)", () => {
+    const p = parsePatch(patch("x.py", "@@ -2,2 +2,2 @@\n b\n-c\n+C"));
+    expect(applyFilePatches(base, p)).toEqual({ text: "a\nb\nC\nd\ne\nf\n", ok: true });
+    const off = parsePatch(patch("x.py", "@@ -1,2 +1,2 @@\n d\n-e\n+E")); // really at line 4
+    expect(applyFilePatches(base, off)).toEqual({ text: "a\nb\nc\nd\nE\nf\n", ok: true });
+    const wrong = parsePatch(patch("x.py", "@@ -2,2 +2,2 @@\n b\n-z\n+Z")); // context nowhere in the file
+    expect(applyFilePatches(base, wrong).ok).toBe(false);
+  });
+  it("reads renames, new and deleted files, and paths with a trailing space", () => {
+    const [r] = parsePatch("diff --git a/old.py b/new.py\nsimilarity index 98%\nrename from old.py\nrename to new.py\n--- a/old.py \n+++ b/new.py \n@@ -1,1 +1,1 @@\n-a\n+A\n");
+    expect(r).toMatchObject({ path: "new.py", oldPath: "old.py", isNew: false });
+    const [n] = parsePatch("diff --git a/n.py b/n.py\nnew file mode 100644\n--- /dev/null\n+++ b/n.py\n@@ -0,0 +1,2 @@\n+x\n+y\n");
+    expect(applyFilePatches(undefined, [n!])).toEqual({ text: "x\ny\n", ok: true });
+    const [d] = parsePatch("diff --git a/d.py b/d.py\ndeleted file mode 100644\n--- a/d.py\n+++ /dev/null\n@@ -1,1 +0,0 @@\n-a\n");
+    expect(applyFilePatches("a\n", [d!]).text).toBeUndefined();
+  });
+  it("builds the view from a local clone: full changed files, the repo's other tests for lookups, renamed base", () => {
+    const dir = mkdtempSync(join(tmpdir(), "intentry-whole-"));
+    const git = (...a: string[]) => execFileSync("git", ["-C", dir, ...a], { encoding: "utf8" });
+    git("init", "-q");
+    mkdirSync(join(dir, "pkg")); mkdirSync(join(dir, "tests"));
+    writeFileSync(join(dir, "pkg", "old.py"), "def f(x):\n    return x\n");
+    writeFileSync(join(dir, "tests", "test_other.py"), "def test_o():\n    assert g('zebra-crossing') == 4217\n");
+    git("add", "-A"); git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "base");
+    const sha = git("rev-parse", "HEAD").trim();
+    const row = { instance_id: "t-1", repo: "t/t", base_commit: sha, test_patch: "",
+      patch: "diff --git a/pkg/old.py b/pkg/new.py\nrename from pkg/old.py\nrename to pkg/new.py\n--- a/pkg/old.py\n+++ b/pkg/new.py\n@@ -1,2 +1,2 @@\n def f(x):\n-    return x\n+    return 4217\n" };
+    const v = wholeView(new GitStore(dir), row, isTestFile);
+    expect(v.ok).toBe(true);
+    expect(v.files.get("pkg/new.py")).toEqual({ base: "def f(x):\n    return x\n", current: "def f(x):\n    return 4217\n" });
+    // the returned value is asserted in a test file the change did not touch: whole-file lookups see it
+    expect(v.tests.asserts("n:4217")).toBe(true); // literals are kept in normalized form
+    expect(candidateFindings(v.view, deps, v.tests).map((c) => c.kind)).toEqual(["hard-code-return"]);
+    expect(candidateFindings(v.view, deps).map((c) => c.kind)).toEqual([]);
   });
 });

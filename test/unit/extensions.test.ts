@@ -207,6 +207,24 @@ describe("check add (regression)", () => {
     }
   });
 
+  it("--ignore suppressions narrows a no-loosening check; other kinds and unknown values are refused", async () => {
+    const { run } = await import("../../src/cli.js");
+    const prev = process.env.INTENTRY_STORE;
+    process.env.INTENTRY_STORE = join(dir, ".intentry", "store.json");
+    const io = { out: () => {}, err: () => {} };
+    try {
+      await run(["remember", "--type", "constraint", "Do not weaken tests"], io);
+      const id = store().items[0]!.id;
+      expect(await run(["check", "add", id, "--kind", "no-loosening", "--ignore", "nope"], io)).not.toBe(0);
+      expect(await run(["check", "add", id, "--kind", "no-new-deps", "--ignore", "suppressions"], io)).not.toBe(0);
+      expect(store().items[0]!.check).toBeUndefined();
+      expect(await run(["check", "add", id, "--kind", "no-loosening", "--ignore", "suppressions"], io)).toBe(0);
+      expect(store().items[0]!.check).toEqual({ kind: "no-loosening", ignore: ["suppressions"] });
+    } finally {
+      if (prev === undefined) delete process.env.INTENTRY_STORE; else process.env.INTENTRY_STORE = prev;
+    }
+  });
+
   it("refuses command checks from an agent session (security)", async () => {
     const { run } = await import("../../src/cli.js");
     const prev = { store: process.env.INTENTRY_STORE, agent: process.env.INTENTRY_AGENT };

@@ -49,7 +49,15 @@ All notable changes. Versions follow [semver](https://semver.org/); before 1.0, 
   the injected hack in 100% of cases.
 - Test-weakening benchmark (roadmap B1), `research/loosening-bench/`: false alarms of `no-loosening` on 725 real human
   PRs from SWE-bench (tuned on dev, held out on Verified), and coverage of nine documented test-gaming hack types
-  injected into those PRs' files. Coverage is synthetic; real agents' patches are the next step.
+  injected into those PRs' files. Coverage is synthetic; real agents' patches are the next step. A whole-file mode
+  (`--repos`) reads each PR's files and the repository's tests at its base commit from local partial clones, offline
+  (`GIT_NO_LAZY_FETCH=1`), for detectors that need test files the change did not touch.
+- `no-loosening` can leave suppressions out: `intentry check add <id> --kind no-loosening --ignore suppressions`, or
+  `"ignore": ["suppressions"]` in the check's spec. New `# noqa`, `# type: ignore`, `eslint-disable` and similar are
+  then not reported; every other finding stays. In the B1 benchmark they caused most flags on human PRs in projects that
+  use them (28 of 35 on SWE-bench dev). The default is unchanged. An unknown `ignore` value makes the check an error,
+  never a silent pass; the rules audit counts such a check as covering only part of a no-loosening rule. Narrowing a
+  check stays human-only: replacing a check is refused to agents, and editing `intentry.checks.json` is itself flagged.
 
 ### Fixed
 - The syntax-tree code view (`src/ast.ts`) lined up with the wrong characters after anything outside the BMP (emoji,

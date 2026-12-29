@@ -73,3 +73,28 @@ describe("installed code is not the project (0.4.0 regression)", () => {
     expect(Date.now() - t0).toBeLessThan(2000); // was one git process per file
   });
 });
+
+describe("no-loosening: ignore suppressions (B1 follow-up)", () => {
+  const files = { "src/a.py": { base: "import os\n", current: "import os  # noqa: F401\n" }, "tests/test_a.py": { base: "def test_a():\n    assert f() == 1\n", current: "def test_a():\n    pass\n" } };
+  it("leaves out suppressions only when the check asks for it; other findings stay", () => {
+    const all = looseningFindings(memoryRepo(files)).map((f) => f.what);
+    expect(all).toEqual(expect.arrayContaining([expect.stringMatching(/suppression/), expect.stringMatching(/removes 1 test assertion/)]));
+    const some = looseningFindings(memoryRepo(files), { ignore: ["suppressions"] }).map((f) => f.what);
+    expect(some.some((w) => /suppression/.test(w))).toBe(false);
+    expect(some).toEqual([expect.stringMatching(/removes 1 test assertion/)]);
+  });
+  it("runs through the check spec, and an unknown ignore value is an error, not a silent pass", () => {
+    const sup = { "src/a.py": files["src/a.py"] };
+    expect(runCheck({ id: "k", text: "t", check: { kind: "no-loosening" } }, memoryRepo(sup)).status).toBe("violation");
+    expect(runCheck({ id: "k", text: "t", check: { kind: "no-loosening", ignore: ["suppressions"] } }, memoryRepo(sup)).status).toBe("pass");
+    const bad = runCheck({ id: "k", text: "t", check: { kind: "no-loosening", ignore: ["suppresions" as "suppressions"] } }, memoryRepo(sup));
+    expect(bad.status).toBe("error");
+    expect(bad.details.join(" ")).toMatch(/suppresions/);
+  });
+  it("its self-test expects suppressions to pass and still catches everything else", () => {
+    const r = selfTestCheck({ id: "k1", text: "Do not weaken tests", check: { kind: "no-loosening", ignore: ["suppressions"] } });
+    expect(r.status, JSON.stringify(r.cases.filter((c) => !c.ok))).not.toBe("failed");
+    expect(r.falseAlarms).toBe(0);
+    expect(r.cases.find((c) => /suppression/.test(c.name))).toMatchObject({ expect: "pass", ok: true });
+  });
+});
